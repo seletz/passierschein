@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // LegacyAccount is the account name of the keychain item of the

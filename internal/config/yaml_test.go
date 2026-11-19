@@ -251,3 +251,26 @@ func TestInspectYAML(t *testing.T) {
 		})
 	}
 }
+
+// TestParseYAMLFindingsOnOwnLines pins that each finding of the YAML
+// decoder stands on its own line, as the doc comment of Parse says.
+func TestParseYAMLFindingsOnOwnLines(t *testing.T) {
+	// T22 (part): the error message names each finding (D49).
+	setHome(t)
+	_, err := Parse([]byte(minimal + "foo: 1\nbar: 2\nvaults: 5\n"))
+	if err == nil {
+		t.Fatal("Parse accepted the configuration")
+	}
+	lines := strings.Split(err.Error(), "\n")
+	for _, want := range []string{"line 2: field foo not found", "line 3: field bar not found", "line 4: cannot"} {
+		found := false
+		for _, l := range lines {
+			if strings.HasPrefix(strings.TrimSpace(l), want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no line starts with %q in %q", want, err)
+		}
+	}
+}
