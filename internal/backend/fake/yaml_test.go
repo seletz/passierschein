@@ -1,0 +1,90 @@
+package fake_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/seletz/passierschein/internal/backend/fake"
+)
+
+// TestParseYAMLValues pins the text that the fake backend reads for a
+// value that YAML 1.1 reads as a boolean, a number or null.
+func TestParseYAMLValues(t *testing.T) {
+	// T1 (part): the fake backend gives the value as written in the file
+	// (D38). The test values are not secrets.
+	tests := []struct{ written, want string }{
+		{"yes", "yes"},
+		{"no", "no"},
+		{"on", "on"},
+		{"off", "off"},
+		{"true", "true"},
+		{"010", "010"},
+		{"0o10", "0o10"},
+		{"0x1F", "0x1F"},
+		{"1_000", "1_000"},
+		{"1e3", "1e3"},
+		{"+5", "+5"},
+		{"~", ""},
+		{"null", ""},
+		{`"yes"`, "yes"},
+		{"'010'", "010"},
+	}
+	ctx := context.Background()
+	for _, tt := range tests {
+		t.Run(tt.written, func(t *testing.T) {
+			b := mustParse(t, strings.Replace(small, marker, tt.written, 1))
+			s, err := b.Read(ctx, good)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := s.Reveal(); got != tt.want {
+				t.Errorf("value = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestParseYAMLRejects pins that the fake backend refuses duplicate keys
+// and an alias bomb, fast and without a value in the error.
+func TestParseYAMLRejects(t *testing.T) {
+	// T8 (part): no value in an error message.
+	var bomb strings.Builder
+	bomb.WriteString(small + "a0: &a0 [" + marker + ", x, x, x, x, x, x, x, x]\n")
+	for i := 1; i <= 8; i++ {
+		d := string(rune('0' + i))
+		bomb.WriteString("a" + d + ": &a" + d + " [")
+		for j := 0; j < 9; j++ {
+			if j > 0 {
+				bomb.WriteString(", ")
+			}
+			bomb.WriteString("*a" + string(rune('0'+i-1)))
+		}
+		bomb.WriteString("]\n")
+	}
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{"duplicate field key", strings.Replace(small, "            value: "+marker+"\n", "            value: "+marker+"\n            value: x\n", 1)},
+		{"duplicate top-level key", small + "vaults: []\n"},
+		{"alias bomb", bomb.String()},
+		{"value is a list", strings.Replace(small, marker, "["+marker+"]", 1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start := time.Now()
+			_, err := fake.Parse([]byte(tt.yaml))
+			if d := time.Since(start); d > 2*time.Second {
+				t.Errorf("Parse took %v", d)
+			}
+			if err == nil {
+				t.Fatal("want error")
+			}
+			if strings.Contains(err.Error(), marker) {
+				t.Fatal("value in error")
+			}
+		})
+	}
+}
