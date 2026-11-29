@@ -2,6 +2,7 @@ package fake_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -70,6 +71,11 @@ func TestParseYAMLRejects(t *testing.T) {
 		{"duplicate field key", strings.Replace(small, "            value: "+marker+"\n", "            value: "+marker+"\n            value: x\n", 1)},
 		{"duplicate top-level key", small + "vaults: []\n"},
 		{"alias bomb", bomb.String()},
+		{"alias bomb at the alias limit", aliasLimit()},
+		{"merge key as the item list", "vaults:\n  - name: beispiel.app.k8s-dev\n    items: <<\n"},
+		{"merge tag on an unknown key", small + "!!merge unbekannt: {vaults: []}\n"},
+		{"null key", small + "~: 1\n"},
+		{"empty key", small + ": {vaults: []}\n"},
 		{"value is a list", strings.Replace(small, marker, "["+marker+"]", 1)},
 	}
 	for _, tt := range tests {
@@ -87,4 +93,20 @@ func TestParseYAMLRejects(t *testing.T) {
 			}
 		})
 	}
+}
+
+// aliasLimit returns a file with 2000 vaults that share one list of 2000
+// items through an alias. Without the alias limit of the decoder the
+// file is valid; the decoder must stop at its limit.
+func aliasLimit() string {
+	var b strings.Builder
+	b.WriteString("vaults:\n  - name: v0\n    items: &i [{name: i0}")
+	for n := 1; n < 2000; n++ {
+		fmt.Fprintf(&b, ", {name: i%d}", n)
+	}
+	b.WriteString("]\n")
+	for n := 1; n < 2000; n++ {
+		fmt.Fprintf(&b, "  - name: v%d\n    items: *i\n", n)
+	}
+	return b.String()
 }

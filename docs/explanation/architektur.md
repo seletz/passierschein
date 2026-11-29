@@ -88,6 +88,7 @@ Die Abhängigkeitsregel gilt in jedem Fall.
 | `internal/service` | LaunchAgent des Daemons: plist erzeugen und lesen, Vorprüfung, `launchctl` hinter einer Schnittstelle, Zustand; nur der macOS-Build von `a38` nutzt das Paket ([LaunchAgent](#launchagent)) | 70 |
 | `internal/keychain` | ein Eintrag im Schlüsselbund von macOS über Security.framework mit `purego`, ohne cgo: anlegen, lesen, löschen, beschreiben; Signatur von `a38`; nur im macOS-Build | 59 |
 | `internal/opguard` | Hook gegen den direkten Aufruf von `op`: Eingabe des Hooks lesen, Befehl mit einem Shell-Parser prüfen, Meldung für den Agent, Block für `settings.json`; `cmd/a38/hook.go` ([Hook gegen op](#hook-gegen-op)) | 78 |
+| `internal/yamlstrict` | Prüfung der Schlüssel einer YAML-Datei vor dem strengen Decoder: kein leerer Schlüssel, kein Merge-Tag außer dem einfachen `<<`, kein Merge-Key als Wert; für `internal/config` und `internal/backend/fake` | PR 148 |
 
 Vier Pakete aus dem ersten Entwurf entstehen in diesem Issue nicht: `internal/grant`, `internal/policy`, `internal/bundle` und ein Sitzungsregister.
 Kein anderes Paket braucht heute einen Typ aus ihnen.
@@ -818,7 +819,7 @@ Jede Abhängigkeit braucht einen Grund.
 
 | Modul | Version | Zweck | Stand |
 |---|---|---|---|
-| `go.yaml.in/yaml/v3` | v3.0.6 | Konfigurationsdatei und Fake-Backend | in `go.mod` |
+| `go.yaml.in/yaml/v4` | v4.0.0 | Konfigurationsdatei und Fake-Backend; nur das klassische API (`NewDecoder` mit `KnownFields`, `Unmarshal`, `Marshal`) | in `go.mod` (PR 135, PR 148) |
 | `golang.org/x/sys` | v0.49.0 | Peer-Daten des Sockets ohne cgo: `LOCAL_PEERCRED` und `LOCAL_PEERPID` unter macOS, `SO_PEERCRED` unter Linux | in `go.mod` |
 | `modernc.org/sqlite` | v1.62.0 | Audit-Log; SQLite in reinem Go, ohne cgo | Empfehlung für Issue 17 |
 | `github.com/modelcontextprotocol/go-sdk` | v1.8.0 | MCP-Server über stdio; das offizielle Go-SDK | in `go.mod` (Issue 24) |
@@ -841,8 +842,12 @@ Die übrigen Module von `mvdan.cc/sh` (Interpreter, Terminal) gelangen nicht ins
 `mise run vuln` meldet für das Modul nichts.
 
 `go.yaml.in/yaml` ist der gepflegte Nachfolger von `gopkg.in/yaml.v3`.
-Die Version v4.0.0 ist eine Woche alt (Stand 2026-11-11).
-Die Version v3 ist erprobt und reicht für beide Dateien.
+Seit PR 148 nutzt `a38` die Version v4.0.0.
+Die Version v3 erhält nur noch Sicherheitskorrekturen.
+Der Decoder von v4 lässt mit `KnownFields` einige Schlüssel durch: einen Schlüssel mit dem Tag `!!merge`, einen leeren Schlüssel oder den Schlüssel null (`~`, `null`, `: wert`; auch mit v3) und einen Merge-Key `<<` als Wert eines Abschnitts.
+Das Paket `internal/yamlstrict` prüft darum vor dem Laden jeden Schlüssel im Baum der Knoten.
+Die Konfiguration und das Fake-Backend lehnen diese Schlüssel ab.
+Der einfache Merge-Key `<<` als Schlüssel bleibt gültig, wie mit v3.
 
 Das MCP-SDK steht seit Issue 24 und das SQLite-Modul seit dem Audit-Log in `go.mod`.
 Das Issue, das ein Modul braucht, nimmt es auf und prüft dabei die aktuelle Version.

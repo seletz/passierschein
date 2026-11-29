@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/yamlstrict"
 )
 
 // EnvConfig is the environment variable that names the configuration file.
@@ -98,6 +99,9 @@ func Parse(data []byte) (*Config, error) {
 	var extra yaml.Node
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return nil, errors.New("the file must contain exactly one YAML document")
+	}
+	if err := yamlstrict.CheckKeys(data); err != nil {
+		return nil, fmt.Errorf("the file is not valid YAML for this format:\n%w", err)
 	}
 
 	var findings []error

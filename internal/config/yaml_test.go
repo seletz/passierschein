@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -23,9 +24,22 @@ func TestParseYAMLRejects(t *testing.T) {
 		{"duplicate key in a vault", minimal + privat + "vaults:\n  - name: beispiel.app.k8s-dev\n    environment: dev\n    environment: prod\n    account: privat\n", "already defined"},
 		{"duplicate key in a flow mapping", minimal + privat + "vaults:\n  - {name: beispiel.app.k8s-dev, environment: dev, environment: prod, account: privat}\n", "already defined"},
 		{"alias as a scalar value", minimal + "grant:\n  lifetime: &l 30m\nbundle:\n  window: *l\n", "bundle.window"},
-		{"alias as the version", "x: &v 1\nversion: *v\n", "x"},
-		{"alias bomb in the project paths", minimal + privat + "vaults:\n  - {name: beispiel.app.k8s-dev, environment: dev, account: privat}\nprojects:\n  - name: beispielprojekt\n    paths: &p0 [/a, /a, /a, /a, /a, /a, /a, /a, /a]\n" + bombLevels("p", 8), "not valid YAML"},
-		{"alias bomb in unknown keys", minimal + "a0: &a0 [x, x, x, x, x, x, x, x, x]\n" + topBomb(8), "not valid YAML"},
+		{"alias as the version", "session_name:\n  max_length: &v 1\nversion: *v\n", "version: the value must be 1"},
+		{"alias bomb at the alias limit", aliasLimit(), "excessive aliasing"},
+
+		// The YAML library v4 accepts these files without an error; the
+		// key check rejects them. A null key was also accepted by v3.
+		{"merge key as the vault list", minimal + "vaults: <<\n", "line 2: a merge key"},
+		{"merge key as the grant section", minimal + "grant: <<\n", "line 2: a merge key"},
+		{"merge key as the project list", minimal + "projects: <<\n", "line 2: a merge key"},
+		{"merge key as the environments section", minimal + "environments: <<\n", "line 2: a merge key"},
+		{"merge tag on a section value", minimal + "grant: !!merge x\n", "line 2: a merge key"},
+		{"merge tag on an unknown key", minimal + "!!merge unbekannt: {grant: {lifetime: 24h}}\n", "line 2: the merge tag"},
+		{"merge tag on the merge key", minimal + "!!merge <<: {grant: {lifetime: 24h}}\n", "line 2: the merge tag"},
+		{"empty key", minimal + "grant: {lifetime: 1h}\n: {grant: {lifetime: 24h}}\n", "line 3: a key is empty or null"},
+		{"tilde key", minimal + "~: 1\n", "line 2: a key is empty or null"},
+		{"null key", minimal + "null: 1\n", "line 2: a key is empty or null"},
+		{"explicit empty key", minimal + "? \n: 1\n", "a key is empty or null"},
 		{"version yes", "version: yes\n", "version"},
 		{"version true", "version: true\n", "version"},
 		{"version as a string", "version: \"1\"\n", "version"},
@@ -59,19 +73,13 @@ func TestParseYAMLRejects(t *testing.T) {
 	}
 }
 
-// bombLevels returns n levels of an alias bomb below the anchor prefix+"0",
-// as further projects that use the anchors as their paths.
-func bombLevels(prefix string, n int) string {
+// aliasLimit returns a file with 2000 projects that share one list of
+// 2000 paths through an alias. The decoder must stop at its alias limit.
+func aliasLimit() string {
 	var b strings.Builder
-	for i := 1; i <= n; i++ {
-		b.WriteString("  - name: p" + string(rune('0'+i)) + "\n    paths: &" + prefix + string(rune('0'+i)) + " [")
-		for j := 0; j < 9; j++ {
-			if j > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString("*" + prefix + string(rune('0'+i-1)))
-		}
-		b.WriteString("]\n")
+	b.WriteString(minimal + "projects:\n  - name: p0\n    paths: &p [" + strings.Repeat("/a, ", 1999) + "/a]\n")
+	for i := 1; i < 2000; i++ {
+		fmt.Fprintf(&b, "  - name: p%d\n    paths: *p\n", i)
 	}
 	return b.String()
 }
@@ -143,6 +151,26 @@ func TestParseYAMLAccepts(t *testing.T) {
 		{"version 01 is 1", "version: 01\n", func(t *testing.T, c *Config) {}},
 		{"document start and end markers", "---\nversion: 1\n...\n", func(t *testing.T, c *Config) {}},
 		{"comment only after the document", "version: 1\n# comment\n", func(t *testing.T, c *Config) {}},
+		// Open for the owner: the plain merge key "<<" at the top level
+		// sets keys of other sections. v3 accepted it too.
+		{"top-level plain merge key", minimal + "<<: {grant: {lifetime: 24h}}\n", func(t *testing.T, c *Config) {
+			if c.Grant.Lifetime != 24*time.Hour {
+				t.Errorf("grant.lifetime = %v, want 24h", c.Grant.Lifetime)
+			}
+		}},
+		// v4 accepts these files and v3 did not. They follow YAML 1.2
+		// and change no value; the loader accepts them.
+		{"line with only a tab", minimal + "\t\ngrant: {lifetime: 1h}\n", func(t *testing.T, c *Config) {
+			if c.Grant.Lifetime != time.Hour {
+				t.Errorf("grant.lifetime = %v, want 1h", c.Grant.Lifetime)
+			}
+		}},
+		{"document end marker before the document", "...\nversion: 1\n", func(t *testing.T, c *Config) {}},
+		{"anchor name with a slash", minimal + "grant: {lifetime: &a/b 1h}\n", func(t *testing.T, c *Config) {
+			if c.Grant.Lifetime != time.Hour {
+				t.Errorf("grant.lifetime = %v, want 1h", c.Grant.Lifetime)
+			}
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -203,7 +231,9 @@ func TestEditYAMLRejects(t *testing.T) {
 	}{
 		{"duplicate top-level key", commented + "version: 1\n"},
 		{"duplicate key in a vault", strings.Replace(commented, "    environment: dev\n", "    environment: dev\n    environment: prod\n", 1)},
-		{"alias bomb", commented + "a0: &a0 [x, x, x, x, x, x, x, x, x]\n" + topBomb(8)},
+		{"alias bomb at the alias limit", aliasLimit()},
+		{"null key", commented + "~: 1\n"},
+		{"merge key as a section value", strings.Replace(commented, "grant:\n  lifetime: 4h # long enough\n", "grant: <<\n", 1)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -232,6 +262,7 @@ func TestInspectYAML(t *testing.T) {
 		{"alias bomb", minimal + "a0: &a0 [x, x, x, x, x, x, x, x, x]\n" + topBomb(8), false, []string{"version", "a8"}},
 		{"duplicate key", minimal + "grant:\n  lifetime: 4h\n  lifetime: 30m\n", true, nil},
 		{"merge key", minimal + "grant:\n  <<: {lifetime: 30m}\n", false, []string{"grant.<<"}},
+		{"alias bomb at the alias limit", aliasLimit(), true, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -263,6 +294,28 @@ func TestParseYAMLFindingsOnOwnLines(t *testing.T) {
 	}
 	lines := strings.Split(err.Error(), "\n")
 	for _, want := range []string{"line 2: field foo not found", "line 3: field bar not found", "line 4: cannot"} {
+		found := false
+		for _, l := range lines {
+			if strings.HasPrefix(strings.TrimSpace(l), want) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no line starts with %q in %q", want, err)
+		}
+	}
+}
+
+// TestInspectFindingsOnOwnLines pins that Inspect also puts each finding
+// of the decoder on its own line.
+func TestInspectFindingsOnOwnLines(t *testing.T) {
+	// T22 (part): the error message names each finding (D49).
+	_, err := Inspect([]byte(minimal + "vaults: 5\nprojects: 5\n"))
+	if err == nil {
+		t.Fatal("Inspect accepted the file")
+	}
+	lines := strings.Split(err.Error(), "\n")
+	for _, want := range []string{"line 2: cannot", "line 3: cannot"} {
 		found := false
 		for _, l := range lines {
 			if strings.HasPrefix(strings.TrimSpace(l), want) {
