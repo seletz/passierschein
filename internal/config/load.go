@@ -11,9 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/yamlstrict"
 )
 
 // EnvConfig is the environment variable that names the configuration file.
@@ -93,11 +94,14 @@ func Parse(data []byte) (*Config, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&raw); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("the file is not valid YAML for this format: %w", err)
+		return nil, fmt.Errorf("the file is not valid YAML for this format: %w", findingLines(err))
 	}
 	var extra yaml.Node
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return nil, errors.New("the file must contain exactly one YAML document")
+	}
+	if err := yamlstrict.CheckKeys(data); err != nil {
+		return nil, fmt.Errorf("the file is not valid YAML for this format:\n%w", err)
 	}
 
 	var findings []error
@@ -256,6 +260,35 @@ func checkName(name string) error {
 	}
 	return nil
 }
+
+// findingLines puts each finding of the YAML decoder on its own line. The
+// decoder of go.yaml.in/yaml/v4 joins the findings with "; ". Other
+// errors stay as they are.
+func findingLines(err error) error {
+	var load *yaml.LoadErrors
+	if !errors.As(err, &load) || len(load.Errors) == 0 {
+		return err
+	}
+	var b strings.Builder
+	b.WriteString("yaml: construct errors:")
+	for _, e := range load.Errors {
+		b.WriteString("\n  ")
+		if e.Mark.Line > 0 {
+			fmt.Fprintf(&b, "line %d: ", e.Mark.Line)
+		}
+		b.WriteString(e.Message)
+	}
+	return &findingsError{text: b.String(), err: err}
+}
+
+// findingsError keeps the decoder error for errors.As and errors.Is.
+type findingsError struct {
+	text string
+	err  error
+}
+
+func (e *findingsError) Error() string { return e.text }
+func (e *findingsError) Unwrap() error { return e.err }
 
 // scalar returns the text of a scalar node. present is false if the key is
 // absent from the file.
