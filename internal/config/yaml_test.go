@@ -40,6 +40,13 @@ func TestParseYAMLRejects(t *testing.T) {
 		{"tilde key", minimal + "~: 1\n", "line 2: a key is empty or null"},
 		{"null key", minimal + "null: 1\n", "line 2: a key is empty or null"},
 		{"explicit empty key", minimal + "? \n: 1\n", "a key is empty or null"},
+		{"verbatim merge tag on a key", minimal + "!<tag:yaml.org,2002:merge> unbekannt: {grant: {lifetime: 24h}}\n", "line 2: the merge tag"},
+		{"verbatim merge tag on a value", minimal + "grant: !<tag:yaml.org,2002:merge> x\n", "line 2: a merge key"},
+		{"merge tag through a TAG directive", "%TAG !y! tag:yaml.org,2002:\n---\n" + minimal + "!y!merge unbekannt: {grant: {lifetime: 24h}}\n", "line 4: the merge tag"},
+		// The decoder rejects these before the key check.
+		{"null tag on a key", minimal + "!!null x: 1\n", "as a !!null"},
+		{"verbatim null tag on a key", minimal + "!<tag:yaml.org,2002:null> x: 1\n", "as a !!null"},
+		{"alias as a key", minimal + "session_name:\n  max_length: &k 20\n*k : 1\n", "line 4: field 20 not found"},
 		{"version yes", "version: yes\n", "version"},
 		{"version true", "version: true\n", "version"},
 		{"version as a string", "version: \"1\"\n", "version"},

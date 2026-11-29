@@ -76,6 +76,12 @@ func TestParseYAMLRejects(t *testing.T) {
 		{"merge tag on an unknown key", small + "!!merge unbekannt: {vaults: []}\n"},
 		{"null key", small + "~: 1\n"},
 		{"empty key", small + ": {vaults: []}\n"},
+		{"verbatim merge tag on a key", small + "!<tag:yaml.org,2002:merge> unbekannt: {vaults: []}\n"},
+		{"verbatim merge tag on a value", "vaults:\n  - name: beispiel.app.k8s-dev\n    items: !<tag:yaml.org,2002:merge> x\n"},
+		{"merge tag through a TAG directive", "%TAG !y! tag:yaml.org,2002:\n---\n" + small + "!y!merge unbekannt: {vaults: []}\n"},
+		{"null tag on a key", small + "!!null x: 1\n"},
+		{"verbatim null tag on a key", small + "!<tag:yaml.org,2002:null> x: 1\n"},
+		{"alias as a key", "vaults:\n  - name: &k beispiel.app.k8s-dev\n    items:\n      - name: datenbank-dev\n*k : 1\n"},
 		{"value is a list", strings.Replace(small, marker, "["+marker+"]", 1)},
 	}
 	for _, tt := range tests {
