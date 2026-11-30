@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// parseLimit is the longest time that a function can use for a file that
+// it rejects. The limit only finds a parser that expands aliases without
+// an end. It is large because the race detector on a slow CI runner makes
+// the file at the alias limit take seconds.
+const parseLimit = 30 * time.Second
+
 // TestParseYAMLRejects pins how the YAML parser treats input that a
 // strict configuration loader must refuse.
 func TestParseYAMLRejects(t *testing.T) {
@@ -67,7 +73,7 @@ func TestParseYAMLRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			cfg, err := Parse([]byte(tt.yaml))
-			if d := time.Since(start); d > 2*time.Second {
+			if d := time.Since(start); d > parseLimit {
 				t.Errorf("Parse took %v", d)
 			}
 			if err == nil {
@@ -246,7 +252,7 @@ func TestEditYAMLRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			_, err := AddVault([]byte(tt.src), "datenbank-dev", EnvTest, "privat")
-			if d := time.Since(start); d > 2*time.Second {
+			if d := time.Since(start); d > parseLimit {
 				t.Errorf("AddVault took %v", d)
 			}
 			if err == nil {
@@ -275,7 +281,7 @@ func TestInspectYAML(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			in, err := Inspect([]byte(tt.src))
-			if d := time.Since(start); d > 2*time.Second {
+			if d := time.Since(start); d > parseLimit {
 				t.Errorf("Inspect took %v", d)
 			}
 			if (err != nil) != tt.wantErr {

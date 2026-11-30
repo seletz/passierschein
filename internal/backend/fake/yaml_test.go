@@ -10,6 +10,12 @@ import (
 	"github.com/seletz/passierschein/internal/backend/fake"
 )
 
+// parseLimit is the longest time that Parse can use for a file that it
+// rejects. The limit only finds a parser that expands aliases without an
+// end. It is large because the race detector on a slow CI runner makes the
+// file at the alias limit take seconds.
+const parseLimit = 30 * time.Second
+
 // TestParseYAMLValues pins the text that the fake backend reads for a
 // value that YAML 1.1 reads as a boolean, a number or null.
 func TestParseYAMLValues(t *testing.T) {
@@ -88,7 +94,7 @@ func TestParseYAMLRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			start := time.Now()
 			_, err := fake.Parse([]byte(tt.yaml))
-			if d := time.Since(start); d > 2*time.Second {
+			if d := time.Since(start); d > parseLimit {
 				t.Errorf("Parse took %v", d)
 			}
 			if err == nil {
