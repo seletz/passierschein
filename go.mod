@@ -14,7 +14,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	go.yaml.in/yaml/v4 v4.0.0
 	golang.org/x/sys v0.50.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 	mvdan.cc/sh/v3 v3.14.1
 )
 
