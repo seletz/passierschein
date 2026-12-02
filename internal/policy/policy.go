@@ -75,24 +75,43 @@ func CheckWay(cfg *config.Config, project string, refs []protocol.Reference, way
 	return protocol.Errorf(protocol.CodeNotAllowed, notAllowedMessage)
 }
 
-// allowsAll reports whether each environment allows the way. The fixed
-// rule of D62 holds also here: mcp only for dev. The way mcp also needs a
-// lifetime more than 0 (D76).
+// allowsAll reports whether each environment allows the way. The rules
+// are those of [Effective].
 func allowsAll(cfg *config.Config, envs []config.Environment, way config.Delivery) bool {
 	for _, env := range envs {
-		if way == config.DeliveryMCP && env != config.EnvDev {
-			return false
-		}
-		// D76: the lifetime 0 gives one delivery for one command. The MCP
-		// answer has no command, so it needs a grant with a lifetime.
-		if way == config.DeliveryMCP && cfg.GrantLifetime(env) <= 0 {
-			return false
-		}
-		if !cfg.DeliveryAllowed(env, way) {
+		if !slices.Contains(Effective(cfg, env).Delivery, way) {
 			return false
 		}
 	}
 	return true
+}
+
+// Effective returns the terms that the daemon applies in an environment:
+// the configuration with the fixed rules of D62, D63 and D76.
+//
+//   - The way mcp is only for dev, and only with a lifetime more than 0:
+//     the MCP answer has no command, so it needs a grant with a lifetime.
+//   - prod has the lifetime 0.
+//   - The lifetime 0 gives one delivery for one command: the binding is
+//     command.
+//
+// An unknown environment gives no way, the lifetime 0 and the binding
+// command. The check of the ways ([Check]), the terms of the exec way in
+// the broker and the display in a38 doctor and a38 tui use this function.
+// The returned Delivery slice is a copy.
+func Effective(cfg *config.Config, env config.Environment) config.EnvironmentPolicy {
+	p := cfg.Policy(env)
+	if env == config.EnvProd {
+		p.GrantLifetime = 0
+	}
+	if p.GrantLifetime <= 0 {
+		p.GrantLifetime = 0
+		p.Binding = config.BindingCommand
+	}
+	if env != config.EnvDev || p.GrantLifetime == 0 {
+		p.Delivery = slices.DeleteFunc(p.Delivery, func(d config.Delivery) bool { return d == config.DeliveryMCP })
+	}
+	return p
 }
 
 // allowed reports whether the project can get values from the vault, and

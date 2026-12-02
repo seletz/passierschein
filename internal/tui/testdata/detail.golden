@@ -4,6 +4,7 @@
  ENTRY 1038  (esc back)
   Time         2026-11-12 15:59:00 UTC
   Type         request
+  Way          mcp
   Result       -
   Detail       -
   Request ID   -
@@ -30,7 +31,6 @@
   Chain        intact up to this entry
   Prev hash    c23fe27031c7ef626c62b63483ace973ee3d8255dfa8322e279b6497ef5c1932
   Hash         5d588cc5df11876eb761026f301382e4f19c14725c1c02a5220d3690fc4fb924
-
 
 
 

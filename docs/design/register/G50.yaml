@@ -1,0 +1,9 @@
+id: G50
+zustand: eingeloest
+titel: Kein Testfall belegt die Anzeige je Umgebung und die Auswertung der Felder des exec-Wegs
+bezug: '#100'
+schluessel: '#100/anzeige-testfall'
+lauf: '2.0'
+branch: feat/100-anzeige-je-umgebung
+reserviert_am: '2026-12-02'
+eingeloest_am: '2026-12-02'

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -205,5 +206,36 @@ func TestTUIShowsNoValue(t *testing.T) {
 	code, out, _ := runCLI("audit", "stats", "--file", path, "--json")
 	if code != 0 || strings.Contains(out, marker) || !strings.Contains(out, `"deliveries_under_grant": 1`) || !strings.Contains(out, `"deliveries_after_popup": 1`) {
 		t.Errorf("stats (code %d):\n%s", code, out)
+	}
+}
+
+func TestOldAuditLogInViews(t *testing.T) {
+	// T38 (evaluation of D65, G50) and D77: an audit log from before the
+	// exec way has no columns for the command and the execution. a38 audit
+	// list, a38 audit stats and each view of a38 tui read it; each entry
+	// belongs to the way mcp.
+	path := demoAuditFile(t)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, st := range []string{`ALTER TABLE entries DROP COLUMN command`, `ALTER TABLE entries DROP COLUMN execution`} {
+		if _, err := db.Exec(st); err != nil {
+			t.Fatalf("%s: %v", st, err)
+		}
+	}
+	_ = db.Close()
+
+	code, out, errOut := runCLI("audit", "list", "--file", path, "--type", "delivery", "--limit", "3")
+	if code != 0 || strings.Count(out, "\n") != 4 || !strings.Contains(out, " mcp ") || strings.Contains(out, " exec ") {
+		t.Errorf("audit list (code %d, stderr %q):\n%s", code, errOut, out)
+	}
+	code, out, errOut = runCLI("audit", "stats", "--file", path, "--range", "all", "--json")
+	if code != 0 || !strings.Contains(out, `"exec_deliveries": 0`) || !strings.Contains(out, `"executions": 0`) {
+		t.Errorf("audit stats (code %d, stderr %q):\n%s", code, errOut, out)
+	}
+	screens := renderAll(t, path)
+	if !strings.Contains(screens[0], "EXECUTIONS") || !strings.Contains(screens[2], "ENTRY") || strings.Contains(strings.Join(screens, "\n"), "COMMAND") {
+		t.Errorf("screens:\n%s", strings.Join(screens, "\n----\n"))
 	}
 }
