@@ -42,7 +42,7 @@ neue Entscheidung. Die alte Entscheidung erhält den Status „ersetzt“.
 | D | {{ ref("D1") }}–{{ ref("D80") }} |
 | F | {{ ref("F1") }}–{{ ref("F26") }} |
 | T | {{ ref("T1") }}–{{ ref("T51") }} |
-| G | {{ ref("G1") }}–{{ ref("G45") }} |
+| G | {{ ref("G1") }}–{{ ref("G49") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI14") }} |
 
 ## Bestätigt und angenommen
@@ -77,6 +77,12 @@ Eine Entscheidung hat eine von zwei Herkünften:
   {{ ref("D75") }} kommen aus
   [Issue 88](https://github.com/seletz/passierschein/issues/88); Stefan hat
   sie am 2026-11-16 in PR 114 bestätigt. {{ ref("D72") }} ersetzt {{ ref("D51") }}.
+- **Aus der Umsetzung des exec-Wegs, bestätigt:** {{ ref("D76") }} (Laufzeit
+  0 in jeder Umgebung) und {{ ref("D77") }} (drei Auslegungen im Daemon).
+  Stefan hat sie am 2026-11-16 zum
+  [Pull Request 115](https://github.com/seletz/passierschein/pull/115)
+  bestätigt. Sie ergänzen {{ ref("D61") }}, {{ ref("D63") }} und
+  {{ ref("D65") }}.
 - **In Lauf 2 vorgeschlagen, wartet auf Stefan:** {{ ref("D78") }} (Status je
   1Password-Konto, schließt {{ ref("G45") }}) und {{ ref("D79") }} (Tokens beim
   Start nebeneinander lesen) aus
