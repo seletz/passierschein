@@ -7,7 +7,7 @@ package onepassword
 // names a token file with the mode 0600. Run it with
 // "mise run test:onepassword".
 //
-// Rules (Stefan, 2026-11-12): the test touches only the vault
+// Rules (the owner, 2026-11-12): the test touches only the vault
 // passierschein.dev. It only reads. It never prints a value or the token:
 // it checks only that a value is not empty, or compares its SHA-256 with
 // A38_OP_EXPECT_SHA256 if that is set.

@@ -138,7 +138,7 @@ func CheckShape(s string) (warnings []string, err error) {
 		return nil, errors.New("the token is not valid UTF-8")
 	case len(s) < MinLength:
 		// No length in the text: only metadata are shown, never a value
-		// derived from the token (Stefan, 2026-11-12).
+		// derived from the token (the owner, 2026-11-12).
 		return nil, errors.New("the token is too short; check that the paste is complete")
 	case len(s) > MaxLength:
 		return nil, fmt.Errorf("the token is too long (more than %d bytes)", MaxLength)

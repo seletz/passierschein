@@ -20,7 +20,7 @@ Closes #
 - [ ] `mise run design:check` ist grün (wenn das Design-Set betroffen ist)
 - [ ] Kein Secret-Wert in Code, Test, Log oder Screenshot
 
-## Offen für Stefan
+## Offen für den Eigentümer
 
 <!-- Auswahl oder Abnahme nötig? Dann bleibt der Pull Request Entwurf. Sonst: "nichts". -->
 

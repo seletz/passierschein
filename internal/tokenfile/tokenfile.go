@@ -5,7 +5,7 @@
 // # Working assumption (G3)
 //
 // The design does not say where the token lives. Stage 3 decides as a
-// working assumption, to be confirmed by Stefan:
+// working assumption, to be confirmed by the owner:
 //
 //   - The configuration names a token file (backend.onepassword.token_file,
 //     default ~/.config/a38/onepassword-token).

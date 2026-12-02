@@ -165,7 +165,7 @@ Die Developer ID signiert die Programme ([Grundgerüst, PR 6](https://github.com
 
 Die Doku steht unter <https://seletz.github.io/passierschein/>.
 
-Nur der Workflow `pages.yml` veröffentlicht sie, nach jedem Push auf `develop` (Stefan, 2026-11-12).
+Nur der Workflow `pages.yml` veröffentlicht sie, nach jedem Push auf `develop` (der Eigentümer, 2026-11-12).
 Der Release-Workflow veröffentlicht die Doku nicht.
 Die Umgebung `github-pages` erlaubt Veröffentlichungen nur vom Branch `develop`, nicht von einem Tag.
 Der erste Versuch im Release-Lauf von `v0.1.0` scheiterte daran.

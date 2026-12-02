@@ -21,7 +21,7 @@ Für Skripte und unter Linux gibt `a38 audit stats` dieselben Zahlen aus.
 
 !!! note "Entwurf"
     Die Oberfläche, die Kennzahlen und ihre Definitionen sind ein Vorschlag aus der Entwicklung.
-    Stefan nimmt sie ab ({{ ref("D57") }}, {{ ref("G12") }}).
+    Der Eigentümer nimmt sie ab ({{ ref("D57") }}, {{ ref("G12") }}).
 
 ## Starten
 
