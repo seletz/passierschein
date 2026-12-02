@@ -17,7 +17,8 @@ const parseLimit = 30 * time.Second
 // strict configuration loader must refuse.
 func TestParseYAMLRejects(t *testing.T) {
 	// T22 (part): the daemon does not start with a file that is not
-	// valid for the format (D49). The cases pin the behaviour of the YAML
+	// valid for the format (D49). T51 (part): every merge form except the
+	// plain key "<<" stops loading (D80). The cases pin the behaviour of the YAML
 	// library: duplicate keys, aliases, YAML 1.1 forms, tags.
 	setHome(t)
 	tests := []struct {
@@ -156,6 +157,7 @@ func TestParseYAMLAccepts(t *testing.T) {
 				t.Errorf("projects = %+v", c.Projects)
 			}
 		}},
+		// T51: the plain merge key "<<" in a section is valid (D80).
 		{"merge key in a section", minimal + "grant:\n  <<: {lifetime: 30m}\n", func(t *testing.T, c *Config) {
 			if c.Grant.Lifetime != 30*time.Minute {
 				t.Errorf("grant.lifetime = %v, want 30m", c.Grant.Lifetime)
@@ -164,8 +166,8 @@ func TestParseYAMLAccepts(t *testing.T) {
 		{"version 01 is 1", "version: 01\n", func(t *testing.T, c *Config) {}},
 		{"document start and end markers", "---\nversion: 1\n...\n", func(t *testing.T, c *Config) {}},
 		{"comment only after the document", "version: 1\n# comment\n", func(t *testing.T, c *Config) {}},
-		// Open for the owner: the plain merge key "<<" at the top level
-		// sets keys of other sections. v3 accepted it too.
+		// T51: the plain merge key "<<" at the top level sets keys of
+		// other sections (D80). v3 accepted it too.
 		{"top-level plain merge key", minimal + "<<: {grant: {lifetime: 24h}}\n", func(t *testing.T, c *Config) {
 			if c.Grant.Lifetime != 24*time.Hour {
 				t.Errorf("grant.lifetime = %v, want 24h", c.Grant.Lifetime)
