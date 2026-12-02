@@ -148,7 +148,8 @@ Zusammen mit `environments.dev.grant_lifetime` ist er ein Fehler.
 `a38 config validate` und `a38 doctor` nennen ihn als veraltet (Zeile `NOTE`, Exit-Code bleibt 0) und nennen den neuen Schlüssel.
 `a38 config show` führt `grant.lifetime` nur auf, wenn die Datei ihn setzt.
 
-Die Anzeige je Umgebung in `a38 doctor` und `a38 tui` folgt in einem eigenen Schritt ({{ ref("F22") }}).
+`a38 doctor` zeigt je Umgebung Weg, Laufzeit und Bindung in der Prüfung `environment`.
+`a38 tui` zeigt dieselben Werte in der Zeile `ENV` der Übersicht ({{ ref("F22") }}).
 Der Broker wertet die Schlüssel mit den Methoden `Policy`, `DeliveryAllowed`, `GrantLifetime` und `Binding` der Konfiguration und mit dem Feld `Exec` aus.
 
 ### Obergrenze eines Bündels
@@ -379,6 +380,7 @@ Der Exit-Code ist 0 ohne Befund.
 | Prüfung | Inhalt |
 |---|---|
 | `configuration` | Die Konfiguration lädt. Je ungültigem Projekt folgt ein Befund mit dem Namen des Projekts. Ein veralteter Schlüssel (`grant.lifetime`) steht als Zeile `NOTE` mit dem neuen Schlüssel. |
+| `environment` | Je Umgebung eine Zeile `OK` mit Weg, Laufzeit und Bindung aus der Konfiguration ({{ ref("D66") }}), zum Beispiel `dev: delivery mcp, exec; grant lifetime 4h0m0s; binding none`. Ein ausgeschalteter Weg heißt `none (off)`. Bei der Laufzeit `0s` folgt der Zusatz `each command needs an approval` ({{ ref("D76") }}). |
 | `socket modes` | Das Verzeichnis hat den Modus 0700, die Sockets 0600. |
 | `service` | Nur macOS. Der LaunchAgent: nicht eingerichtet (Zeile `OK`, kein Befund), eingerichtet und läuft, eingerichtet und läuft nicht (Befund mit letztem Exit-Code, Grund des Abbruchs und Log), von macOS wegen der Signatur beendet (`OS_REASON_CODESIGNING`, eigener Befund mit `a38 selftest sdk-core` als nächstem Schritt), plist nennt ein fehlendes oder ein anderes `a38` (Befund), plist nicht von `a38` (Befund), abgeschaltet (Befund). |
 | `daemon` | Der Daemon antwortet auf dem Admin-Socket. Die Zeile nennt Version, Sitzungen und Grants. |
@@ -400,7 +402,7 @@ Eine Zeile `NOTE` hat zusätzlich `note: true`.
 |---|---|
 | `a38 audit list` | Listet das Audit-Log mit Filtern (`--project`, `--session-name`, `--ref`, `--type`, `--code`, `--since`, `--until`, `--limit`). |
 | `a38 audit verify` | Prüft die Hash-Kette. Bei einem Bruch nennt der Befehl den ersten fehlerhaften Eintrag und endet mit 1. |
-| `a38 audit stats` | Gibt die Kennzahlen der Übersicht von `a38 tui` aus: Popups, Freigaben, Ablehnungen, Abweichungen, Auslieferungen, Größe der Bündel, Rangfolgen. Schalter: `--range today\|7d\|30d\|all` (Standard `7d`), `--project`, `--session-name`, `--top N` (Standard 5, 0 für alle), `--json`. |
+| `a38 audit stats` | Gibt die Kennzahlen der Übersicht von `a38 tui` aus: Popups, Freigaben, Ablehnungen, Abweichungen, Auslieferungen mit dem Anteil des exec-Wegs, Ausführungen, Größe der Bündel, Rangfolgen. Schalter: `--range today\|7d\|30d\|all` (Standard `7d`), `--project`, `--session-name`, `--top N` (Standard 5, 0 für alle), `--json`. |
 
 Die Befehle öffnen die Audit-Datei nur lesend.
 Der Daemon muss nicht laufen.
@@ -414,6 +416,13 @@ Die Definitionen der Kennzahlen stehen in der Anleitung [Freigaben auswerten](..
 Ein Eintrag des exec-Wegs trägt das Kommando: Weg `exec`, Programm, Argumente (höchstens 4 KiB, mit Kürzungsvermerk), Arbeitsverzeichnis und Namen der Variablen ({{ ref("D65") }}).
 Ein Eintrag ohne Kommando gehört zum Weg `mcp` ({{ ref("D77") }}).
 Das Ereignis `execution` nennt Exit-Code, Dauer, Zeitüberschreitung und Zahl der Maskierungen. Diese Angaben stammen von `a38 mcp` und sind nicht geprüft.
+
+Die Auswertung zeigt diese Felder ({{ ref("D65") }}):
+
+- `a38 audit list` hat die Spalten `WAY` und `COMMAND`. `WAY` ist `exec` bei einem Eintrag mit Kommando und `mcp` bei Anfrage, Grant und Auslieferung ohne Kommando. `COMMAND` nennt Programm und Argumente. Ein Argument mit Leerzeichen, Anführungszeichen oder Steuerzeichen steht in Anführungszeichen.
+- Beim Ereignis `execution` nennt die Spalte `RESULT` den Ausgang: `exit N`, `signal NAME`, `timed out`, `not started` oder `no result`.
+- `a38 audit stats` nennt die Auslieferungen des exec-Wegs und die Ausführungen. Eine Ausführung mit Exit-Code ungleich 0, Signal, Zeitüberschreitung oder ohne Start zählt als `not clean`. Die Felder in `--json` heißen `exec_deliveries`, `executions` und `executions_failed`.
+- `a38 tui` zeigt in der Übersicht die Zeile `EXECUTIONS`. Die Detailansicht eines Eintrags nennt den Weg, den Abschnitt `COMMAND` (Programm, Argumente, Arbeitsverzeichnis, Variablen mit Referenz, Zeitgrenze, Bindung) und beim Ereignis `execution` den Abschnitt `RESULT OF THE COMMAND`. Dieser Abschnitt steht nach den geprüften Fakten und nach den Angaben des Agents, weil seine Felder Angaben von `a38 mcp` sind.
 Ein Wert und die Ausgabe des Kommandos stehen nie im Audit-Log.
 Das Programm steht mit dem Pfad nach dem Auflösen der symbolischen Links im Audit-Log. `a38 mcp` sendet schon diesen Pfad und startet genau ihn ({{ ref("G48") }}). Der Daemon löst den Pfad noch einmal auf; der Eintrag `request` nennt den Pfad, wie er ankommt, jeder spätere Eintrag den Pfad des Daemons ({{ ref("D63") }}).
 
