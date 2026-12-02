@@ -240,7 +240,7 @@ Der Aufbau trägt den Hook `a38 hook op-guard` in `.claude/settings.json` des De
 - **Aussage:** Ein Agent, der `op` aufruft, erhält einen klaren Hinweis auf a38. Der Hook ist ein Hinweis und kein Schutz: Ein Agent unter deinem Benutzer findet andere Wege.
 - **Wenn es schiefgeht:** Läuft `op` doch, fehlt der Hook in der Sitzung. Prüfe mit `/hooks` in Claude Code, ob er unter `PreToolUse` steht. Den Hook allein prüfst du ohne Agent mit einer Eingabe auf stdin ([Hook gegen den direkten Aufruf von op einrichten](23-hook-gegen-op-einrichten.md), Abschnitt „Von Hand prüfen“).
 
-Diesen Akt hat nur Stefan im echten Claude Code zu prüfen. Kein automatischer Test startet einen Agent.
+Diesen Akt hat nur der Eigentümer im echten Claude Code zu prüfen. Kein automatischer Test startet einen Agent.
 
 ### Abschluss: Was noch fehlt (30 Sekunden)
 

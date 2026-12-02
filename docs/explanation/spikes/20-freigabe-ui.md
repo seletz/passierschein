@@ -393,14 +393,14 @@ Der Entwurfslauf hält die folgenden Punkte fest.
 
 ## Abnahme
 
-Stefan hat den Entwurf des Popups am 2026-11-11 für das MVP abgenommen.
+Der Eigentümer hat den Entwurf des Popups am 2026-11-11 für das MVP abgenommen.
 
 - Die Sprache der Oberfläche legt die Entwicklung fest. Bis dahin gelten die Annahmen dieses Berichts.
-- Stefan teilt den Einwand „Lange Bündel“: Eine Freigabeanfrage zeigt möglicherweise zu viele Zugangsdaten. Der Praxistest gibt die Antwort. Bis dahin gilt die Obergrenze des Designs: zehn Einträge je Bündel, konfigurierbar.
+- Der Eigentümer teilt den Einwand „Lange Bündel“: Eine Freigabeanfrage zeigt möglicherweise zu viele Zugangsdaten. Der Praxistest gibt die Antwort. Bis dahin gilt die Obergrenze des Designs: zehn Einträge je Bündel, konfigurierbar.
 
 ## Offene Punkte
 
-Die folgenden Prüfungen braucht Stefan am Bildschirm.
+Die folgenden Prüfungen braucht der Eigentümer am Bildschirm.
 Alle Befehle laufen im Ordner des Prototyps:
 
 ```sh

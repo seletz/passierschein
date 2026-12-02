@@ -36,9 +36,9 @@ ASD-STE100 ist Simplified Technical English. Die wichtigsten Regeln:
   `feat/12-fake-backend`.
 - Eine Änderung kommt nur über einen Pull Request nach `develop`.
 - Der Koordinator prüft jeden Pull Request und merged ihn danach selbst
-  (Stefan, 2026-11-11). Die Prüfung umfasst die CI, die Tests und den Diff.
-- Ein Pull Request mit einer Auswahl oder einer Abnahme für Stefan bleibt
-  Entwurf. Das gilt für jede Entscheidung über die Oberfläche. Er ist Stefan
+  (der Eigentümer, 2026-11-11). Die Prüfung umfasst die CI, die Tests und den Diff.
+- Ein Pull Request mit einer Auswahl oder einer Abnahme für den Eigentümer bleibt
+  Entwurf. Das gilt für jede Entscheidung über die Oberfläche. Er ist dem Eigentümer
   zugewiesen. Erst nach der Freigabe in der Diskussion wird er bereit zum
   Merge.
 - Der Titel eines Pull Requests nennt den Endstand. GitHub übernimmt ihn als
@@ -106,8 +106,8 @@ Beispiele: Vault `beispiel.app.k8s-dev`, Item `datenbank-dev`, Projekt
   in Lauf 2. Eine ersetzte Entscheidung erhält den Status „ersetzt“.
 - Der Status eines Gaps, eines Risikos und eines Testfalls ändert sich
   weiter mit `dg-register set`.
-- Eine Änderung an einer abgenommenen Entscheidung braucht die Freigabe von
-  Stefan. Der Pull Request bleibt bis dahin Entwurf.
+- Eine Änderung an einer abgenommenen Entscheidung braucht die Freigabe des
+  Eigentümers. Der Pull Request bleibt bis dahin Entwurf.
 
 ## Design vor Code
 

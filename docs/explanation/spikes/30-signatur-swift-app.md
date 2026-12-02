@@ -345,7 +345,7 @@ Risiken:
 
 ## Offene Punkte
 
-Diese Punkte brauchen die Developer ID von Stefan oder einen echten Release-Lauf:
+Diese Punkte brauchen die Developer ID des Eigentümers oder einen echten Release-Lauf:
 
 - Der Import des P12-Zertifikats in den temporären Schlüsselbund auf `macos-26`. Offen ist, ob das Zwischenzertifikat von Apple auf dem Runner vorhanden ist oder im P12 liegen muss.
 - Die Signatur mit `codesign --timestamp --options runtime` und die Ausgabe von `codesign -dvvv` mit Team-ID.

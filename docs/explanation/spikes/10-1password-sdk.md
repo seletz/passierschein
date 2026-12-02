@@ -247,7 +247,7 @@ Risiken für den Design-Lauf:
 
 ## Offene Punkte
 
-Diese Punkte prüft nur Stefan auf seinem Mac, nach Rücksprache. Kein Test gibt ein Secret aus.
+Diese Punkte prüft nur der Eigentümer auf seinem Mac, nach Rücksprache. Kein Test gibt ein Secret aus.
 
 Tests zum Build (ohne Zugriff auf 1Password):
 

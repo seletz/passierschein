@@ -300,7 +300,7 @@ Der Befehl bedient die globale Sperre der Auslieferung (siehe [Störung finden u
 | `a38 fault status` | Zeigt, ob die Auslieferung gesperrt ist, mit Ursache und Beginn, soweit der Daemon sie meldet. Exit-Code 1, solange die Sperre besteht. |
 | `a38 fault clear` | Bittet den Daemon, die Sperre aufzuheben. Der Daemon hebt sie nur auf, wenn die Ursache behoben ist. Sonst steht der Befund in der Ausgabe, und der Exit-Code ist 1. |
 
-Die Namen sind eine Wahl von Issue 25 und warten auf die Bestätigung durch Stefan.
+Die Namen sind eine Wahl von Issue 25 und warten auf die Bestätigung durch den Eigentümer.
 
 ## a38 config
 
