@@ -1,0 +1,9 @@
+id: D80
+zustand: eingeloest
+titel: Die Konfiguration akzeptiert den einfachen Merge-Key "<<" vorerst
+bezug: '#151'
+schluessel: '#151/merge-key'
+lauf: '2.0'
+branch: docs/151-merge-key
+reserviert_am: '2026-12-02'
+eingeloest_am: '2026-12-02'

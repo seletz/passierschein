@@ -7,7 +7,9 @@ import (
 
 func TestCheckKeys(t *testing.T) {
 	// T22 (part): a key that the decoder does not compare with the known
-	// fields stops loading (D49). The message names the line and no
+	// fields stops loading (D49). T51: the plain merge key "<<" passes;
+	// the merge tag elsewhere, a merge value, an empty key and a null
+	// key stop loading (D80). The message names the line and no
 	// value.
 	tests := []struct {
 		name string

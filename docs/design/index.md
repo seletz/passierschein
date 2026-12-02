@@ -39,9 +39,9 @@ neue Entscheidung. Die alte Entscheidung erhält den Status „ersetzt“.
 | Familie | Bereich |
 |---|---|
 | UC | {{ ref("UC1") }}–{{ ref("UC16") }} |
-| D | {{ ref("D1") }}–{{ ref("D79") }} |
+| D | {{ ref("D1") }}–{{ ref("D80") }} |
 | F | {{ ref("F1") }}–{{ ref("F26") }} |
-| T | {{ ref("T1") }}–{{ ref("T50") }} |
+| T | {{ ref("T1") }}–{{ ref("T51") }} |
 | G | {{ ref("G1") }}–{{ ref("G45") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI14") }} |
 
