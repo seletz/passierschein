@@ -2,7 +2,7 @@
 //
 // Policy: .deviceOwnerAuthenticationWithBiometrics only, no fall back to
 // the password. No test calls this type; the real dialog is a manual test
-// with Stefan (G4).
+// with the owner (G4).
 import A38ApprovalCore
 import Foundation
 import LocalAuthentication

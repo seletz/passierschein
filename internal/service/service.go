@@ -8,7 +8,7 @@
 // has a real [Launchctl]; on other platforms [NewLaunchctl] returns an
 // error ("not available on this platform", D53).
 //
-// The policy of the job (decision of issue 70, an assumption for Stefan to
+// The policy of the job (decision of issue 70, an assumption for the owner to
 // confirm):
 //
 //   - RunAtLoad true, KeepAlive false: launchd starts the daemon at the

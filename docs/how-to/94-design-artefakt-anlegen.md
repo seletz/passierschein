@@ -37,7 +37,7 @@ Schreibe danach den Text des Artefakts. Das Werkzeug ändert den Text nie.
 Den Status ändert nur das Werkzeug:
 
 ```sh
-dg-register set G1 status=geschlossen beleg.durch=D4 beleg.wer=Stefan --format json
+dg-register set G1 status=geschlossen beleg.durch=D4 beleg.wer=Beispielname --format json
 ```
 
 ## Auf ein Artefakt verweisen

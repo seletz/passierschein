@@ -32,7 +32,7 @@ Drei Arten von Prozessen entstehen daraus.
 Die Freigabe-UI hat vier Varianten hinter derselben Schnittstelle.
 Die Varianten `auto-approve` und `auto-deny` laufen im Daemon.
 Die Variante `script` startet ein Skript als Kindprozess ({{ ref("D40") }}).
-Die Variante `app` startet die Freigabe-App „Passierschein“ in Swift als Kindprozess (`a38 serve --ui app`); Stefan hat sie abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)).
+Die Variante `app` startet die Freigabe-App „Passierschein“ in Swift als Kindprozess (`a38 serve --ui app`); der Eigentümer hat sie abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)).
 
 ## Pakete
 
@@ -528,7 +528,7 @@ Die App zeigt die Restzeit selbst an und endet mit Exit-Code 11, wenn sie abläu
 Eine Meldung bleibt höchstens 10 Minuten offen.
 Danach, und beim Ende des Daemons, beendet der Daemon die App.
 Ein Fehler der App steht nur im Log ({{ ref("D36") }}, {{ ref("D48") }}, {{ ref("D28") }}).
-Stefan hat die Meldung in der App abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)). Offen bleiben Häufigkeit und Name des Befehls ({{ ref("G20") }}, {{ ref("G31") }}).
+Der Eigentümer hat die Meldung in der App abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)). Offen bleiben Häufigkeit und Name des Befehls ({{ ref("G20") }}, {{ ref("G31") }}).
 
 **Prüfung der Datei.**
 Vor jedem Start prüft der Daemon die Datei der App mit `approval.CheckAppFile`: reguläre Datei (ein Link gilt als sein Ziel), Besitzer ist der Benutzer oder `root`, weder Gruppe noch andere dürfen schreiben, der Besitzer darf ausführen, kein Setuid- oder Setgid-Bit.
@@ -570,7 +570,7 @@ Die Abweichungen:
 | `credentials[].deviation` kennt `outside_scope` nicht. | Eine Anfrage außerhalb der Policy erreicht die Freigabe nie ({{ ref("D28") }}). |
 | `grant.scope` ist nur Anzeige. | Ein Grant umfasst genau die angehakten Zugangsdaten und keinen ganzen Vault ({{ ref("D32") }}, {{ ref("G7") }}). |
 | `verified.vm_name` und `verified.ssh_session` fehlen. | Die Herkunft aus der VM gehört zur Stufe 5 ({{ ref("G1") }}). |
-| Der Typ `notice` ist neu. | Der Prototyp kennt nur Anfrage und Entscheidung. Die Freigabe-App zeigt die Meldung; Stefan hat das abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)). |
+| Der Typ `notice` ist neu. | Der Prototyp kennt nur Anfrage und Entscheidung. Die Freigabe-App zeigt die Meldung; der Eigentümer hat das abgenommen ([PR 46](https://github.com/seletz/passierschein/pull/46)). |
 
 Der Prototyp ignoriert unbekannte Felder.
 Die neuen Felder brechen ihn deshalb nicht.
@@ -893,13 +893,13 @@ Der einfache Merge-Key `<<` als Schlüssel bleibt gültig, wie mit v3.
 Das MCP-SDK steht seit Issue 24 und das SQLite-Modul seit dem Audit-Log in `go.mod`.
 Das Issue, das ein Modul braucht, nimmt es auf und prüft dabei die aktuelle Version.
 `modernc.org/sqlite` gehört nur in den Daemon, in `a38 audit` und in `a38 tui`.
-Bubble Tea v2 und Lip Gloss v2 sind die gepflegten Hauptversionen (Stand 2026-11-12). Lip Gloss v2.1.0 war drei Tage alt; `a38` nutzt v2.0.6. `a38 tui` nutzt aus Bubbles nur `key` und `help`: Fußzeile und Hilfe entstehen aus derselben Tastenbelegung. Die Versionen sind dieselben wie in Stefans anderen Oberflächen mit Bubble Tea.
+Bubble Tea v2 und Lip Gloss v2 sind die gepflegten Hauptversionen (Stand 2026-11-12). Lip Gloss v2.1.0 war drei Tage alt; `a38` nutzt v2.0.6. `a38 tui` nutzt aus Bubbles nur `key` und `help`: Fußzeile und Hilfe entstehen aus derselben Tastenbelegung. Die Versionen sind dieselben wie in den anderen Oberflächen des Eigentümers mit Bubble Tea.
 Das MCP-SDK gehört nur in `internal/mcp`.
 
 ## Was diese Seite nicht entscheidet
 
 - Die Form des Startwerts für den Namen der Sitzung ist in Issue 24 gewählt: das Argument `--session-name` und die Umgebungsvariable `A38_SESSION_NAME` von `a38 mcp`, das Argument hat Vorrang ({{ ref("G19") }}). Wer den Wert je Sitzung setzt, bleibt offen.
-- Der Name des Admin-Befehls zum Aufheben der Sperre ist offen ({{ ref("G20") }}, {{ ref("G31") }}). Das Protokoll nennt die Nachricht `fault_clear`. Issue 25 wählt auf der Kommandozeile `a38 fault clear` und `a38 fault status`; Stefan bestätigt den Namen.
+- Der Name des Admin-Befehls zum Aufheben der Sperre ist offen ({{ ref("G20") }}, {{ ref("G31") }}). Das Protokoll nennt die Nachricht `fault_clear`. Issue 25 wählt auf der Kommandozeile `a38 fault clear` und `a38 fault status`; der Eigentümer bestätigt den Namen.
 - Die Freigabe-App zeigt die Meldung (abgenommen, [PR 46](https://github.com/seletz/passierschein/pull/46)); offen sind Häufigkeit und Form der Aktionen ({{ ref("G20") }}).
 - Ob ein Agent die Namen der Items über ein Werkzeug findet, ist offen ({{ ref("G6") }}). Das Protokoll hat dafür keine Nachricht. `Backend.Vaults` listet nur Vaults.
 - Ob eine Verbindung je Agent die richtige Sitzung ist, ist offen ({{ ref("G2") }}). Der Code setzt {{ ref("D25") }} um.

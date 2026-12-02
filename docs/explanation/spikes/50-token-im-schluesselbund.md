@@ -15,7 +15,7 @@ Der Spike hat 1Password nicht benutzt. Er hat kein Token gelesen und keine Token
 
 ## Frage
 
-Heute liegt das Token des Service Accounts in einer Datei mit dem Modus `0600`. Diese Arbeitsannahme heißt im Design {{ ref("D51") }}. Der Agent läuft in den Stufen 1 bis 4 unter demselben Benutzer wie der Daemon ({{ ref("RI5") }}). Er kann die Datei lesen und den Daemon umgehen ({{ ref("G3") }}). Stefan hat am 2026-11-12 festgelegt: Das Ziel ist der macOS-Schlüsselbund. Der Mensch fügt das Token über einen Befehl von `a38` im Terminal ein.
+Heute liegt das Token des Service Accounts in einer Datei mit dem Modus `0600`. Diese Arbeitsannahme heißt im Design {{ ref("D51") }}. Der Agent läuft in den Stufen 1 bis 4 unter demselben Benutzer wie der Daemon ({{ ref("RI5") }}). Er kann die Datei lesen und den Daemon umgehen ({{ ref("G3") }}). Der Eigentümer hat am 2026-11-12 festgelegt: Das Ziel ist der macOS-Schlüsselbund. Der Mensch fügt das Token über einen Befehl von `a38` im Terminal ein.
 
 Der Spike beantwortet die Punkte des Issues:
 
@@ -26,7 +26,7 @@ Der Spike beantwortet die Punkte des Issues:
 5. Wie verhält sich der Daemon als LaunchAgent?
 6. Welche Bedrohungen bleiben?
 7. Was empfiehlt der Spike, in welchen Stufen?
-8. Wie testet Stefan die offenen Varianten?
+8. Wie testet der Eigentümer die offenen Varianten?
 
 ## Kurzantwort
 
@@ -34,7 +34,7 @@ Der Spike beantwortet die Punkte des Issues:
 - Der Schlüsselbund trägt das aufrufende Programm in die Zugriffsliste des Eintrags ein. Ein anderes Programm desselben Benutzers liest den Wert nicht still. Es löst einen Dialog von macOS aus. Das ist gemessen.
 - Der Weg über `/usr/bin/security` schützt nicht. Der Schlüsselbund trägt dann `security` als vertrautes Programm ein. Jeder Prozess des Benutzers liest den Wert danach mit `security find-generic-password -w` still. Das ist gemessen.
 - Ohne Developer ID bindet der Schlüsselbund den Eintrag an den Hash der Code-Signatur (`cdhash`). Jeder neue Build von `a38` mit geändertem Code bekommt einen neuen Hash. `a38` selbst löst dann nach jedem Update einen Dialog aus.
-- Mit der Developer ID bindet der Schlüsselbund den Eintrag an die Team-ID und den Bezeichner. Ein Update von `a38` liest dann ohne Dialog. Jedes andere Programm löst einen Dialog aus. Das ist aus der Doku belegt und mit Stefan zu testen.
+- Mit der Developer ID bindet der Schlüsselbund den Eintrag an die Team-ID und den Bezeichner. Ein Update von `a38` liest dann ohne Dialog. Jedes andere Programm löst einen Dialog aus. Das ist aus der Doku belegt und mit dem Eigentümer zu testen.
 - Der Data-Protection-Schlüsselbund und Touch ID beim Lesen brauchen eine eingeschränkte Berechtigung und ein Provisioning-Profil. Ein ad-hoc signiertes Programm mit dieser Berechtigung beendet macOS beim Start. Das ist gemessen. Touch ID beim Lesen passt nicht zu einem Daemon, der beim Anmelden startet.
 - Der Schlüsselbund hebt die Hürde von „Datei lesen“ auf „Code-Signatur überwinden oder einen sichtbaren Dialog bestätigen lassen“. Er stoppt nicht den Angriff auf den laufenden Daemon und nicht einen Menschen, der einen Dialog vorschnell bestätigt.
 - Empfehlung: jetzt `a38 token set|status|delete` mit `purego` bauen, die Token-Datei als Rückfall für die Entwicklung behalten. Mit dem signierten Release ({{ ref("G5") }}) die Hardened Runtime und die Developer ID für `a38` einführen. `CGO_ENABLED=0` bleibt.
@@ -45,7 +45,7 @@ Jeder Befund trägt eine Kennzeichnung:
 
 - **[Doku]** Aus der Doku belegt. Die Quelle steht beim Befund oder unter [Quellen](#quellen).
 - **[Gemessen]** Auf diesem Rechner gemessen. Umgebung: macOS 27.2 (26B123), arm64, Go 1.27.4, `purego` v0.11.3, Schlüsselbund `login.keychain-db`. Die Programme sind ad-hoc signiert. Kein Versuch nutzt die Developer ID.
-- **[Annahme]** Ableitung ohne Beleg. Mit Stefan zu testen.
+- **[Annahme]** Ableitung ohne Beleg. Mit dem Eigentümer zu testen.
 
 ## Versuche auf diesem Rechner
 
@@ -159,7 +159,7 @@ Regeln für `a38 token set`:
 - Ist stdin ein Terminal, liest der Befehl ohne Echo. `golang.org/x/sys/unix` schaltet das Echo über `termios` ab. Das braucht kein CGO.
 - Ist stdin kein Terminal, liest der Befehl stdin bis zum Ende, höchstens 4 KiB. So geht die Übernahme aus der alten Datei: `a38 token set < ~/.config/a38/onepassword-token`. Danach löscht der Mensch die Datei.
 - Der Befehl entfernt nur ein abschließendes Zeilenende. Ein Leerzeichen oder ein Steuerzeichen im Token ist ein Fehler.
-- Die Prüfung ohne Ausgabe: Länge in einem plausiblen Bereich, Präfix `ops_`. **[Annahme]** Tokens von Service Accounts beginnen mit `ops_`; Stefan bestätigt das am echten Token.
+- Die Prüfung ohne Ausgabe: Länge in einem plausiblen Bereich, Präfix `ops_`. **[Annahme]** Tokens von Service Accounts beginnen mit `ops_`; der Eigentümer bestätigt das am echten Token.
 - Die Ausgabe nennt nie den Wert. Sie nennt die Länge und einen kurzen Fingerabdruck (die ersten 8 Hex-Zeichen von SHA-256). Der Mensch erkennt damit eine Rotation.
 - Eine Fehlermeldung nennt nie den Wert.
 - Der Eintrag: Klasse `genp`, Dienst `a38.onepassword`, Konto `service-account`, Bezeichnung „a38: 1Password Service Account“. Der Name nennt nur den Zweck, keinen Vault.
@@ -168,7 +168,7 @@ Regeln für `a38 token set`:
 
 Rotation:
 
-1. Stefan erzeugt in 1Password ein neues Token mit einer Frist für das alte Token.
+1. Der Eigentümer erzeugt in 1Password ein neues Token mit einer Frist für das alte Token.
 2. `a38 token set` ersetzt den Eintrag.
 3. `a38 service restart` startet den Daemon neu. Der Daemon liest das Token nur beim Start.
 4. `a38 doctor` zeigt den neuen Fingerabdruck und einen erfolgreichen Start des Backends.
@@ -258,7 +258,7 @@ Folge für die Security Boundaries: Die Zeile „Das Token des Service Accounts 
 
 ### Folgen für das Design
 
-- {{ ref("D51") }} (Token-Datei) wird ergänzt: Die Datei bleibt als Rückfall `token_source: file`. Ein neuer Beschluss im Lauf 2 legt den Schlüsselbund als Standard fest. Stefan entscheidet; der Spike legt kein Artefakt an.
+- {{ ref("D51") }} (Token-Datei) wird ergänzt: Die Datei bleibt als Rückfall `token_source: file`. Ein neuer Beschluss im Lauf 2 legt den Schlüsselbund als Standard fest. Der Entscheider entscheidet; der Spike legt kein Artefakt an.
 - `CGO_ENABLED=0` bleibt. `purego` ist die einzige neue Abhängigkeit.
 - {{ ref("G3") }} verliert die Frage „Wo liegt das Token?“.
 - {{ ref("G5") }} bekommt eine neue Frage: Signiert der Release-Job auch `a38` mit Hardened Runtime, und mit welchem Bezeichner?
@@ -273,7 +273,7 @@ Folge für die Security Boundaries: Die Zeile „Das Token des Service Accounts 
 
 ## Testplan für den Praxistest
 
-Voraussetzungen: Developer-ID-Zertifikat im Schlüsselbund, `spikes/token-keychain/` gebaut. Alle Einträge heißen `a38-spike-…`. Stefan bestätigt **keinen** Dialog mit „Erlauben“; er wählt „Verweigern“ und notiert den Text.
+Voraussetzungen: Developer-ID-Zertifikat im Schlüsselbund, `spikes/token-keychain/` gebaut. Alle Einträge heißen `a38-spike-…`. Der Eigentümer bestätigt **keinen** Dialog mit „Erlauben“; er wählt „Verweigern“ und notiert den Text.
 
 1. Signierte Variante bauen.
 
@@ -316,7 +316,7 @@ Voraussetzungen: Developer-ID-Zertifikat im Schlüsselbund, `spikes/token-keycha
     security find-generic-password -s a38-spike-signed -w
     ```
 
-    Erwartung: je ein Dialog. Stefan notiert den Text und wählt „Verweigern“. Notieren: Verlangt der Dialog das Passwort?
+    Erwartung: je ein Dialog. Der Eigentümer notiert den Text und wählt „Verweigern“. Notieren: Verlangt der Dialog das Passwort?
 
 5. Ad-hoc-Update ohne Developer ID.
 
@@ -380,7 +380,7 @@ Voraussetzungen: Developer-ID-Zertifikat im Schlüsselbund, `spikes/token-keycha
 
     Erwartung: keine Ausgabe.
 
-12. Echtes Token (mit Stefans Freigabe für 1Password): `a38 token set` aus der Zwischenablage, `a38 token status`, Start des Daemons, `a38 doctor`, Rotation nach Abschnitt 4.
+12. Echtes Token (mit Freigabe des Eigentümers für 1Password): `a38 token set` aus der Zwischenablage, `a38 token status`, Start des Daemons, `a38 doctor`, Rotation nach Abschnitt 4.
 
 ## Quellen
 
