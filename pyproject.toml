@@ -9,8 +9,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "zensical==0.1.0",
-    "pyyaml==6.0.3",
+    "zensical==0.1.4",
+    "pyyaml==6.0.4",
 ]
 
 # The repository root is not a package: only the docs toolchain lives here.

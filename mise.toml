@@ -7,13 +7,13 @@
 # Same version as the go directive in go.mod (tools:check).
 go = "1.27.4"
 # Runs the docs toolchain (Zensical, pinned in pyproject.toml and uv.lock).
-uv = "0.13.7"
+uv = "0.13.12"
 # Builds the release archives, checksums and SBOMs (.goreleaser.yml).
-goreleaser = "2.20.0"
+goreleaser = "2.20.3"
 # Built with the pinned Go, so the linter is never older than go.mod.
 "go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.15.0"
 # Finds known vulnerabilities in the modules that the code calls.
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.9.0"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"
 # Finds secrets in the git history and in staged changes.
 gitleaks = "8.30.1"
 
@@ -109,19 +109,19 @@ run = "dg-register check"
 [tasks."app:build"]
 description = "macOS only: build the approval app (debug and release), assemble app/.build/bundle/Passierschein.app (ad-hoc signed), check that the release rejects the test switches"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-build.sh"
 
 [tasks."app:icon"]
 description = "macOS only: draw the three icon drafts of app/Icon/render-icon.swift and build app/.build/icon/AppIcon.icns (draft of APP_ICON_DRAFT, default 2); fails if two runs differ (T42)"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-icon.sh"
 
 [tasks."app:test"]
 description = "macOS only: run the tests of the approval app (swift test, headless, fake authenticator, no Touch ID)"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = """
 bash scripts/app-swift-check.sh
 cd app && swift test
@@ -130,24 +130,24 @@ cd app && swift test
 [tasks."app:run:sample"]
 description = "macOS only: show a sample of app/Samples in the debug build with the fake authenticator: mise run app:run:sample -- <sample> [test switches]"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-run-sample.sh"
 
 [tasks."app:e2e"]
 description = "macOS only: run a38 serve --ui app with the real debug app over real processes (fake authentication, no Touch ID; two short windows open); not part of check"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-e2e.sh"
 
 [tasks."pr:screenshot"]
 description = "Render the output of a command as a PNG for a pull request: mise run pr:screenshot -- out.png -- <command>"
 # renovate: datasource=pypi depName=playwright
-run = "uvx --with playwright==1.65.0 python scripts/term_screenshot.py"
+run = "uvx --with playwright==1.65.3 python scripts/term_screenshot.py"
 
 [tasks."pr:screenshot:tui"]
 description = "Screenshot of a running terminal view in a pseudo terminal, with colours: mise run pr:screenshot:tui -- out.png --size 80x24 --keys \"2 enter\" -- <command>"
 # renovate: datasource=pypi depName=pyte
-run = "uvx --with playwright==1.65.0 --with pyte==0.8.2 python scripts/tui_screenshot.py"
+run = "uvx --with playwright==1.65.3 --with pyte==0.8.2 python scripts/tui_screenshot.py"
 
 [tasks."pr:screenshots:upload"]
 description = "Put screenshots on the branch review-assets and print the Markdown lines: mise run pr:screenshots:upload -- <pr> <file.png>..."
@@ -210,7 +210,7 @@ run = "bash scripts/signatures-check.sh"
 [tasks."release:app"]
 description = "macOS only: assemble the release bundle build/release-app/Passierschein.app from the universal Swift release build and the darwin a38 of dist/ (checksums, same version and commit); not signed"
 # renovate: datasource=github-releases depName=swiftlang/swift extractVersion=^swift-(?<version>.+)-RELEASE$
-tools = { "swift" = "6.4.2" }
+tools = { "swift" = "6.4.3" }
 run = "bash scripts/release-app-bundle.sh"
 
 [tasks."release:app:sign"]
@@ -236,19 +236,19 @@ run = "bash scripts/release-app-package.sh"
 [tasks."release:app:upload"]
 description = "CI only (release workflow): add the app zip, its SBOM and the extended checksum file to the draft release of GITHUB_REF_NAME"
 # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
-tools = { gh = "2.103.3" }
+tools = { gh = "2.106.0" }
 run = "bash scripts/release-app-upload.sh"
 
 [tasks."release:assets:check"]
 description = "CI only (release workflow): check that the draft release has every archive, SBOM, the app zip and a complete checksum file; saves the checksum file to dist/"
 # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
-tools = { gh = "2.103.3" }
+tools = { gh = "2.106.0" }
 run = "bash scripts/release-finalize.sh check"
 
 [tasks."release:finalize"]
 description = "CI only (release workflow): publish the draft release of GITHUB_REF_NAME after release:assets:check"
 # renovate: datasource=github-releases depName=cli/cli extractVersion=^v(?<version>.+)$
-tools = { gh = "2.103.3" }
+tools = { gh = "2.106.0" }
 run = "bash scripts/release-finalize.sh publish"
 
 # Demo kit (examples/demo/, docs/how-to/50-demo-vorfuehren.md). macOS only,

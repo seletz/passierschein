@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // Edit is the result of a change of the configuration file.
@@ -495,7 +495,7 @@ type Inspection struct {
 func Inspect(data []byte) (Inspection, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return Inspection{}, err
+		return Inspection{}, findingLines(err)
 	}
 	in := Inspection{Present: map[string]bool{}, Written: map[string][]string{}}
 	if len(doc.Content) == 1 {
@@ -503,7 +503,7 @@ func Inspect(data []byte) (Inspection, error) {
 	}
 	var raw rawFile
 	if err := yaml.Unmarshal(data, &raw); err != nil {
-		return Inspection{}, err
+		return Inspection{}, findingLines(err)
 	}
 	for _, p := range raw.Projects {
 		in.Written[p.Name] = p.Paths

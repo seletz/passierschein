@@ -42,10 +42,11 @@ import (
 	"os"
 	"sync"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/seletz/passierschein/internal/backend"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/yamlstrict"
 )
 
 type file struct {
@@ -113,6 +114,10 @@ func Parse(data []byte) (*Backend, error) {
 	var extra yaml.Node
 	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
 		return nil, errors.New("the file must hold one YAML document")
+	}
+	// The findings name only lines, never a value.
+	if err := yamlstrict.CheckKeys(data); err != nil {
+		return nil, fmt.Errorf("the file is not valid YAML for the fake backend:\n%w", err)
 	}
 	if len(f.Vaults) == 0 {
 		return nil, errors.New("the file has no vaults")
