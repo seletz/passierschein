@@ -1,0 +1,9 @@
+id: T52
+zustand: eingeloest
+titel: Der exec-Weg liefert Werte aus zwei Konten und endet bei einem gesperrten Konto ohne Wert
+bezug: '#161'
+schluessel: '#161/exec-zwei-konten'
+lauf: '2.0'
+branch: test/161-exec-mehrere-konten
+reserviert_am: '2026-12-02'
+eingeloest_am: '2026-12-02'
