@@ -32,13 +32,15 @@ Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
 `lauf` eines bestehenden Artefakts nicht
 ([Issue 117](https://github.com/seletz/passierschein/issues/117)). Die
-Tabelle nennt die Zuordnung. Ein neues Artefakt erhält 2.1. Nach dem
+Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.1. Nach dem
 Praxistest von `0.3.0` friert Lauf 2 ein.
 
-**Eingefroren heißt:** Der Text eines Artefakts dieses Laufs ändert sich
+**Eingefroren heißt:** Der Text eines Artefakts eines eingefrorenen Laufs ändert sich
 nicht mehr. Findet die Entwicklung einen Fehler im Design, oder wirft Stefan
 bei einer Abnahme eine Entscheidung um, entsteht in einem neuen Lauf eine
-neue Entscheidung. Die alte Entscheidung erhält den Status „ersetzt“.
+neue Entscheidung. Die alte Entscheidung erhält den Status „ersetzt“. Der
+Status bleibt änderbar: `dg-register set` schließt zum Beispiel einen offenen
+Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 
 ## Lesereihenfolge
 
