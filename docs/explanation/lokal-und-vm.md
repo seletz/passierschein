@@ -11,7 +11,7 @@ exec-Wegs. Die verbindlichen Aussagen stehen im
 {{ ref("D61") }} und {{ ref("D62") }}.
 
 !!! note "Stand"
-    Die Seite beschreibt den Entwurf für `0.3.0`. Stefan hat die
+    Die Seite beschreibt den Entwurf für `0.3.0`. Der Eigentümer hat die
     Entscheidungen noch nicht bestätigt.
 
 ## Zwei Einsatzfälle

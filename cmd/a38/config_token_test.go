@@ -176,7 +176,7 @@ func noToken(t *testing.T, outs ...string) {
 }
 
 // noDerived fails if an output shows a value derived from the token: its
-// length or its SHA-256 (Stefan, 2026-11-12: only metadata).
+// length or its SHA-256 (the owner, 2026-11-12: only metadata).
 func noDerived(t *testing.T, outs ...string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(tokenMarker))
@@ -251,7 +251,7 @@ func TestTokenSet(t *testing.T) {
 }
 
 func TestTokenSetRefusesNonTerminal(t *testing.T) {
-	// Stefan, 2026-11-12: the token comes only from the terminal. Without
+	// the owner, 2026-11-12: the token comes only from the terminal. Without
 	// a terminal the command reads nothing and ends with 2.
 	e := newTokenEnv(t, config.TokenSourceKeychain)
 	e.terminal, e.typed = false, tokenMarker
@@ -286,7 +286,7 @@ func TestTokenSetStoreError(t *testing.T) {
 }
 
 func TestTokenStatus(t *testing.T) {
-	// Issue 59, Stefan 2026-11-12: status shows only metadata: the source,
+	// Issue 59, the owner 2026-11-12: status shows only metadata: the source,
 	// the item without its value, the signature and a token file that is
 	// left. It never reads the token, so it never causes a dialog.
 	tests := []struct {

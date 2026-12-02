@@ -86,5 +86,5 @@ Beides liefert dem Agent `denied` oder `timeout`.
 !!! warning "Eine echte Freigabe braucht das echte Touch ID"
     Eine Freigabe, die einen Wert liefert, braucht den echten Dialog von Touch ID.
     Ohne `--skip-auth` und im Release-Build erscheint dieser Dialog bei der Bestätigung.
-    Diesen Fall prüft Stefan am Bildschirm ({{ ref("T14") }}, Teil 2; {{ ref("G4") }}).
+    Diesen Fall prüft der Eigentümer am Bildschirm ({{ ref("T14") }}, Teil 2; {{ ref("G4") }}).
     Starte die App für Versuche nie ohne `--skip-auth`.

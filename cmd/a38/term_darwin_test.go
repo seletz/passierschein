@@ -198,7 +198,7 @@ func TestIsTerminalPipe(t *testing.T) {
 }
 
 func TestTokenSetFromPseudoTerminal(t *testing.T) {
-	// Stefan, 2026-11-12: "set" reads the token from a terminal. The whole
+	// the owner, 2026-11-12: "set" reads the token from a terminal. The whole
 	// command runs with a pseudo terminal as standard input and a fake
 	// store; the output names the item only.
 	controller, term := openPTY(t)

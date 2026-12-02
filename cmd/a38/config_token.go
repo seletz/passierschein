@@ -151,7 +151,7 @@ func runTokenSet(args []string, stdout, stderr io.Writer, deps tokenDeps) int {
 	}
 	if !deps.terminal {
 		// Read nothing: the token comes only from the terminal (decision
-		// of Stefan, 2026-11-12), never from a pipe or a file.
+		// of the owner, 2026-11-12), never from a pipe or a file.
 		_, _ = fmt.Fprintf(stderr, "%s set: standard input is not a terminal; run the command in a terminal and paste the token at the prompt. The command does not read the token from a pipe or a file\n", tokenCmd)
 		return exitUsage
 	}

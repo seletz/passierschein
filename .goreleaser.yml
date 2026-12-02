@@ -89,9 +89,12 @@ checksum:
   name_template: "checksums-v{{ .Version }}.txt"
 
 # The release notes come from the Conventional Commits since the last tag.
+# The default format falls back to "name <e-mail>" when GitHub knows no
+# login. This format shows the login only, never an e-mail address.
 changelog:
   use: github
   sort: asc
+  format: "{{ .SHA }}: {{ .Message }}{{ with .AuthorUsername }} (@{{ . }}){{ end }}"
   groups:
     - title: "Neue Funktionen"
       regexp: '^.*?feat(\(.+\))??!?:.+$'

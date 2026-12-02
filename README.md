@@ -24,7 +24,7 @@ gefälschten Freigabe.
 Freigabe-App „Passierschein“ (Swift, Ordner `app/`) zeigt das Popup und fragt
 Touch ID. Der Daemon startet sie mit `a38 serve --ui app`. Der Ablauf über
 echte Prozesse läuft mit der Debug-App und gefälschter Authentifizierung
-(`mise run app:e2e`). Stefan hat am 2026-11-12 das echte Touch ID und die Sicht
+(`mise run app:e2e`). Der Eigentümer hat am 2026-11-12 das echte Touch ID und die Sicht
 unter OmniWM geprüft. Offen sind Vollbild, Wechsel des Arbeitsbereichs,
 Zeitablauf und die Meldungen am Bildschirm. Die
 Anleitung [Freigabe-App lokal ausprobieren](docs/how-to/40-freigabe-app-ausprobieren.md)
@@ -56,7 +56,7 @@ Was in Stufe 1 funktioniert:
 - `a38 audit list`, `a38 audit verify` und `a38 audit stats`: das Audit-Log
   lesen, die Hash-Kette prüfen und die Kennzahlen ausgeben
 - `a38 tui`: Freigaben und Auslieferungen im Terminal auswerten (nur macOS,
-  Entwurf zur Abnahme durch Stefan)
+  Entwurf zur Abnahme durch den Eigentümer)
 - `a38 doctor`, `a38 fault status` und `a38 fault clear`: Fehlersuche und
   Aufheben der Sperre
 - `a38 config account add`, `remove` und `list`: die 1Password-Konten der
