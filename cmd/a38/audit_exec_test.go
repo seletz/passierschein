@@ -65,7 +65,7 @@ func TestAuditListExecWay(t *testing.T) {
 	}{
 		{1, []string{" mcp "}, []string{"psql"}},
 		{2, []string{" exec ", cmdText}, nil},
-		{3, []string{"execution", " exec ", "exit 3", cmdText}, nil},
+		{3, []string{"execution", " exec ", "exit 3 (claim of a38 mcp)", cmdText}, nil},
 	}
 	for _, c := range checks {
 		for _, w := range c.want {
@@ -92,6 +92,43 @@ func TestAuditStatsExecWay(t *testing.T) {
 	for _, w := range []string{"exec way 1", "Executions:             1 (not clean 1)"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("stdout lacks %q:\n%s", w, out)
+		}
+	}
+}
+
+func TestAuditListEscapesCommand(t *testing.T) {
+	// T38 (evaluation of D65, G50): a tab, a newline, a bidi control, a
+	// filler or a combining mark in the program or an argument is escaped
+	// in a38 audit list; one entry stays one line.
+	path := filepath.Join(t.TempDir(), "audit.db")
+	s, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := protocol.Reference{Vault: "beispiel.app.k8s-test", Item: "datenbank-test", Field: "password"}
+	cmd := &audit.Command{Way: audit.WayExec, Program: "/opt/bin/x\u3164y",
+		Args: []string{"a\tb", "c\nd", "e\u0301", "\u2800", "f\u202eg", "\u2026 (arguments cut)"},
+		Cwd:  "/tmp/beispielprojekt", Env: []audit.EnvVar{{Name: "PGPASSWORD", Reference: ref}}}
+	ev := audit.Event{Type: audit.EventDelivery, Verified: session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt"},
+		References: []protocol.Reference{ref}, Result: audit.Result{GrantID: "g-1"}, Command: cmd}
+	if _, err := s.Append(context.Background(), ev); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+	code, out, errOut := runCLI("audit", "list", "--file", path)
+	if code != 0 {
+		t.Fatalf("code = %d (stderr %q)", code, errOut)
+	}
+	if n := strings.Count(out, "\n"); n != 2 {
+		t.Errorf("lines = %d, want 2:\n%s", n, out)
+	}
+	want := `"/opt/bin/x\u3164y" "a\tb" "c\nd" "e\u0301" "\u2800" "f\u202eg" "` + "\u2026" + ` (arguments cut)"`
+	if !strings.Contains(out, want) {
+		t.Errorf("stdout lacks %s:\n%s", want, out)
+	}
+	for _, bad := range []string{"\u3164", "\u0301", "\u2800", "\u202e", "\t"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("the raw character %q reaches the output", bad)
 		}
 	}
 }

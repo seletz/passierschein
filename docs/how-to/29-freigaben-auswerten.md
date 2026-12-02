@@ -14,8 +14,10 @@ Der Daemon muss nicht laufen.
 Nennt die Konfiguration 1Password-Konten, fragt die Ansicht den Daemon nur lesend nach seinem Status.
 Die Übersicht zeigt dann in der Zeile `1PASSWORD` den Zustand jedes Kontos ({{ ref("D78") }}).
 Läuft der Daemon nicht, sagt die Zeile das.
-Die Zeile `ENV` nennt je Umgebung Weg, Laufzeit und Bindung aus der Konfiguration ({{ ref("D66") }}), zum Beispiel `test exec 30m program`.
-Lädt die Konfiguration nicht, fehlt die Zeile.
+Die Zeile `ENV` nennt je Umgebung Weg, Laufzeit und Bindung, wie der Daemon sie anwendet ({{ ref("D66") }}), zum Beispiel `test exec 30m program`.
+Das Wort `file` am Anfang sagt: Die Werte stammen aus der Konfigurationsdatei, nicht vom Daemon. Der Daemon liest die Datei nur beim Start.
+Lädt die Konfiguration nicht, nennt die Zeile den Grund.
+Nennt `--file` ein anderes Audit-Log als die Konfiguration, zeigt die Zeile keine Werte und sagt das.
 Das Audit-Log enthält keinen Secret-Wert, also zeigt auch die Ansicht keinen.
 
 `a38 tui` gibt es nur unter macOS, denn das Audit-Log liegt beim Daemon auf dem Mac ({{ ref("D57") }}).

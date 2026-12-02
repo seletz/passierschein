@@ -32,5 +32,6 @@ Offene Fragen:
 
 - Erhält die Anzeige einen eigenen Testfall, oder erweitert ein neuer Designlauf {{ ref("T37") }} und {{ ref("T38") }}?
 - Wo in `a38 tui` steht die Anzeige je Umgebung? Das Design nennt keinen Ort. Die Umsetzung zeigt eine Zeile `ENV` in der Übersicht.
+- Wie kennzeichnet die Anzeige, dass die Werte aus der Konfigurationsdatei stammen und nicht vom Daemon? Die Umsetzung zeigt in `a38 tui` das Wort `file` am Anfang der Zeile `ENV` und in `a38 doctor` eine Zeile `NOTE` vor den Werten. Der Status des Daemons nennt die Werte nicht; das Protokoll bleibt unverändert.
 
 **Quelle:** Umsetzung von [Issue 100](https://github.com/seletz/passierschein/issues/100), 2026-12-02.

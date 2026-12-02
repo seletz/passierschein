@@ -64,31 +64,44 @@ func TestTUIAccountStates(t *testing.T) {
 }
 
 func TestTUIEnvironmentStates(t *testing.T) {
-	// T37 (display of D66, G50): a38 tui gets the delivery ways, the grant
-	// lifetime and the binding of each environment from the configuration.
-	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
-	data := "version: 1\nenvironments:\n  prod:\n    delivery: [exec]\n"
+	// T37 (display of D66, G50) and D76: a38 tui gets the effective
+	// delivery ways, grant lifetime and binding of each environment from
+	// the configuration file. An invalid file and a --file of another
+	// audit log give a text instead of the values.
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	audit := filepath.Join(dir, "audit.db")
+	data := "version: 1\nenvironments:\n  dev:\n    grant_lifetime: 0s\n  prod:\n    delivery: [exec]\npaths:\n  audit_file: " + audit + "\n"
 	if err := os.WriteFile(cfgPath, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	af := auditFlags{configPath: cfgPath}
-	got := af.environmentStates()
-	want := []tui.EnvironmentState{
-		{Name: "dev", Delivery: []string{"mcp", "exec"}, Lifetime: 4 * time.Hour, Binding: "none"},
-		{Name: "test", Delivery: []string{"exec"}, Lifetime: 30 * time.Minute, Binding: "program"},
-		{Name: "prod", Delivery: []string{"exec"}, Lifetime: 0, Binding: "command"},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("states = %+v", got)
-	}
-	for i := range want {
-		g, w := got[i], want[i]
-		if g.Name != w.Name || strings.Join(g.Delivery, ",") != strings.Join(w.Delivery, ",") || g.Lifetime != w.Lifetime || g.Binding != w.Binding {
-			t.Errorf("state %d = %+v, want %+v", i, g, w)
+	for _, file := range []string{"", audit, filepath.Join(dir, ".", "audit.db")} {
+		af := auditFlags{configPath: cfgPath, file: file}
+		got := af.environments()
+		want := []tui.EnvironmentState{
+			{Name: "dev", Delivery: []string{"exec"}, Lifetime: 0, Binding: "command"},
+			{Name: "test", Delivery: []string{"exec"}, Lifetime: 30 * time.Minute, Binding: "program"},
+			{Name: "prod", Delivery: []string{"exec"}, Lifetime: 0, Binding: "command"},
+		}
+		if got.Missing != "" || len(got.States) != len(want) {
+			t.Fatalf("--file %q: environments = %+v", file, got)
+		}
+		for i := range want {
+			g, w := got.States[i], want[i]
+			if g.Name != w.Name || strings.Join(g.Delivery, ",") != strings.Join(w.Delivery, ",") || g.Lifetime != w.Lifetime || g.Binding != w.Binding {
+				t.Errorf("state %d = %+v, want %+v", i, g, w)
+			}
 		}
 	}
-	bad := auditFlags{configPath: filepath.Join(t.TempDir(), "none.yaml")}
-	if s := bad.environmentStates(); s != nil {
-		t.Errorf("without configuration: %+v", s)
+	other := auditFlags{configPath: cfgPath, file: filepath.Join(dir, "other.db")}
+	if got := other.environments(); len(got.States) != 0 || !strings.Contains(got.Missing, "--file names another audit log") {
+		t.Errorf("other log: %+v", got)
+	}
+	bad := filepath.Join(dir, "bad.yaml")
+	if err := os.WriteFile(bad, []byte("version: 1\nenvironments:\n  test:\n    delivery: [mcp]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := (&auditFlags{configPath: bad}).environments(); len(got.States) != 0 || !strings.HasPrefix(got.Missing, "the configuration file does not load: ") || strings.Contains(got.Missing, "\n") {
+		t.Errorf("invalid configuration: %+v", got)
 	}
 }

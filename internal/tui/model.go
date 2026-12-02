@@ -39,10 +39,21 @@ type Source struct {
 	// Accounts returns the state of each 1Password account from the
 	// status of the daemon (D78). nil means: the view shows no accounts.
 	Accounts func(ctx context.Context) ([]AccountState, error)
-	// Environments lists the delivery ways, the grant lifetime and the
-	// binding of each environment from the configuration (D66). Empty
-	// means: the view shows no line for the environments.
-	Environments []EnvironmentState
+	// Environments holds the delivery ways, the grant lifetime and the
+	// binding of each environment from the configuration file (D66). The
+	// zero value means: the view shows no line for the environments.
+	Environments Environments
+}
+
+// Environments is the content of the line ENV of the overview. The values
+// come from the configuration file, not from the daemon; the line says
+// that.
+type Environments struct {
+	// States lists the effective terms of each environment.
+	States []EnvironmentState
+	// Missing says why the view shows no values, for example because the
+	// configuration file does not load. It is used if States is empty.
+	Missing string
 }
 
 // EnvironmentState is the setting of one environment in the overview

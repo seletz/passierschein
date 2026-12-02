@@ -9,8 +9,10 @@ import (
 )
 
 func TestEnvironmentCheck(t *testing.T) {
-	// T37 (display of D66, G50): a38 doctor shows the delivery ways, the
-	// grant lifetime and the binding of each environment.
+	// T37 (display of D66, G50) and D76: a38 doctor shows the effective
+	// delivery ways, grant lifetime and binding of each environment, marks
+	// them as values of the configuration file and names a value of the
+	// file that a fixed rule changes.
 	tests := []struct {
 		name string
 		yaml string
@@ -23,8 +25,11 @@ func TestEnvironmentCheck(t *testing.T) {
 		}},
 		{"prod on, test once", "version: 1\nenvironments:\n  test:\n    grant_lifetime: 0s\n  prod:\n    delivery: [exec]\n", []string{
 			"dev: delivery mcp, exec; grant lifetime 4h0m0s; binding none",
-			"test: delivery exec; grant lifetime 0s (each command needs an approval); binding program",
+			"test: delivery exec; grant lifetime 0s (each command needs an approval); binding command; the file sets binding program (fixed rule of the lifetime 0, D76)",
 			"prod: delivery exec; grant lifetime 0s (each command needs an approval); binding command",
+		}},
+		{"dev once", "version: 1\nenvironments:\n  dev:\n    grant_lifetime: 0s\n", []string{
+			"dev: delivery exec; grant lifetime 0s (each command needs an approval); binding command; the file sets delivery mcp, exec and binding none (fixed rule of the lifetime 0, D76)",
 		}},
 		{"deprecated key", "version: 1\ngrant:\n  lifetime: 2h\n", []string{
 			"dev: delivery mcp, exec; grant lifetime 2h0m0s; binding none",
@@ -37,18 +42,28 @@ func TestEnvironmentCheck(t *testing.T) {
 				t.Fatal(err)
 			}
 			res := environmentCheck{}.Run(context.Background(), &State{Config: cfg})
-			if len(res) != 3 {
-				t.Fatalf("results = %+v, want 3", res)
+			if len(res) != 4 {
+				t.Fatalf("results = %+v, want 4", res)
+			}
+			if !res[0].OK || !res[0].Note || !strings.Contains(res[0].Detail, "configuration file") || !strings.Contains(res[0].Detail, "only at its start") {
+				t.Errorf("first line does not mark the file state: %+v", res[0])
 			}
 			for i, w := range tt.want {
-				if !res[i].OK || res[i].Note || res[i].Check != "environment" || res[i].Detail != w {
-					t.Errorf("result %d = %+v, want detail %q", i, res[i], w)
+				r := res[i+1]
+				if !r.OK || r.Note || r.Check != "environment" || r.Detail != w {
+					t.Errorf("result %d = %+v,\nwant detail %q", i+1, r, w)
 				}
 			}
 		})
 	}
-	if res := (environmentCheck{}).Run(context.Background(), &State{}); res != nil {
-		t.Errorf("without configuration: %+v", res)
+}
+
+func TestEnvironmentCheckWithoutConfiguration(t *testing.T) {
+	// T37 (display of D66, G50): without a loaded configuration the check
+	// says why it shows no values; the configuration check has the finding.
+	res := environmentCheck{}.Run(context.Background(), &State{})
+	if len(res) != 1 || !res[0].OK || !res[0].Note || !strings.Contains(res[0].Detail, "the configuration file does not load") {
+		t.Errorf("results = %+v", res)
 	}
 }
 

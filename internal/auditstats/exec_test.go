@@ -78,6 +78,8 @@ func TestCommandText(t *testing.T) {
 		{&audit.Command{Program: "/usr/bin/psql", Args: []string{"-h", "datenbank-dev", "-c", "select 1"}}, `/usr/bin/psql -h datenbank-dev -c "select 1"`},
 		{&audit.Command{Program: "/bin/sh", Args: []string{"-c", "x"}, ArgsTruncated: true}, "/bin/sh -c x … (arguments cut)"},
 		{&audit.Command{Program: "/usr/bin/psql", Args: []string{"a\x1b[31m"}}, `/usr/bin/psql "a\x1b[31m"`},
+		{&audit.Command{Program: "/usr/bin/psql", Args: []string{"a\u3164b"}}, `/usr/bin/psql "a\u3164b"`},
+		{&audit.Command{Program: "/usr/bin/x\u202e", Args: []string{"… (arguments cut)"}}, `"/usr/bin/x\u202e" "… (arguments cut)"`},
 		{&audit.Command{Program: "/usr/bin/psql", Args: []string{""}}, `/usr/bin/psql ""`},
 	}
 	for _, tt := range tests {
@@ -103,6 +105,50 @@ func TestExecutionText(t *testing.T) {
 	for _, tt := range tests {
 		if got := ExecutionText(tt.x); got != tt.want {
 			t.Errorf("ExecutionText(%+v) = %q, want %q", tt.x, got, tt.want)
+		}
+	}
+}
+
+func TestQuote(t *testing.T) {
+	// T38 (evaluation of D65, G50): each text that is not plain visible
+	// text is quoted, and each character that is not plain visible text is
+	// escaped, so that one argument cannot read as two, cannot hide text
+	// and cannot fake the mark of a cut. Plain letters such as umlauts
+	// stay.
+	tests := []struct {
+		in, want string
+	}{
+		{"psql", "psql"},
+		{"Aufträge", "Aufträge"},
+		{"select-1", "select-1"},
+		{"\u2026", "\u2026"},
+		{"", "\"\""},
+		{"a b", "\"a b\""},
+		{"a\tb", "\"a\\tb\""},
+		{"a\nb", "\"a\\nb\""},
+		{"a\"b", "\"a\\\"b\""},
+		{"a\\b", "\"a\\\\b\""},
+		{"a'b", "\"a'b\""},
+		{"a\x1b[31m", "\"a\\x1b[31m\""},
+		{"a\u202eb", "\"a\\u202eb\""},
+		{"a\u2066b", "\"a\\u2066b\""},
+		{"a\u200bb", "\"a\\u200bb\""},
+		{"a\u3164b", "\"a\\u3164b\""},
+		{"a\u115fb", "\"a\\u115fb\""},
+		{"a\u1160b", "\"a\\u1160b\""},
+		{"a\uffa0b", "\"a\\uffa0b\""},
+		{"a\u2800b", "\"a\\u2800b\""},
+		{"a\u00a0b", "\"a\\u00a0b\""},
+		{"a\u2028b", "\"a\\u2028b\""},
+		{"a\ufe0fb", "\"a\\ufe0fb\""},
+		{"e\u0301", "\"e\\u0301\""},
+		{"\u2026 (arguments cut)", "\"\u2026 (arguments cut)\""},
+		{"\xff", "\"\\xff\""},
+		{"a\U000e0041", "\"a\\U000e0041\""},
+	}
+	for _, tt := range tests {
+		if got := Quote(tt.in); got != tt.want {
+			t.Errorf("Quote(%q) = %s, want %s", tt.in, got, tt.want)
 		}
 	}
 }

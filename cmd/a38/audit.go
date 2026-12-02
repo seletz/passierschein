@@ -248,7 +248,7 @@ func printTable(w io.Writer, entries []audit.Entry) {
 		case result != "":
 		case e.Type == audit.EventExecution:
 			// The outcome of the command is a claim of a38 mcp (D65).
-			result = auditstats.ExecutionText(e.Execution)
+			result = auditstats.ExecutionText(e.Execution) + " (claim of a38 mcp)"
 		default:
 			result = "ok"
 		}

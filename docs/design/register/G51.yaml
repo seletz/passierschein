@@ -1,0 +1,9 @@
+id: G51
+zustand: eingeloest
+titel: Die Auswertung zeigt ein Kommando mit einem Wert nach der Ablehnung „Wert im Kommando“
+bezug: '#164'
+schluessel: '#164/wert-in-der-anzeige'
+lauf: '2.0'
+branch: feat/100-anzeige-je-umgebung
+reserviert_am: '2026-12-02'
+eingeloest_am: '2026-12-02'

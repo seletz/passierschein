@@ -2,6 +2,7 @@ package auditdemo
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/seletz/passierschein/internal/audit"
@@ -12,9 +13,15 @@ import (
 
 // GenerateExec appends one command of the exec way for test, from the
 // request to the execution (D65), and one approved command for prod with
-// an exit code other than 0. The events start at start; clk must be the
-// clock of the store and not after start. The data is neutral.
-func GenerateExec(ctx context.Context, store audit.Store, clk *clock.Fake, start time.Time) error {
+// an exit code other than 0. The command of test starts 20 minutes before
+// end, the command of prod 10 minutes later; the events of a command are
+// 2 seconds apart. clk must be the clock of the store and must not be
+// after the first event. The data is neutral.
+func GenerateExec(ctx context.Context, store audit.Store, clk *clock.Fake, end time.Time) error {
+	start := end.Add(-20 * time.Minute)
+	if clk.Now().After(start) {
+		return fmt.Errorf("auditdemo: the clock %s is after the first event of the exec way %s", clk.Now().UTC().Format(time.RFC3339), start.UTC().Format(time.RFC3339))
+	}
 	facts := session.Facts{SessionID: "demo-exec-1", Origin: session.OriginLocal, Project: "beispielprojekt",
 		PeerUID: 501, PeerPID: 4242, Process: "/usr/local/bin/coding-agent", Cwd: "/home/beispiel/develop/beispielprojekt"}
 	runs := []struct {
@@ -26,7 +33,6 @@ func GenerateExec(ctx context.Context, store audit.Store, clk *clock.Fake, start
 		{"test", "program", 1800, audit.Execution{ExitCode: 0, DurationMS: 412, StdoutBytes: 38, Masked: 0}},
 		{"prod", "command", 0, audit.Execution{ExitCode: 2, DurationMS: 95, StderrBytes: 61, Masked: 1}},
 	}
-	t := start
 	for i, r := range runs {
 		ref := protocol.Reference{Vault: "beispiel.app.k8s-" + r.env, Item: "datenbank-" + r.env, Field: "password"}
 		cmd := &audit.Command{
@@ -47,7 +53,7 @@ func GenerateExec(ctx context.Context, store audit.Store, clk *clock.Fake, start
 			{Type: audit.EventExecution, Command: cmd, Execution: &x},
 		}
 		for j, ev := range events {
-			at := t.Add(time.Duration(i)*10*time.Minute + time.Duration(j)*2*time.Second)
+			at := start.Add(time.Duration(i)*10*time.Minute + time.Duration(j)*2*time.Second)
 			if d := at.Sub(clk.Now()); d > 0 {
 				clk.Advance(d)
 			}

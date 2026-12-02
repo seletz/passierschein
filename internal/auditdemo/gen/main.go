@@ -63,10 +63,16 @@ func run(args []string) error {
 		return err
 	}
 	if !*empty {
-		err = auditdemo.Generate(context.Background(), store, clk, auditdemo.Options{End: end, Days: *days, Location: time.Local, Seed: *seed})
+		// With -exec the random events end 30 minutes earlier; the
+		// commands of the exec way follow in the last 20 minutes.
+		randomEnd := end
+		if *withExec {
+			randomEnd = end.Add(-30 * time.Minute)
+		}
+		err = auditdemo.Generate(context.Background(), store, clk, auditdemo.Options{End: randomEnd, Days: *days, Location: time.Local, Seed: *seed})
 	}
 	if err == nil && *withExec {
-		err = auditdemo.GenerateExec(context.Background(), store, clk, end.Add(-30*time.Minute))
+		err = auditdemo.GenerateExec(context.Background(), store, clk, end)
 	}
 	if cerr := store.Close(); err == nil {
 		err = cerr
