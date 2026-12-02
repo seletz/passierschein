@@ -84,7 +84,7 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 	}
 	r := auditReader{path: path}
 	m := tui.New(tui.Options{
-		Source:   tui.Source{Name: displayPath(path), Load: r.Load, Verify: r.Verify, Accounts: af.accountsSource()},
+		Source:   tui.Source{Name: displayPath(path), Load: r.Load, Verify: r.Verify, Accounts: af.accountsSource(), Environments: af.environmentStates()},
 		Clock:    clock.System{},
 		Location: time.Local,
 		Range:    rng,
@@ -149,6 +149,33 @@ func accountStatesOf(st *protocol.StatusResult) []tui.AccountState {
 	var out []tui.AccountState
 	for _, a := range st.Backend.Accounts {
 		out = append(out, tui.AccountState{Name: a.Name, State: a.State, Reason: a.Reason, Configured: a.VaultsConfigured, Visible: a.VaultsVisible})
+	}
+	return out
+}
+
+// environmentStates returns the delivery ways, the grant lifetime and the
+// binding of each environment for a38 tui (D66). It is nil if the
+// configuration does not load.
+func (a *auditFlags) environmentStates() []tui.EnvironmentState {
+	cfgPath := a.configPath
+	if cfgPath == "" {
+		var err error
+		if cfgPath, err = config.DefaultPath(); err != nil {
+			return nil
+		}
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return nil
+	}
+	var out []tui.EnvironmentState
+	for _, e := range config.Environments() {
+		p := cfg.Policy(e)
+		ways := make([]string, len(p.Delivery))
+		for i, d := range p.Delivery {
+			ways[i] = string(d)
+		}
+		out = append(out, tui.EnvironmentState{Name: string(e), Delivery: ways, Lifetime: p.GrantLifetime, Binding: string(p.Binding)})
 	}
 	return out
 }

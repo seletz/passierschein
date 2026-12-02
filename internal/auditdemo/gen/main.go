@@ -5,7 +5,8 @@
 //
 // It never writes into an existing file, so it cannot change a real audit
 // log. With -break N it changes entry N afterwards, so that the hash chain
-// is broken. With -empty it writes an audit log without entries.
+// is broken. With -empty it writes an audit log without entries. With
+// -exec it adds two commands of the exec way (test and prod) at the end.
 package main
 
 import (
@@ -39,6 +40,7 @@ func run(args []string) error {
 	brk := fs.Uint64("break", 0, "change this entry afterwards, so that the chain is broken")
 	empty := fs.Bool("empty", false, "write an audit log without entries")
 	seed := fs.Uint64("seed", 0, "seed of the random events")
+	withExec := fs.Bool("exec", false, "add two commands of the exec way at the end")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -62,6 +64,9 @@ func run(args []string) error {
 	}
 	if !*empty {
 		err = auditdemo.Generate(context.Background(), store, clk, auditdemo.Options{End: end, Days: *days, Location: time.Local, Seed: *seed})
+	}
+	if err == nil && *withExec {
+		err = auditdemo.GenerateExec(context.Background(), store, clk, end.Add(-30*time.Minute))
 	}
 	if cerr := store.Close(); err == nil {
 		err = cerr

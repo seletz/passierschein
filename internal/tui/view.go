@@ -391,6 +391,7 @@ func (m *Model) overviewLines(w int) []string {
 	}
 	lines = append(lines, " "+th.Label.Render("Range")+" "+m.rangeText()+th.Muted.Render("  (t changes it)"))
 	lines = append(lines, m.accountLines(w)...)
+	lines = append(lines, m.environmentLine(w)...)
 	if st.Entries == 0 {
 		lines = append(lines, "", th.Muted.Render(" No entries in this range."), th.Muted.Render(" Press t for a longer range, or c to clear the filter."))
 		return lines
@@ -408,6 +409,8 @@ func (m *Model) overviewLines(w int) []string {
 		" "+pad(" size", 13)+padLeft(formatMedian(st.BundleMedian), 5)+"   "+th.Muted.Render(cut("median entries per popup, largest "+strconv.Itoa(st.BundleMax), max(w-23, 10))),
 		row("DELIVERIES", true, st.Deliveries, th.Figure, fmt.Sprintf("%s under a grant without popup (%d), %d after a popup",
 			percent(st.DeliveriesUnderGrant, st.Deliveries), st.DeliveriesUnderGrant, st.DeliveriesAfterPopup)),
+		row("EXECUTIONS", true, st.Executions, th.Figure, fmt.Sprintf("%d not clean; deliveries of the exec way %d",
+			st.ExecutionsFailed, st.ExecDeliveries)),
 		row("DENIED EARLY", true, st.PolicyDenials, th.Figure, "by the policy, an unknown item or a full bundle"),
 		" "+cut(fmt.Sprintf("REVOCATIONS %d · ERRORS %d · LOCKS %d (ended %d)", st.Revocations, st.Errors, st.LockBegins, st.LockEnds), w-2),
 		"",
@@ -453,6 +456,29 @@ func (m *Model) accountLines(w int) []string {
 		notes = append(notes, th.Muted.Render("   "+cut(name+": "+auditstats.Clean(a.Reason), max(w-4, 10))))
 	}
 	return append([]string{ansi.Truncate(head+strings.Join(parts, " · "), max(w-1, 10), "…")}, notes...)
+}
+
+// environmentLine renders the delivery ways, the grant lifetime and the
+// binding of each environment in one line (D66).
+func (m *Model) environmentLine(w int) []string {
+	envs := m.opts.Source.Environments
+	if len(envs) == 0 {
+		return nil
+	}
+	th := m.th
+	parts := make([]string, 0, len(envs))
+	for _, e := range envs {
+		way := th.Muted.Render("off")
+		if len(e.Delivery) > 0 {
+			way = auditstats.Clean(strings.Join(e.Delivery, ","))
+		}
+		life := "0s"
+		if e.Lifetime > 0 {
+			life = shortDuration(e.Lifetime)
+		}
+		parts = append(parts, th.Strong.Render(auditstats.Clean(e.Name))+" "+way+" "+life+" "+auditstats.Clean(e.Binding))
+	}
+	return []string{ansi.Truncate(" "+th.Label.Render("ENV")+" "+strings.Join(parts, " · "), max(w-1, 10), "…")}
 }
 
 func formatMedian(v float64) string {
@@ -591,6 +617,8 @@ func resultText(e audit.Entry) string {
 	switch {
 	case e.Result.Code != "":
 		return string(e.Result.Code)
+	case e.Type == audit.EventExecution:
+		return auditstats.ExecutionText(e.Execution)
 	case e.Type == audit.EventDecision:
 		return "approved"
 	case e.Type == audit.EventRequest, e.Type == audit.EventBundle:
@@ -607,6 +635,8 @@ func (m *Model) resultStyle(e audit.Entry) lipgloss.Style {
 		return m.th.CautionText
 	case e.Result.Code != "", e.Type == audit.EventDenial:
 		return m.th.BadText
+	case e.Type == audit.EventExecution && auditstats.ExecutionFailed(e.Execution):
+		return m.th.CautionText
 	case e.Type == audit.EventDelivery:
 		return m.th.GoodText
 	}
@@ -744,6 +774,9 @@ func (m *Model) detailLines(w int) []string {
 	}
 	add(field("Time", when)...)
 	add(field("Type", string(e.Type))...)
+	if way := auditstats.WayOf(e); way != "" {
+		add(field("Way", way)...)
+	}
 	add("  " + m.th.Label.Render(pad("Result", 13)) + m.resultStyle(e).Render(cut(resultText(e), vw)))
 	add(field("Detail", dash(e.Result.Detail))...)
 	add(field("Request ID", dash(e.Result.RequestID))...)
@@ -771,11 +804,13 @@ func (m *Model) detailLines(w int) []string {
 	add(field("Origin", origin)...)
 	add(field("Program", dash(e.Verified.Process))...)
 	add(field("Directory", dash(e.Verified.Cwd))...)
+	add(m.commandLines(e.Command, field)...)
 	add("", m.th.Title.Render(" CLAIMS OF THE AGENT (NOT VERIFIED)"))
 	add(field("Session name", dash(e.Claims.SessionName))...)
 	add(field("Agent", dash(e.Claims.Agent))...)
 	add(field("Task", dash(e.Claims.Task))...)
 	add(field("Reason", dash(e.Claims.Reason))...)
+	add(m.executionLines(e, field)...)
 	add("", m.th.Title.Render(" HASH CHAIN"))
 	add(field("Position", fmt.Sprintf("entry %d of %d", e.Seq, last))...)
 	chain := m.chainText(e.Seq)
@@ -786,6 +821,69 @@ func (m *Model) detailLines(w int) []string {
 	}
 	add("  " + m.th.Label.Render(pad("Prev hash", 13)) + cut(e.PrevHash, vw))
 	add("  " + m.th.Label.Render(pad("Hash", 13)) + cut(e.Hash, vw))
+	return lines
+}
+
+// commandLines renders the command of the exec way (D65). The daemon
+// writes the command; it is a verified fact. nil gives no lines.
+func (m *Model) commandLines(c *audit.Command, field func(label, value string) []string) []string {
+	if c == nil {
+		return nil
+	}
+	lines := []string{"", m.th.Title.Render(" COMMAND")}
+	lines = append(lines, field("Program", dash(c.Program))...)
+	args := "-"
+	if len(c.Args) > 0 || c.ArgsTruncated {
+		args = auditstats.ArgsText(c.Args, c.ArgsTruncated)
+	}
+	lines = append(lines, field("Arguments", args)...)
+	lines = append(lines, field("Directory", dash(c.Cwd))...)
+	if len(c.Env) == 0 {
+		lines = append(lines, field("Variables", "-")...)
+	}
+	for i, v := range c.Env {
+		label := ""
+		if i == 0 {
+			label = "Variables"
+		}
+		lines = append(lines, field(label, v.Name+" = "+v.Reference.String())...)
+	}
+	limit := "-"
+	if c.TimeoutSeconds > 0 {
+		limit = (time.Duration(c.TimeoutSeconds) * time.Second).String()
+	}
+	lines = append(lines, field("Time limit", limit)...)
+	lines = append(lines, field("Binding", dash(c.Binding))...)
+	return lines
+}
+
+// executionLines renders the result of a command of an execution event.
+// The fields are claims of "a38 mcp" and stand apart from the verified
+// facts (D4, D65). Another event gives no lines.
+func (m *Model) executionLines(e audit.Entry, field func(label, value string) []string) []string {
+	if e.Type != audit.EventExecution {
+		return nil
+	}
+	lines := []string{"", m.th.Title.Render(" RESULT OF THE COMMAND (CLAIMS OF A38 MCP, NOT VERIFIED)")}
+	lines = append(lines, field("Outcome", auditstats.ExecutionText(e.Execution))...)
+	x := e.Execution
+	if x == nil || x.NotStarted {
+		return lines
+	}
+	if x.Signal != "" {
+		lines = append(lines, field("Signal", x.Signal)...)
+	}
+	lines = append(lines, field("Duration", (time.Duration(x.DurationMS)*time.Millisecond).String())...)
+	stream := func(name string, n int64, cut bool) string {
+		s := fmt.Sprintf("%s %d bytes", name, n)
+		if cut {
+			s += " (cut)"
+		}
+		return s
+	}
+	lines = append(lines, field("Output", stream("stdout", x.StdoutBytes, x.StdoutTruncated)+", "+stream("stderr", x.StderrBytes, x.StderrTruncated))...)
+	lines = append(lines, field("Masked", strconv.Itoa(x.Masked))...)
+	lines = append(lines, field("Exec request", dash(x.ExecRequestID))...)
 	return lines
 }
 

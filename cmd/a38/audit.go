@@ -237,23 +237,29 @@ func parseTime(now time.Time, s string) (time.Time, error) {
 
 func printTable(w io.Writer, entries []audit.Entry) {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "SEQ\tTIME\tTYPE\tPROJECT\tSESSION\tREFERENCES\tRESULT")
+	_, _ = fmt.Fprintln(tw, "SEQ\tTIME\tTYPE\tPROJECT\tSESSION\tREFERENCES\tRESULT\tWAY\tCOMMAND")
 	for _, e := range entries {
 		refs := make([]string, len(e.References))
 		for i, r := range e.References {
 			refs[i] = r.String()
 		}
 		result := string(e.Result.Code)
-		if result == "" {
+		switch {
+		case result != "":
+		case e.Type == audit.EventExecution:
+			// The outcome of the command is a claim of a38 mcp (D65).
+			result = auditstats.ExecutionText(e.Execution)
+		default:
 			result = "ok"
 		}
 		if e.Result.Detail != "" {
 			result += " (" + e.Result.Detail + ")"
 		}
 		result = dash(result)
-		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Seq,
+		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Seq,
 			e.Time.UTC().Format("2006-01-02T15:04:05Z"), e.Type, dash(e.Verified.Project),
-			dash(e.Claims.SessionName), dash(strings.Join(refs, ",")), result)
+			dash(e.Claims.SessionName), dash(strings.Join(refs, ",")), result,
+			dash(auditstats.WayOf(e)), dash(auditstats.CommandText(e.Command)))
 	}
 	_ = tw.Flush()
 }

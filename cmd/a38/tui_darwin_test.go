@@ -4,10 +4,12 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/tui"
@@ -58,5 +60,35 @@ func TestTUIAccountStates(t *testing.T) {
 	}
 	if _, err := tuiAccounts(filepath.Join(t.TempDir(), "admin.sock"))(context.Background()); err == nil {
 		t.Error("no error without a daemon")
+	}
+}
+
+func TestTUIEnvironmentStates(t *testing.T) {
+	// T37 (display of D66, G50): a38 tui gets the delivery ways, the grant
+	// lifetime and the binding of each environment from the configuration.
+	cfgPath := filepath.Join(t.TempDir(), "config.yaml")
+	data := "version: 1\nenvironments:\n  prod:\n    delivery: [exec]\n"
+	if err := os.WriteFile(cfgPath, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	af := auditFlags{configPath: cfgPath}
+	got := af.environmentStates()
+	want := []tui.EnvironmentState{
+		{Name: "dev", Delivery: []string{"mcp", "exec"}, Lifetime: 4 * time.Hour, Binding: "none"},
+		{Name: "test", Delivery: []string{"exec"}, Lifetime: 30 * time.Minute, Binding: "program"},
+		{Name: "prod", Delivery: []string{"exec"}, Lifetime: 0, Binding: "command"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("states = %+v", got)
+	}
+	for i := range want {
+		g, w := got[i], want[i]
+		if g.Name != w.Name || strings.Join(g.Delivery, ",") != strings.Join(w.Delivery, ",") || g.Lifetime != w.Lifetime || g.Binding != w.Binding {
+			t.Errorf("state %d = %+v, want %+v", i, g, w)
+		}
+	}
+	bad := auditFlags{configPath: filepath.Join(t.TempDir(), "none.yaml")}
+	if s := bad.environmentStates(); s != nil {
+		t.Errorf("without configuration: %+v", s)
 	}
 }
