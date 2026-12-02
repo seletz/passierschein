@@ -4,7 +4,7 @@ id: 'G48'
 titel: 'Die feste Liste der Programme ohne Aussage erkennt nicht jede Shell und nicht jeden Starter'
 bereich: 'Grants und Auslieferung'
 lauf: '2.0'
-stand: '2026-11-16'
+stand: '2026-12-02'
 order: 10
 headless: true
 type: Gap
@@ -12,6 +12,7 @@ kind: design
 status: offen
 redaktion:
   - {datum: '2026-11-16', issue: '#99'}
+  - {datum: '2026-12-02', issue: '#99'}
 register:
   owner: Stefan
 ---
@@ -34,6 +35,7 @@ Offene Fragen:
 
 - Soll test im Standard die Bindung `command` nutzen, solange keine bessere Prüfung des Programms existiert?
 - Braucht {{ ref("D61") }} für den aufgelösten Pfad eine neue Entscheidung, die Schritt 1 ersetzt?
+  Antwort von Stefan (2026-12-02): Nein. Stefan akzeptiert die Abweichung von Schritt 1. {{ ref("D61") }} bleibt gültig.
 - Soll der Daemon ein Programm im Projektverzeichnis oder ein Programm, das der Benutzer schreiben kann, wie eine Shell behandeln?
 - Soll die Konfiguration die Liste erweitern dürfen (nur erweitern, nie kürzen)?
 
