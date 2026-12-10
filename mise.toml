@@ -5,7 +5,7 @@
 
 [tools]
 # Same version as the go directive in go.mod (tools:check).
-go = "1.27.4"
+go = "1.27.5"
 # Runs the docs toolchain (Zensical, pinned in pyproject.toml and uv.lock).
 uv = "0.13.13"
 # Builds the release archives, checksums and SBOMs (.goreleaser.yml).
