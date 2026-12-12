@@ -1,0 +1,9 @@
+id: G52
+zustand: eingeloest
+titel: Das Design nennt keine kanonische Form für das Konto im Audit-Log
+bezug: '#118'
+schluessel: '#118/kanonische-form'
+lauf: '2.0'
+branch: feat/118-kontoname
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'
