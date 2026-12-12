@@ -47,11 +47,11 @@ Der Spike beantwortet:
 
 | Weg | Kurzbeschreibung | Bewertung |
 |---|---|---|
-| G1 | Seite des Daemons auf einem eigenen `tsnet`-Knoten, HTTPS im Tailnet, Passkey (WebAuthn) auf dem Gerät | trägt; **kleinster Umfang**; der Mensch sieht nicht, was signiert wird |
-| G2 | Eigene App auf dem Gerät, Schlüssel in der Secure Enclave, Signatur über eine Nachricht des Daemons | trägt; stärkere Bindung an Biometrie; **eigenes Produkt** |
-| G3 | Keine Freigabe aus der Ferne: nur ein Hinweis und eine längere Wartezeit | trägt ohne neue Grenze für die Entscheidung; löst {{ ref("G9") }} nicht |
-| G4 | Ergänzt: Secure Payment Confirmation, ein Dialog des Browsers zeigt die Fakten | nicht nutzbar: kein Safari, für Zahlungen gebaut |
-| G5 | Ergänzt: Passkey über das Hybrid-Verfahren (QR-Code am Mac) | löst die Frage nicht: das Gerät muss in der Nähe des Mac sein |
+| W1 | Seite des Daemons auf einem eigenen `tsnet`-Knoten, HTTPS im Tailnet, Passkey (WebAuthn) auf dem Gerät | trägt; **kleinster Umfang**; der Mensch sieht nicht, was signiert wird |
+| W2 | Eigene App auf dem Gerät, Schlüssel in der Secure Enclave, Signatur über eine Nachricht des Daemons | trägt; stärkere Bindung an Biometrie; **eigenes Produkt** |
+| W3 | Keine Freigabe aus der Ferne: nur ein Hinweis und eine längere Wartezeit | trägt ohne neue Grenze für die Entscheidung; löst {{ ref("G9") }} nicht |
+| W4 | Ergänzt: Secure Payment Confirmation, ein Dialog des Browsers zeigt die Fakten | nicht nutzbar: kein Safari, für Zahlungen gebaut |
+| W5 | Ergänzt: Passkey über das Hybrid-Verfahren (QR-Code am Mac) | löst die Frage nicht: das Gerät muss in der Nähe des Mac sein |
 
 Die wichtigsten Befunde:
 
@@ -116,7 +116,7 @@ Vorschlag: ein eigener `tsnet`-Knoten des Daemons für die Freigabe, im Tailnet 
 - **[Doku]** Das Zertifikat kommt von Let's Encrypt. Der Name des Knotens und der Name des Tailnets stehen danach in einem öffentlichen Log ([Enabling HTTPS](https://tailscale.com/kb/1153/enabling-https)). Der Knoten braucht deshalb einen neutralen Namen, etwa `a38-freigabe`.
 - Alternative: die Seite auf dem Knoten einer Welt, auf einem zweiten Port. Dann erreicht die Policy der Welt die Seite. Eine zu weite Regel lässt VMs an die Seite. Der Spike rät davon ab.
 
-## G1: Seite des Daemons mit Passkey
+## W1: Seite des Daemons mit Passkey
 
 ### Ablauf
 
@@ -229,7 +229,7 @@ Die Seite bestimmt, was signiert wird. Die folgende Tabelle sagt, was den Mensch
 | Agent in einer VM | nichts an der Seite | eigener Knoten im Tailnet des Eigentümers; `WhoIs` mit Liste der Geräte | – |
 | anderer Knoten im Tailnet des Eigentümers | Seite abrufen, wenn die Policy es erlaubt | **[Gemessen]** 403 außerhalb der Liste; ohne Passkey keine Assertion | Ein Knoten in der Liste sieht die Namen der Anfrage. |
 | fremde Seite, etwa ein Knoten von `pa` | den Menschen auf eine eigene Seite locken | **[Doku]** Der Browser gibt die Relying Party nur für ihre Herkunft frei. **[Gemessen]** Der Daemon lehnt eine andere Herkunft ab. | Eine fremde Seite zeigt falsche Fakten. Sie erhält aber keine gültige Assertion. |
-| kompromittierte Seite (Code des Daemons verändert) | andere Fakten zeigen als signiert; selbst `begin` mit vollem Umfang rufen | nichts im Weg G1 | Der Daemon selbst ist dann kompromittiert. Er liest ohnehin die Werte ({{ ref("RI5") }}). |
+| kompromittierte Seite (Code des Daemons verändert) | andere Fakten zeigen als signiert; selbst `begin` mit vollem Umfang rufen | nichts im Weg W1 | Der Daemon selbst ist dann kompromittiert. Er liest ohnehin die Werte ({{ ref("RI5") }}). |
 | Erweiterung oder Schadcode im Browser des Geräts | Anzeige ändern, eigenes `begin` senden, den Menschen eine andere Bindung signieren lassen | Der Umfang ist auf die Anfrage begrenzt. Die Frist ist kurz. Der Mensch muss jede Signatur selbst auslösen. | **not-provided**: Der Mensch sieht nicht, was er signiert. |
 | Dieb des Geräts | mit Gerätecode freigeben | Gerätecode | **[Doku]** UV fällt auf den Gerätecode zurück. Der Daemon unterscheidet das nicht. |
 | Besitzer einer Kopie des Passkeys (synchronisiert) | von einem anderen Gerät freigeben | Konfiguration: BS=1 abweisen | **[Doku]** Passkeys von Apple setzen BE und BS immer auf 1. Abweisen heißt: kein Passkey von Apple. |
@@ -266,9 +266,9 @@ Maßnahmen der Grenze B9:
 | Die Seite ist für Agents nicht erreichbar. | inherited | eigener Knoten im Tailnet des Eigentümers, keine VM darin | – |
 | Der Admin-Socket ist über die Seite nicht erreichbar. | enforced | eigener Listener ohne Admin-Befehle ({{ ref("D44") }}) | Spike: `TestDevicePageOverHTTP` |
 
-## G2: Eigene App mit Schlüssel in der Secure Enclave
+## W2: Eigene App mit Schlüssel in der Secure Enclave
 
-Der Spike baut G2 nicht. Er bewertet nur.
+Der Spike baut W2 nicht. Er bewertet nur.
 
 ### Ablauf
 
@@ -288,27 +288,27 @@ sequenceDiagram
     G->>G: Signatur des Daemons prüfen<br/>(öffentlicher Schlüssel aus der Aufnahme)
     G->>H: Fakten aus der signierten Anfrage
     H->>G: Häkchen, Entscheidung, Face ID
-    G->>G: signieren (nur Biometrie):<br/>Bindung wie G1
+    G->>G: signieren (nur Biometrie):<br/>Bindung wie W1
     G->>N: Entscheidung mit Signatur
     D->>D: Schlüssel des Geräts, Bindung, Frist,<br/>Einmalwert prüfen
 ```
 
 ### Bewertung
 
-- **[Doku]** Ein Schlüssel in der Secure Enclave mit `[.privateKeyUsage, .biometryCurrentSet]` erlaubt nur Biometrie, ohne Gerätecode. Eine neue Biometrie macht den Schlüssel ungültig ([SecAccessControlCreateFlags](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags), [Apple Developer Forums 122531](https://developer.apple.com/forums/thread/122531)). Das entspricht {{ ref("D31") }} besser als G1. **[Offen, Test des Eigentümers]**
+- **[Doku]** Ein Schlüssel in der Secure Enclave mit `[.privateKeyUsage, .biometryCurrentSet]` erlaubt nur Biometrie, ohne Gerätecode. Eine neue Biometrie macht den Schlüssel ungültig ([SecAccessControlCreateFlags](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags), [Apple Developer Forums 122531](https://developer.apple.com/forums/thread/122531)). Das entspricht {{ ref("D31") }} besser als W1. **[Offen, Test des Eigentümers]**
 - **[Annahme]** Die App zeigt die Fakten aus einer Nachricht, die der Daemon signiert hat. Die App signiert eine Nachricht, die sie selbst aufbaut. Das schließt eine veränderte Seite aus. Es schließt ein kompromittiertes Gerät nicht aus.
 - **[Annahme]** Der Schlüssel bleibt auf dem Gerät. Er wird nicht synchronisiert.
-- Der Daemon prüft eine ECDSA-Signatur über eine feste Nachricht. Das kann die Standardbibliothek ohne `go-webauthn`. Die Bindung ist dieselbe wie in G1.
+- Der Daemon prüft eine ECDSA-Signatur über eine feste Nachricht. Das kann die Standardbibliothek ohne `go-webauthn`. Die Bindung ist dieselbe wie in W1.
 - Ein Hinweis auf dem gesperrten Gerät braucht den Push-Dienst von Apple. **[Annahme]** Das braucht einen Schlüssel für APNs und eine Mitgliedschaft im Apple Developer Program. Der Hinweis darf keine Namen tragen, weil er über Apple läuft.
 - Die App braucht Bau, Signatur, Verteilung, Aktualisierung und Tests auf iOS. **[Annahme]** Die freie Signatur für das eigene Gerät gilt nur sieben Tage. TestFlight und App Store brauchen die bezahlte Mitgliedschaft.
-- Eine App mit der Plattform-API für Passkeys braucht Associated Domains. **[Doku]** Apple lädt die Datei `apple-app-site-association` über ein eigenes CDN. Nur `?mode=developer` lädt sie direkt vom Server ([Supporting associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains)). **[Annahme]** Das CDN erreicht einen Knoten im Tailnet nicht. Eine App kann deshalb keinen Passkey für den Knoten anlegen. G2 nutzt daher einen eigenen Schlüssel, keinen Passkey.
-- G2 ist ein eigenes Produkt: eine zweite Plattform, die {{ ref("D53") }} ausschließt („Daemon und Freigabe-App laufen nur auf macOS“).
+- Eine App mit der Plattform-API für Passkeys braucht Associated Domains. **[Doku]** Apple lädt die Datei `apple-app-site-association` über ein eigenes CDN. Nur `?mode=developer` lädt sie direkt vom Server ([Supporting associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains)). **[Annahme]** Das CDN erreicht einen Knoten im Tailnet nicht. Eine App kann deshalb keinen Passkey für den Knoten anlegen. W2 nutzt daher einen eigenen Schlüssel, keinen Passkey.
+- W2 ist ein eigenes Produkt: eine zweite Plattform, die {{ ref("D53") }} ausschließt („Daemon und Freigabe-App laufen nur auf macOS“).
 
 ### Zonen und Grenzen
 
-G2 nutzt Z10 und B9 wie G1. Diese Zeilen ändern sich gegenüber G1:
+W2 nutzt Z10 und B9 wie W1. Diese Zeilen ändern sich gegenüber W1:
 
-| Maßnahme | Klasse mit G2 | Mechanismus |
+| Maßnahme | Klasse mit W2 | Mechanismus |
 |---|---|---|
 | Der Mensch bestätigt mit Biometrie. | enforced (Annahme) | Zugriffskontrolle `biometryCurrentSet` ohne Gerätecode |
 | Der Schlüssel bleibt auf einem Gerät. | enforced (Annahme) | Secure Enclave, keine Synchronisierung |
@@ -316,7 +316,7 @@ G2 nutzt Z10 und B9 wie G1. Diese Zeilen ändern sich gegenüber G1:
 | Die Anzeige stammt vom Daemon. | enforced (Annahme) | Signatur des Daemons, Schlüssel aus der Aufnahme |
 | Ein Hinweis erreicht das Gerät ohne Namen. | inherited | Push-Dienst von Apple, neue Zone außerhalb der Kontrolle (Z7) |
 
-## G3: Nur ein Hinweis und eine längere Wartezeit
+## W3: Nur ein Hinweis und eine längere Wartezeit
 
 ### Ablauf
 
@@ -341,12 +341,12 @@ sequenceDiagram
 
 ### Bewertung
 
-- G3 ändert keine Entscheidung über die Freigabe. Touch ID am Mac bleibt die einzige Bestätigung ({{ ref("D7") }}, {{ ref("D40") }}).
-- G3 ändert {{ ref("D30") }}: eine eigene Frist für Anfragen aus einer Welt.
+- W3 ändert keine Entscheidung über die Freigabe. Touch ID am Mac bleibt die einzige Bestätigung ({{ ref("D7") }}, {{ ref("D40") }}).
+- W3 ändert {{ ref("D30") }}: eine eigene Frist für Anfragen aus einer Welt.
 - **[Annahme]** Eine Frist von Minuten überschreitet die Zeitgrenze mancher MCP-Clients ({{ ref("G36") }}). `a38 mcp` muss dann eine Antwort „wartet“ geben und erneut fragen. Das braucht einen neuen Ablauf im Protokoll.
 - Ohne `pa` erreicht der Hinweis das Gerät nur auf zwei Arten: Der Mensch öffnet die Liste selbst, oder ein Push-Dienst trägt den Hinweis. **[Doku]** Web Push verschlüsselt den Inhalt Ende zu Ende ([RFC 8291](https://www.rfc-editor.org/rfc/rfc8291)). **[Annahme]** Safari auf iOS unterstützt Web Push nur für eine Web-App auf dem Home-Bildschirm. Der Push-Dienst sieht Zeitpunkt und Gerät.
-- Die Liste zeigt Namen. Sie braucht dieselbe Sperre wie G1: eigener Knoten, `WhoIs`, Liste der Geräte. Sie braucht keinen Passkey.
-- G3 löst {{ ref("G9") }} nicht. Der Mensch muss zum Mac. Es verkürzt nur den Umweg über eine abgelaufene Anfrage ({{ ref("RI8") }}).
+- Die Liste zeigt Namen. Sie braucht dieselbe Sperre wie W1: eigener Knoten, `WhoIs`, Liste der Geräte. Sie braucht keinen Passkey.
+- W3 löst {{ ref("G9") }} nicht. Der Mensch muss zum Mac. Es verkürzt nur den Umweg über eine abgelaufene Anfrage ({{ ref("RI8") }}).
 
 ### Zonen und Grenzen
 
@@ -354,19 +354,19 @@ sequenceDiagram
 |---|---|---|
 | Das Gerät erhält keinen Secret-Wert. | enforced | Liste nur mit Namen ({{ ref("D34") }}) |
 | Das Gerät entscheidet nichts. | enforced | Der Listener hat nur `GET`. |
-| Nur ein aufgenommenes Gerät sieht die Liste. | inherited und enforced | wie G1 |
+| Nur ein aufgenommenes Gerät sieht die Liste. | inherited und enforced | wie W1 |
 | Ein Hinweis erreicht das Gerät von selbst. | **not-provided** ohne Push-Dienst | – |
 
-## G4 und G5: weitere Wege
+## W4 und W5: weitere Wege
 
-- **G4 Secure Payment Confirmation.** **[Doku]** Der Browser zeigt die Daten der Transaktion in einem eigenen Dialog. Die Seite kann ihn nicht verändern ([W3C SPC](https://www.w3.org/TR/secure-payment-confirmation/)). Chrome und Edge unterstützen SPC, Safari nicht ([caniuse](https://caniuse.com/wf-secure-payment-confirmation)). Der Dialog zeigt Zahlungsfelder: Empfänger, Betrag, Währung. **[Annahme]** Fakten einer Freigabe passen nur verbogen hinein. Auf einem iPhone ist der Weg nicht nutzbar.
-- **G5 Hybrid-Verfahren.** **[Annahme]** Der Browser am Mac zeigt einen QR-Code. Das Telefon signiert über Bluetooth in der Nähe des Mac. Der Mensch muss am Mac sein. Der Weg löst die Frage nicht.
+- **W4 Secure Payment Confirmation.** **[Doku]** Der Browser zeigt die Daten der Transaktion in einem eigenen Dialog. Die Seite kann ihn nicht verändern ([W3C SPC](https://www.w3.org/TR/secure-payment-confirmation/)). Chrome und Edge unterstützen SPC, Safari nicht ([caniuse](https://caniuse.com/wf-secure-payment-confirmation)). Der Dialog zeigt Zahlungsfelder: Empfänger, Betrag, Währung. **[Annahme]** Fakten einer Freigabe passen nur verbogen hinein. Auf einem iPhone ist der Weg nicht nutzbar.
+- **W5 Hybrid-Verfahren.** **[Annahme]** Der Browser am Mac zeigt einen QR-Code. Das Telefon signiert über Bluetooth in der Nähe des Mac. Der Mensch muss am Mac sein. Der Weg löst die Frage nicht.
 
 ## Aufnahme des Schlüssels
 
 Vorschlag des Projekts `pa`: Anlage nur in der Freigabe-App, Relying Party ist der volle Name des Knotens, UV verlangt. Der Spike prüft diesen Vorschlag.
 
-- **[Annahme]** Die Freigabe-App am Mac kann den Passkey nicht selbst für das Gerät anlegen. Ein Passkey entsteht im Authenticator, den der Browser des Geräts nutzt. Die Plattform-API einer App braucht Associated Domains ([G2](#g2-eigene-app-mit-schlussel-in-der-secure-enclave)).
+- **[Annahme]** Die Freigabe-App am Mac kann den Passkey nicht selbst für das Gerät anlegen. Ein Passkey entsteht im Authenticator, den der Browser des Geräts nutzt. Die Plattform-API einer App braucht Associated Domains ([W2](#w2-eigene-app-mit-schlussel-in-der-secure-enclave)).
 - Der Spike baut deshalb eine Aufnahme in zwei Schritten am Mac und einem Schritt am Gerät.
 
 ```mermaid
@@ -425,22 +425,22 @@ Bewertung:
 
 ## Entscheidungen, die sich ändern
 
-| Entscheidung | G1 | G2 | G3 |
+| Entscheidung | W1 | W2 | W3 |
 |---|---|---|---|
 | {{ ref("D6") }} Freigabe-UI als Swift-App über stdin und stdout | ergänzt: zweite Oberfläche im Daemon selbst (HTTP) | ergänzt: zweite App auf iOS | ergänzt: Liste nur lesen |
 | {{ ref("D7") }} genau eine Bestätigung mit Touch ID | ersetzt: Touch ID **oder** Passkey mit UV; weiter genau eine Bestätigung je Bündel | ersetzt: Touch ID oder Biometrie in der App | unverändert |
-| {{ ref("D30") }} eine Anfrage, zwei Minuten | ergänzt: Mac und Gerät zeigen dieselbe Anfrage; die erste gültige Entscheidung gilt | wie G1 | ersetzt für Anfragen aus einer Welt: längere Frist |
+| {{ ref("D30") }} eine Anfrage, zwei Minuten | ergänzt: Mac und Gerät zeigen dieselbe Anfrage; die erste gültige Entscheidung gilt | wie W1 | ersetzt für Anfragen aus einer Welt: längere Frist |
 | {{ ref("D31") }} kein Standard-Button, 1,5 s, nur Touch ID | ergänzt: Verzögerung zusätzlich im Daemon (**[Gemessen]**); Ersatz durch Gerätecode möglich: **Widerspruch** | erfüllt mit `biometryCurrentSet` | unverändert |
 | {{ ref("D34") }} kein Wert in Log und Anfrage | gilt für Seite und Audit (**[Gemessen]**) | gilt für die Nachricht an die App | gilt für die Liste |
-| {{ ref("D35") }} jeder Fehler lehnt ab | ergänzt: eine abgelehnte Assertion lässt die Anfrage warten; die Frist lehnt ab | wie G1 | unverändert |
-| {{ ref("D36") }} Audit-Log | ergänzt: Felder `way: geraet`, `device`, `cred_fp`, `binding`, `flags`; Ereignisse `approval_rejected`, `enrol_*` | wie G1 | ergänzt: `notice_via` |
-| {{ ref("D40") }} echtes Backend nur mit `--ui app` | ergänzt: `--ui app` plus Gerät erlaubt, nur mit mindestens einem am Mac bestätigten Credential | wie G1 | unverändert |
-| {{ ref("D44") }} Admin-Socket | bestätigt: eigener Listener ohne Admin-Befehle | wie G1 | wie G1 |
+| {{ ref("D35") }} jeder Fehler lehnt ab | ergänzt: eine abgelehnte Assertion lässt die Anfrage warten; die Frist lehnt ab | wie W1 | unverändert |
+| {{ ref("D36") }} Audit-Log | ergänzt: Felder `way: geraet`, `device`, `cred_fp`, `binding`, `flags`; Ereignisse `approval_rejected`, `enrol_*` | wie W1 | ergänzt: `notice_via` |
+| {{ ref("D40") }} echtes Backend nur mit `--ui app` | ergänzt: `--ui app` plus Gerät erlaubt, nur mit mindestens einem am Mac bestätigten Credential | wie W1 | unverändert |
+| {{ ref("D44") }} Admin-Socket | bestätigt: eigener Listener ohne Admin-Befehle | wie W1 | wie W1 |
 | {{ ref("D53") }} nur macOS | unverändert | **gebrochen**: zweite Plattform iOS | unverändert |
 
 Zeilen der Security Boundaries, die sich ändern:
 
-| Grenze | Maßnahme | Klasse heute | Klasse mit G1 |
+| Grenze | Maßnahme | Klasse heute | Klasse mit W1 |
 |---|---|---|---|
 | Schutzgut | Freigabe des Menschen: Nur der Mensch gibt frei, mit Touch ID. | Ziel | Ziel neu: mit Touch ID am Mac oder mit einem aufgenommenen Passkey |
 | B2 | Nur Touch ID bestätigt eine Freigabe. | enforced | enforced für Touch ID oder Passkey mit UV; **not-provided** für „nur Biometrie“ auf dem Gerät |
@@ -453,8 +453,8 @@ Zeilen der Security Boundaries, die sich ändern:
 
 ## Was ungelöst bleibt, wenn der Mac schläft
 
-- Der Daemon liest die Werte auf dem Mac ({{ ref("D53") }}). Der Knoten der Seite läuft im Daemon. Schläft der Mac, gibt es weder Seite noch Auslieferung. Das gilt für G1, G2 und G3.
-- **[Annahme]** Ein gesperrter Bildschirm hält den Daemon nicht an. G1 wirkt also, wenn der Mac wach und gesperrt ist. Das ist der Fall „Mensch nicht am Mac“, den G1 löst.
+- Der Daemon liest die Werte auf dem Mac ({{ ref("D53") }}). Der Knoten der Seite läuft im Daemon. Schläft der Mac, gibt es weder Seite noch Auslieferung. Das gilt für W1, W2 und W3.
+- **[Annahme]** Ein gesperrter Bildschirm hält den Daemon nicht an. W1 wirkt also, wenn der Mac wach und gesperrt ist. Das ist der Fall „Mensch nicht am Mac“, den W1 löst.
 - **[Annahme]** Ein Mac im Ruhezustand weckt `tsnet` nicht für eine eingehende Verbindung. Der Ruhezustand des Mac muss dann aus sein, etwa am Netzteil. **[Offen, Test des Eigentümers]**
 - Ein Mac, der aus ist, hat keine Lösung im Rahmen von {{ ref("D53") }}. Eine Lösung braucht einen Daemon mit Zugriff auf den Tresor auf einer Maschine, die immer läuft. Das ist eine neue Entscheidung gegen {{ ref("D53") }} und gegen den Schutz des Tokens im Schlüsselbund.
 - {{ ref("RI8") }} bleibt: Der Agent wartet und erhält `timeout`.
@@ -472,7 +472,7 @@ Der kleinste Umfang, der {{ ref("G9") }} für den Fall „Mac wach, Mensch weg�
 
 Ein eigenes Produkt beginnt bei:
 
-- einer App auf iOS (G2): Plattform, Signatur, Verteilung, APNs;
+- einer App auf iOS (W2): Plattform, Signatur, Verteilung, APNs;
 - einem Hinweis über einen Push-Dienst: neuer Dienst außerhalb der Kontrolle;
 - einem Daemon, der ohne den Mac ausliefert.
 
@@ -482,7 +482,7 @@ Der Spike legt kein Artefakt an und ändert keines. Die Titel sind Entwürfe fü
 
 ### Use Cases
 
-- **Neuer Use Case** „Der Mensch gibt eine Anfrage auf einem eigenen Gerät frei“: Ablauf wie [G1](#ablauf). Abweichungen: Gerät nicht in der Liste, Assertion abgelehnt, Frist abgelaufen, Mac hat schon entschieden.
+- **Neuer Use Case** „Der Mensch gibt eine Anfrage auf einem eigenen Gerät frei“: Ablauf wie [W1](#ablauf). Abweichungen: Gerät nicht in der Liste, Assertion abgelehnt, Frist abgelaufen, Mac hat schon entschieden.
 - **Neuer Use Case** „Der Mensch nimmt ein Gerät auf und entfernt es“: Ablauf wie [Aufnahme](#aufnahme-des-schlussels); Entfernen über den Admin-Socket oder `a38 tui`.
 - {{ ref("UC1") }} bleibt unverändert. {{ ref("UC4") }} ergänzen: Mac und Gerät zeigen dieselbe Anfrage.
 
@@ -518,7 +518,7 @@ Der Spike legt kein Artefakt an und ändert keines. Die Titel sind Entwürfe fü
 
 ## Empfehlung
 
-Der Spike empfiehlt G1 als kleinsten Umfang, mit drei Bedingungen:
+Der Spike empfiehlt W1 als kleinsten Umfang, mit drei Bedingungen:
 
 - eigener Knoten im Tailnet des Eigentümers, nicht im Tailnet einer Welt;
 - Aufnahme nur mit Code und Bestätigung in der Freigabe-App;
@@ -526,17 +526,17 @@ Der Spike empfiehlt G1 als kleinsten Umfang, mit drei Bedingungen:
 
 Gründe:
 
-- G1 hält `pa` vollständig aus dem Weg. Die Seite kommt vom Daemon. Der Daemon prüft jede Entscheidung selbst.
-- G1 braucht keine eigene Kryptografie. `go-webauthn` prüft. Die Bindung ist ein Hash über eigene Daten.
-- G1 bleibt auf macOS ({{ ref("D53") }}).
+- W1 hält `pa` vollständig aus dem Weg. Die Seite kommt vom Daemon. Der Daemon prüft jede Entscheidung selbst.
+- W1 braucht keine eigene Kryptografie. `go-webauthn` prüft. Die Bindung ist ein Hash über eigene Daten.
+- W1 bleibt auf macOS ({{ ref("D53") }}).
 - **[Gemessen]** Alle verlangten Fälle (Wiederholung, veränderter Hash, falsche Herkunft, ohne UV, andere Anfrage) scheitern.
-- G1 schützt nicht davor, dass der Mensch etwas anderes signiert, als er sieht. Das leistet auch G2 nicht. Das leistet heute auch das Popup am Mac nicht gegen einen Prozess desselben Benutzers.
-- G2 bringt Biometrie ohne Gerätecode und einen Schlüssel auf einem Gerät. Es ist ein eigenes Produkt auf einer zweiten Plattform.
-- G3 ist der Weg ohne neue Grenze für die Entscheidung. Er löst {{ ref("G9") }} nicht.
+- W1 schützt nicht davor, dass der Mensch etwas anderes signiert, als er sieht. Das leistet auch W2 nicht. Das leistet heute auch das Popup am Mac nicht gegen einen Prozess desselben Benutzers.
+- W2 bringt Biometrie ohne Gerätecode und einen Schlüssel auf einem Gerät. Es ist ein eigenes Produkt auf einer zweiten Plattform.
+- W3 ist der Weg ohne neue Grenze für die Entscheidung. Er löst {{ ref("G9") }} nicht.
 
 ## Entscheidungen für den Eigentümer
 
-1. Welcher Weg: G1, G2, G3 oder keiner?
+1. Welcher Weg: W1, W2, W3 oder keiner?
 2. Hängt der Knoten der Seite in einem eigenen Tailnet des Eigentümers oder in einer Welt?
 3. Sind synchronisierte Passkeys (iCloud Keychain) erlaubt? Oder nur ein Sicherheitsschlüssel mit NFC?
 4. Ist der Gerätecode als Ersatz für Biometrie auf dem Gerät hinnehmbar? Das widerspricht {{ ref("D31") }}.
@@ -556,7 +556,7 @@ Diese Punkte braucht ein Test des Eigentümers mit einem echten Gerät und einem
 - Dialog des Passkeys auf iOS: Was zeigt er? Fällt er auf den Gerätecode zurück?
 - Zertifikat über `ListenTLS` für den Knoten und Eintrag im öffentlichen Log.
 - Verhalten des Knotens nach dem Schlaf des Mac und bei gesperrtem Bildschirm.
-- Für G2: Schlüssel mit `biometryCurrentSet` in einer Test-App auf dem eigenen Gerät.
+- Für W2: Schlüssel mit `biometryCurrentSet` in einer Test-App auf dem eigenen Gerät.
 
 ## Quellen
 
