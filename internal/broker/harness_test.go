@@ -16,6 +16,7 @@ import (
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/audit/faultstore"
 	"github.com/seletz/passierschein/internal/audit/sqlite"
+	"github.com/seletz/passierschein/internal/backend"
 	"github.com/seletz/passierschein/internal/backend/fake"
 	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
@@ -181,10 +182,12 @@ func (b *syncBuffer) String() string {
 type harness struct {
 	t *testing.T
 	// execIDs counts the requests of harness.exec without an ID.
-	execIDs   int
-	cfg       *config.Config
-	clk       *clock.Fake
-	be        *fake.Backend
+	execIDs int
+	cfg     *config.Config
+	clk     *clock.Fake
+	be      *fake.Backend
+	// acct is the backend with accounts, set by withTwoAccounts.
+	acct      *accountBackend
 	rec       *fakeui.Recorder
 	inner     *sqlite.Store
 	store     *faultstore.Store
@@ -202,6 +205,7 @@ type hopt struct {
 	ui         func(*fakeui.Recorder, *clock.Fake) approval.UI
 	lock       fault.Lock
 	realLock   bool
+	accounts   bool
 	mode       approval.Mode
 	extra      []string
 }
@@ -224,6 +228,11 @@ func withConfig(section string) harnessOption {
 	return func(o *hopt) { o.extra = append(o.extra, section) }
 }
 
+// withTwoAccounts uses two 1Password accounts. The vault
+// beispiel.infra.k8s-dev belongs to firma, each other vault to privat. The
+// test locks an account with harness.lockAccount (D70, D73).
+func withTwoAccounts() harnessOption { return func(o *hopt) { o.accounts = true } }
+
 func withMode(m approval.Mode) harnessOption { return func(o *hopt) { o.mode = m } }
 func withUI(f func(*fakeui.Recorder, *clock.Fake) approval.UI) harnessOption {
 	return func(o *hopt) { o.ui = f }
@@ -235,7 +244,12 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	for _, f := range opts {
 		f(&o)
 	}
-	cfg, err := config.Parse([]byte(configYAML(o.lifetime, o.maxEntries, o.extra...)))
+	text := configYAML(o.lifetime, o.maxEntries, o.extra...)
+	if o.accounts {
+		text = strings.Replace(text, "    accounts:\n      - name: privat\n", "    accounts:\n      - name: privat\n      - name: firma\n", 1)
+		text = strings.Replace(text, "{name: beispiel.infra.k8s-dev, environment: dev, account: privat}", "{name: beispiel.infra.k8s-dev, environment: dev, account: firma}", 1)
+	}
+	cfg, err := config.Parse([]byte(text))
 	if err != nil {
 		t.Fatalf("config: %v", err)
 	}
@@ -271,7 +285,12 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	if o.lock != nil {
 		bopts = append(bopts, WithLock(o.lock))
 	}
-	h.b = New(cfg, be, ui, h.store, h.clk, logger, bopts...)
+	var bk backend.Backend = be
+	if o.accounts {
+		h.acct = newAccountBackend(cfg, be)
+		bk = h.acct
+	}
+	h.b = New(cfg, bk, ui, h.store, h.clk, logger, bopts...)
 	// The project paths of the tests do not exist: the check of the
 	// working directory uses the path as it is.
 	h.b.realPath = func(p string) (string, error) { return p, nil }
@@ -581,4 +600,59 @@ func (l *spyLock) Inspect(context.Context) *protocol.Fault { return l.Fault() }
 func (l *spyLock) Clear(context.Context) (bool, string) {
 	l.set(false)
 	return true, ""
+}
+
+// accountBackend is the fake backend with 1Password accounts. It finds the
+// account of a vault in the configuration, like the 1Password backend. A
+// locked account fails each call for its vaults with backend.ErrLocked,
+// without a call of the fake; the vaults of other accounts stay open (D73).
+type accountBackend struct {
+	*fake.Backend
+	account map[string]string
+
+	mu     sync.Mutex
+	locked map[string]bool
+}
+
+func newAccountBackend(cfg *config.Config, be *fake.Backend) *accountBackend {
+	a := &accountBackend{Backend: be, account: map[string]string{}, locked: map[string]bool{}}
+	for _, v := range cfg.Vaults {
+		a.account[v.Name] = v.Account
+	}
+	return a
+}
+
+// failure returns ErrLocked if the account of the vault is locked.
+func (a *accountBackend) failure(vault string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.locked[a.account[vault]] {
+		return backend.ErrLocked
+	}
+	return nil
+}
+
+func (a *accountBackend) Resolve(ctx context.Context, ref protocol.Reference) (backend.Names, error) {
+	if err := a.failure(ref.Vault); err != nil {
+		return backend.Names{}, err
+	}
+	return a.Backend.Resolve(ctx, ref)
+}
+
+func (a *accountBackend) Read(ctx context.Context, ref protocol.Reference) (protocol.Secret, error) {
+	if err := a.failure(ref.Vault); err != nil {
+		return protocol.Secret{}, err
+	}
+	return a.Backend.Read(ctx, ref)
+}
+
+// lockAccount locks or unlocks an account of the configuration.
+func (h *harness) lockAccount(name string, on bool) {
+	h.t.Helper()
+	if h.acct == nil {
+		h.t.Fatal("the harness has no accounts: use withTwoAccounts")
+	}
+	h.acct.mu.Lock()
+	defer h.acct.mu.Unlock()
+	h.acct.locked[name] = on
 }

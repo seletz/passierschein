@@ -63,7 +63,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | UC | {{ ref("UC1") }}–{{ ref("UC16") }} |
 | D | {{ ref("D1") }}–{{ ref("D80") }} |
 | F | {{ ref("F1") }}–{{ ref("F26") }} |
-| T | {{ ref("T1") }}–{{ ref("T51") }} |
+| T | {{ ref("T1") }}–{{ ref("T52") }} |
 | G | {{ ref("G1") }}–{{ ref("G49") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI14") }} |
 
