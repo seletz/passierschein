@@ -37,4 +37,6 @@ Offene Fragen:
 - Braucht die Form mit Konto eine neue Version `a38-audit-v3`, oder wächst die Form `a38-audit-v2`?
 - Trägt ein Eintrag des Fake-Backends ohne Konto weiter die alte Form?
 
+**Annahme:** {{ ref("D93") }} setzt den Vorschlag als Annahme um. Der Gap bleibt offen, bis der Eigentümer die Annahme bestätigt oder die Erweiterung von `a38-audit-v2` wählt.
+
 **Quelle:** [Issue 118](https://github.com/seletz/passierschein/issues/118), Umsetzung von {{ ref("F26") }}.

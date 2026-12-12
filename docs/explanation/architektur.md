@@ -387,6 +387,8 @@ sequenceDiagram
 
 Das Audit-Log trägt beim exec-Weg das Objekt `command` (Weg, Programm, Argumente bis 4 KiB mit Vermerk, Arbeitsverzeichnis, Variablen mit Referenzen, Zeitgrenze, Bindung) und beim Ereignis Ausführung das Objekt `execution`.
 Ein Eintrag mit einem der Objekte nutzt die kanonische Form `a38-audit-v2`; ältere Einträge behalten `a38-audit-v1`.
+Ein Eintrag mit einem 1Password-Konto nutzt die Form `a38-audit-v3` ({{ ref("D93") }}, Annahme): die Felder von `a38-audit-v2`, danach das Konto je Referenz und je Variable.
+Das Konto steht im JSON der Referenzen und des Kommandos; die Datei braucht keine neue Spalte.
 `sqlite.Open` ergänzt die zwei Spalten in einer älteren Audit-Datei; die Hashes der alten Einträge bleiben gültig.
 
 `request_exec` (`protocol.RequestExec`, von `a38 mcp` an den Daemon):

@@ -124,7 +124,7 @@ func (b *Broker) recordExecLockRejection(c *call, req *protocol.RequestExec, e *
 		c.command = commandOf(req)
 		refs = execRefs(req)
 	}
-	_, _ = b.audit.Append(context.Background(), b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
+	_, _ = b.appendEvent(b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
 }
 
 // admitExec checks the request, the limits, the policy and the working

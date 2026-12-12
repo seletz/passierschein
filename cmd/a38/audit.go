@@ -263,7 +263,8 @@ func printTable(w io.Writer, entries []audit.Entry, hidden map[uint64]bool) {
 	for _, e := range entries {
 		refs := make([]string, len(e.References))
 		for i, r := range e.References {
-			refs[i] = r.String()
+			// D74: the account before the reference.
+			refs[i] = auditstats.ReferenceText(r, e.AccountOf(i))
 		}
 		result := string(e.Result.Code)
 		switch {

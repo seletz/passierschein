@@ -260,7 +260,7 @@ func (b *Broker) recordLockRejection(c *call, e *protocol.Error) {
 	if c.s.Facts.SessionID == "" {
 		return
 	}
-	_, _ = b.audit.Append(context.Background(), b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
+	_, _ = b.appendEvent(b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
 }
 
 // reject writes one event for a request that ends as a whole and returns

@@ -276,10 +276,52 @@ func (b *Broker) stateLocked(s session.Session) *sessionState {
 // of a request: an event is written also when the connection ended. A
 // failure is an audit_failed error; the caller then delivers nothing.
 func (b *Broker) record(ev audit.Event) *protocol.Error {
-	if _, err := b.audit.Append(context.Background(), ev); err != nil {
+	if _, err := b.appendEvent(ev); err != nil {
 		return b.auditFailed(err)
 	}
 	return nil
+}
+
+// appendEvent writes ev to the audit log with the accounts of its vaults.
+// Each write of the broker goes through it.
+func (b *Broker) appendEvent(ev audit.Event) (audit.Entry, error) {
+	return b.audit.Append(context.Background(), b.withAccounts(ev))
+}
+
+// withAccounts sets the 1Password account of each reference and of each
+// variable of the command from the configuration (D74, D93), never from
+// the request of the agent. A vault without account (fake backend) gets
+// the empty text; an event without any account keeps no list, so that
+// its entry keeps the old canonical form.
+func (b *Broker) withAccounts(ev audit.Event) audit.Event {
+	accounts := make([]string, len(ev.References))
+	named := false
+	for i, r := range ev.References {
+		accounts[i] = b.accountOf(r.Vault)
+		named = named || accounts[i] != ""
+	}
+	ev.Accounts = nil
+	if named {
+		ev.Accounts = accounts
+	}
+	if ev.Command != nil {
+		c := *ev.Command
+		c.Env = append([]audit.EnvVar(nil), c.Env...)
+		for i := range c.Env {
+			c.Env[i].Account = b.accountOf(c.Env[i].Reference.Vault)
+		}
+		ev.Command = &c
+	}
+	return ev
+}
+
+// accountOf returns the account of the vault from the configuration, or
+// the empty text for an unknown vault or a vault without account.
+func (b *Broker) accountOf(vault string) string {
+	if v, ok := b.cfg.Vault(vault); ok {
+		return v.Account
+	}
+	return ""
 }
 
 // auditFailed handles a failed audit write: it logs the error and raises
