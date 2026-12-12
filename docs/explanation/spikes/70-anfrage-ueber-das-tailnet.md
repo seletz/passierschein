@@ -555,8 +555,8 @@ Der Spike legt kein Artefakt an und ändert keines. Die Titel sind Entwürfe fü
 6. Eine Welt nennt erlaubte Projekte und die höchste Umgebung; prod ist für jede Welt im Standard aus.
 7. `tsnet` liegt nur im darwin-Build und ohne Upload von Logs (`ts_omit_logtail`).
 8. Nur mit O2: Der Daemon sendet `pa` je Welt einen Hinweis mit Namen über einen Unix-Socket von `pa`; nichts außer einem Statuscode kommt zurück; ein Fehler ändert die Anfrage nicht.
-10. Nur mit O2: Welche Namen der Hinweis an `pa` trägt (Standard: Vault, Umgebung, Zahl) und wie lange `pa` sie hält, legt die Konfiguration je Welt fest.
 9. Ein Mensch gibt nur in der Freigabe-App frei; `pa` erhält nie einen Wert und nie eine Entscheidung. Hält den Rahmen vom 2026-12-12 fest und schließt O4 aus.
+10. Nur mit O2: Welche Namen der Hinweis an `pa` trägt (Standard: Vault, Umgebung, Zahl) und wie lange `pa` sie hält, legt die Konfiguration je Welt fest.
 
 ### Gaps (Entwürfe)
 
