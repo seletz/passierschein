@@ -25,7 +25,7 @@ Teilstände:
   mehrere Konten): Use Cases {{ ref("UC15") }} und {{ ref("UC16") }},
   Entscheidungen {{ ref("D60") }} bis {{ ref("D80") }}, Features
   {{ ref("F21") }} bis {{ ref("F26") }}, Testfälle {{ ref("T32") }} bis
-  {{ ref("T51") }}, Gaps {{ ref("G35") }} bis {{ ref("G49") }}, Risiken
+  {{ ref("T52") }}, Gaps {{ ref("G35") }} bis {{ ref("G49") }}, Risiken
   {{ ref("RI13") }} und {{ ref("RI14") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
