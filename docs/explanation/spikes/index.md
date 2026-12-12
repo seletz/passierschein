@@ -18,3 +18,4 @@ Wegwerfcode.
 | [Token im Schlüsselbund](50-token-im-schluesselbund.md) | Wie schützt der Schlüsselbund das Token des Service Accounts vor anderen Prozessen? | gemessen ohne Developer ID; Entscheidung und Praxistest offen |
 | [Hardened Runtime und WebAssembly](60-hardened-runtime-wasm.md) | Warum stirbt das signierte a38 beim ersten Zugriff auf 1Password? | Ursache belegt; Interpreter gemessen (Anmeldung 63,9 s); Entitlement empfohlen |
 | [Anfrage über das Tailnet](70-anfrage-ueber-das-tailnet.md) | Wie fragt ein Agent in einer VM über das Tailnet seiner Welt an, ohne dass der Personal Assistant Rechte erhält? | gemessen mit Test-Tailnets im Prozess; Entscheidung und Test im echten Tailnet offen |
+| [Freigabe auf einem eigenen Gerät](80-freigabe-auf-einem-geraet.md) | Wie gibt der Eigentümer eine Anfrage auf einem eigenen Gerät frei, wenn er nicht am Mac sitzt? | Prüfung mit Passkey in Software gemessen; Entscheidung und Test mit echtem Gerät offen |
