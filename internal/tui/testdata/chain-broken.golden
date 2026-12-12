@@ -11,6 +11,7 @@
   deviations     43   40% went beyond a live grant
   size            2   median entries per popup, largest 3
  DELIVERIES     291   73% under a grant without popup (211), 80 after a popup
+ EXECUTIONS       0   0 not clean; deliveries of the exec way 0
  DENIED EARLY    21   by the policy, an unknown item or a full bundle
  REVOCATIONS 1 · ERRORS 3 · LOCKS 1 (ended 1)
 
@@ -18,7 +19,6 @@
    8 ┤                                      █       █     ▃ █     
      │▆ ▆ ▁     ▆             ▁   ▆         █       █     █ █     
      │█ █ █     █ ▄     ▄     █   █         █   ▄ ▄ █   ▄ █ █   ▄ 
-     │█ █ █     █ █ ▂ ▇ █     █   █ ▇   ▇   █ ▇ █ █ █ ▇ █ █ █   █ 
- ↓ 18 more lines
+ ↓ 19 more lines
 ────────────────────────────────────────────────────────────────────────────────
  t range • f filter • ↑/↓ scroll • 1/2/3 view • ? help • q quit

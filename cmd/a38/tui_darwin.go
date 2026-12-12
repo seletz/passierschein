@@ -6,8 +6,10 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"github.com/seletz/passierschein/internal/policy"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -84,7 +86,7 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 	}
 	r := auditReader{path: path}
 	m := tui.New(tui.Options{
-		Source:   tui.Source{Name: displayPath(path), Load: r.Load, Verify: r.Verify, Accounts: af.accountsSource()},
+		Source:   tui.Source{Name: displayPath(path), Load: r.Load, Verify: r.Verify, Accounts: af.accountsSource(), Environments: af.environments()},
 		Clock:    clock.System{},
 		Location: time.Local,
 		Range:    rng,
@@ -151,4 +153,49 @@ func accountStatesOf(st *protocol.StatusResult) []tui.AccountState {
 		out = append(out, tui.AccountState{Name: a.Name, State: a.State, Reason: a.Reason, Configured: a.VaultsConfigured, Visible: a.VaultsVisible})
 	}
 	return out
+}
+
+// environments returns the line ENV of a38 tui: the effective delivery
+// ways, grant lifetime and binding of each environment from the
+// configuration file (D66, D76). An invalid file and a --file of another
+// audit log than the configuration give a text instead of the values:
+// the values of the local file do not belong to another log.
+func (a *auditFlags) environments() tui.Environments {
+	cfgPath := a.configPath
+	if cfgPath == "" {
+		var err error
+		if cfgPath, err = config.DefaultPath(); err != nil {
+			return tui.Environments{Missing: "the configuration file does not load: " + oneLine(err.Error())}
+		}
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return tui.Environments{Missing: "the configuration file does not load: " + oneLine(err.Error())}
+	}
+	if a.file != "" && !samePath(a.file, cfg.Paths.AuditFile) {
+		return tui.Environments{Missing: "not shown: --file names another audit log than the configuration file"}
+	}
+	var out tui.Environments
+	for _, e := range config.Environments() {
+		p := policy.Effective(cfg, e)
+		ways := make([]string, len(p.Delivery))
+		for i, d := range p.Delivery {
+			ways[i] = string(d)
+		}
+		out.States = append(out.States, tui.EnvironmentState{Name: string(e), Delivery: ways, Lifetime: p.GrantLifetime, Binding: string(p.Binding)})
+	}
+	return out
+}
+
+// samePath reports whether a and b name the same file: the same clean
+// absolute path, or the same file after the links.
+func samePath(a, b string) bool {
+	aa, err1 := filepath.Abs(a)
+	bb, err2 := filepath.Abs(b)
+	if err1 == nil && err2 == nil && aa == bb {
+		return true
+	}
+	fa, err1 := os.Stat(a)
+	fb, err2 := os.Stat(b)
+	return err1 == nil && err2 == nil && os.SameFile(fa, fb)
 }

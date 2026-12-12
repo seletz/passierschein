@@ -4,12 +4,12 @@ id: 'F23'
 titel: 'Freigabeanfrage und Audit-Log für den exec-Weg'
 bereich: 'Freigabe'
 lauf: '2.0'
-stand: '2026-11-15'
+stand: '2026-12-02'
 order: 3
 headless: true
 status: aktiv
 stufe: 4
-umsetzung: zu-bauen
+umsetzung: vorhanden
 implementiert: [D65]
 use_cases: [UC15]
 ---
