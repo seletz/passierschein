@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 14
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D83 — Die Welt einer Anfrage folgt aus dem Knoten, der die Verbindung annimmt, und eine Knoten-ID gilt nur zusammen mit ihrer Welt
 

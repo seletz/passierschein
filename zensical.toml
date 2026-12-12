@@ -133,6 +133,7 @@ full_output = "llms-full.txt"
     "design/index.md",
     "design/50-security-boundaries.md",
     "design/51-security-boundaries-nachtrag-lauf-2.md",
+    "design/52-security-boundaries-nachtrag-tailnet.md",
     "design/decisions/*.md",
     "design/features/*.md",
     "design/use-cases/*.md",

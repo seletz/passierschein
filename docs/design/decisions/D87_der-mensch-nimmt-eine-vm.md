@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 11
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC19]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D87 — Der Mensch nimmt eine VM nach ihrem ersten Verbindungsversuch auf, und die Zuordnung steht danach in der Konfiguration
 

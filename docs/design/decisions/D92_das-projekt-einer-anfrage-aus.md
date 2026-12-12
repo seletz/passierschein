@@ -8,7 +8,10 @@ stand: '2026-12-12'
 order: 17
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC19]
+beleg:
+  notiz: zu bestätigen durch Stefan
+  annahme: true
 ---
 # D92 — Das Projekt einer Anfrage aus der VM folgt aus der Zuordnung der VM, und eine Welt nennt die Projekte, die sie erreicht
 

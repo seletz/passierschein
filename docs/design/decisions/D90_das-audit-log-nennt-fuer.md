@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 5
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC6]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D90 — Das Audit-Log nennt für eine Anfrage über das Tailnet Weg, Welt, Knoten-ID, Name der VM und Tags
 

@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G55 — Wie sich die Knoten des Daemons nach dem Schlaf des Mac und ohne Internet verhalten, ist offen
 

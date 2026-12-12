@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G54 — Wie der Mensch eine VM entfernt und was ein Abbild einer VM mit der Zuordnung macht, ist offen
 

@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G60 — Ob das Audit-Log Quelladresse, Welt laut Agent und abgelehnte Knoten nennt, ist offen
 

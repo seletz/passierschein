@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 13
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC20]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D82 — Der Personal Assistant ist nicht Teil des Wegs: kein Hinweis, kein Relay, kein Gateway, nie ein Wert und nie eine Entscheidung
 

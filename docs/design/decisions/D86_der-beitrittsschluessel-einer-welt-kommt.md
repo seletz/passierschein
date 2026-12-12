@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 10
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC18]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D86 — Der Beitrittsschlüssel einer Welt kommt einmal über stdin und wird nie gespeichert und nie angezeigt
 

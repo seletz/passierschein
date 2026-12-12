@@ -8,7 +8,7 @@ stand: '2026-12-12'
 order: 2
 headless: true
 status: aktiv
-stufe: 1
+stufe: 5
 ---
 # UC17 — Ein Agent in der VM fordert Zugangsdaten über das Tailnet seiner Welt an
 

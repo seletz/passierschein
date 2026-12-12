@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 15
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC19, UC20]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D84 — Der Knoten einer Welt nimmt nur aufgenommene VMs mit dem Tag der VMs an
 

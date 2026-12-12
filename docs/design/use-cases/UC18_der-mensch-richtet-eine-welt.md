@@ -8,7 +8,7 @@ stand: '2026-12-12'
 order: 3
 headless: true
 status: aktiv
-stufe: 1
+stufe: 5
 ---
 # UC18 — Der Mensch richtet eine Welt ein
 

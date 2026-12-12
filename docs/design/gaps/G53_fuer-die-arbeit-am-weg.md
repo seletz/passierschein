@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G53 — Für die Arbeit am Weg über das Tailnet fehlt ein eigener Teilstand des Designlaufs
 

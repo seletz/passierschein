@@ -8,7 +8,7 @@ stand: '2026-12-12'
 order: 4
 headless: true
 status: aktiv
-stufe: 1
+stufe: 5
 ---
 # UC19 — Der Mensch nimmt eine VM in eine Welt auf und entfernt sie
 

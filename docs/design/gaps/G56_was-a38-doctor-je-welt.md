@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G56 — Was a38 doctor je Welt zeigt, ist offen
 

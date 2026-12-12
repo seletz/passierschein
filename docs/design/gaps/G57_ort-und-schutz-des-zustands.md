@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G57 — Ort und Schutz des Zustands der Knoten je Welt sind offen
 

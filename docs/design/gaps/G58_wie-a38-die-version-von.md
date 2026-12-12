@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G58 — Wie a38 die Version von tailscale.com festlegt und Befunde von govulncheck darin behandelt, ist offen
 

@@ -8,7 +8,10 @@ stand: '2026-12-12'
 order: 13
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC19]
+beleg:
+  notiz: zu bestätigen durch Stefan
+  annahme: true
 ---
 # D91 — Der Daemon schreibt die bestätigte Zuordnung einer VM selbst in die Konfiguration und wendet sie ohne Neustart an
 

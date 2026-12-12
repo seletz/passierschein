@@ -10,6 +10,8 @@ headless: true
 type: Gap
 kind: design
 status: offen
+register:
+  owner: Stefan
 ---
 # G59 — Policy je Welt und Neustart ohne Beitrittsschlüssel sind nur in einem echten Tailnet prüfbar
 

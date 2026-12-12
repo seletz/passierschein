@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 12
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC18]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D89 — tsnet liegt im darwin-Build und im linux-Build, ohne Upload von Logs an Tailscale
 

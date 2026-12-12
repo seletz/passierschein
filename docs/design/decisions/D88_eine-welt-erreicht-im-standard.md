@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 15
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC15, UC16]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D88 — Eine Welt erreicht im Standard nur dev, test nur mit der Bindung command und prod nur auf ausdrückliche Nennung
 

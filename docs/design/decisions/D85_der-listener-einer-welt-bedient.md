@@ -8,7 +8,11 @@ stand: '2026-12-12'
 order: 16
 headless: true
 status: gueltig
-use_cases: []
+use_cases: [UC17, UC19]
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  quelle: ['#181']
 ---
 # D85 — Der Listener einer Welt bedient nur das Agent-Protokoll, Admin-Befehle bleiben auf dem Admin-Socket
 

@@ -8,7 +8,7 @@ stand: '2026-12-12'
 order: 3
 headless: true
 status: aktiv
-stufe: 1
+stufe: 5
 ---
 # UC20 — Ein Agent in der VM fragt an und der Knoten wird abgelehnt oder die Welt ist nicht bereit
 
