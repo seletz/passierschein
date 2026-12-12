@@ -1,0 +1,9 @@
+id: G57
+zustand: eingeloest
+titel: Ort und Schutz des Zustands der Knoten je Welt sind offen
+bezug: '#183'
+schluessel: '#183/knotenzustand'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

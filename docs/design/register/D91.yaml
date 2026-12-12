@@ -1,0 +1,9 @@
+id: D91
+zustand: eingeloest
+titel: Der Daemon schreibt die bestätigte Zuordnung einer VM selbst in die Konfiguration und wendet sie ohne Neustart an
+bezug: '#183'
+schluessel: '#183/daemon-schreibt-config'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

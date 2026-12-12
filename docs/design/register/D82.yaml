@@ -1,0 +1,9 @@
+id: D82
+zustand: eingeloest
+titel: 'Der Personal Assistant ist nicht Teil des Wegs: kein Hinweis, kein Relay, kein Gateway, nie ein Wert und nie eine Entscheidung'
+bezug: '#183'
+schluessel: '#183/kein-pa'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

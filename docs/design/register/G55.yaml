@@ -1,0 +1,9 @@
+id: G55
+zustand: eingeloest
+titel: Wie sich die Knoten des Daemons nach dem Schlaf des Mac und ohne Internet verhalten, ist offen
+bezug: '#183'
+schluessel: '#183/schlaf'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

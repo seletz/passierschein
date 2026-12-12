@@ -1,0 +1,9 @@
+id: UC20
+zustand: eingeloest
+titel: Ein Agent in der VM fragt an und der Knoten wird abgelehnt oder die Welt ist nicht bereit
+bezug: '#183'
+schluessel: '#183/abgelehnt-tailnet'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

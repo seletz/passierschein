@@ -1,0 +1,9 @@
+id: T54
+zustand: eingeloest
+titel: Der Knoten einer Welt lehnt unbekannte, ungetaggte und geteilte Knoten und den Knoten des Personal Assistant ab
+bezug: '#183'
+schluessel: '#183/ablehnung-knoten'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

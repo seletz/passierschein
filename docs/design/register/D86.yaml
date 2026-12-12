@@ -1,0 +1,9 @@
+id: D86
+zustand: eingeloest
+titel: Der Beitrittsschlüssel einer Welt kommt einmal über stdin und wird nie gespeichert und nie angezeigt
+bezug: '#183'
+schluessel: '#183/beitrittsschluessel'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'
