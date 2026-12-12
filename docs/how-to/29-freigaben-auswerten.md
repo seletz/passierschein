@@ -14,6 +14,10 @@ Der Daemon muss nicht laufen.
 Nennt die Konfiguration 1Password-Konten, fragt die Ansicht den Daemon nur lesend nach seinem Status.
 Die Übersicht zeigt dann in der Zeile `1PASSWORD` den Zustand jedes Kontos ({{ ref("D78") }}).
 Läuft der Daemon nicht, sagt die Zeile das.
+Die Zeile `ENV` nennt je Umgebung Weg, Laufzeit und Bindung, wie der Daemon sie anwendet ({{ ref("D66") }}), zum Beispiel `test exec 30m program`.
+Das Wort `file` am Anfang sagt: Die Werte stammen aus der Konfigurationsdatei, nicht vom Daemon. Der Daemon liest die Datei nur beim Start.
+Lädt die Konfiguration nicht, nennt die Zeile den Grund.
+Nennt `--file` ein anderes Audit-Log als die Konfiguration, zeigt die Zeile keine Werte und sagt das.
 Das Audit-Log enthält keinen Secret-Wert, also zeigt auch die Ansicht keinen.
 
 `a38 tui` gibt es nur unter macOS, denn das Audit-Log liegt beim Daemon auf dem Mac ({{ ref("D57") }}).
@@ -147,6 +151,8 @@ Ein Tag ist ein Kalendertag in der lokalen Zeit.
 | deviations | Popups einer Sitzung, die zur Zeit des Bündels einen lebenden Grant hatte. Der Agent wollte mehr, als der Grant abdeckt ({{ ref("D8") }}). Ein Grant lebt von „grant“ bis zum Ende seiner Laufzeit oder bis „expiry“ oder „revocation“ mit seiner Kennung. |
 | size | Zahl der Einträge, die der Mensch im Popup sah: Referenzen der Ereignisse des Ausgangs. Die Übersicht zeigt den Median und das Maximum ({{ ref("G18") }}). |
 | deliveries | Ereignisse „delivery“. Eine Auslieferung zählt als „nach einem Popup“, wenn ihr Grant nach der letzten Anfrage der Sitzung entstand. Jede andere lief unter einem Grant ohne Popup. |
+| exec way | Ereignisse „delivery“ mit Kommando und Weg `exec` ({{ ref("D65") }}). Eine Auslieferung ohne Kommando gehört zum Weg `mcp` ({{ ref("D77") }}). |
+| executions | Ereignisse „execution“. Eine Ausführung mit Exit-Code ungleich 0, Signal, Zeitüberschreitung oder ohne Start zählt als „not clean“. Die Felder sind Angaben von `a38 mcp` und nicht geprüft. |
 | denied early | Ereignisse „denial“ ohne Kennung einer Freigabeanfrage: Die Policy, ein unbekanntes Item oder ein volles Bündel lehnte ab, bevor ein Popup entstand. |
 | revocations, errors, locks | Ereignisse „revocation“; Ereignisse „error“ ohne die Marken der Sperre, mit ihrem Code; Beginn und Ende der globalen Sperre (`fault_begin`, `fault_end`). |
 | Rangfolgen | Anfragen, Popups und Auslieferungen je Name der Sitzung, je Projekt und je Referenz. |

@@ -81,6 +81,7 @@ type Check interface {
 func Checks(env Env) []Check {
 	return []Check{
 		configCheck{env},
+		environmentCheck{},
 		socketCheck{env},
 		serviceCheck{env},
 		daemonCheck{env},
