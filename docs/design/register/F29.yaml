@@ -1,0 +1,9 @@
+id: F29
+zustand: eingeloest
+titel: Aufnahme einer VM über Admin-Socket und a38 tui mit Zuordnung in der Konfiguration
+bezug: '#183'
+schluessel: '#183/aufnahme-vm'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

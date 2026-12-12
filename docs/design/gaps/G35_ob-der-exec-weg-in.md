@@ -3,13 +3,21 @@ render_macros: true
 id: 'G35'
 titel: 'Ob der exec-Weg in der VM den Wert in die VM bringen darf, ist offen'
 bereich: 'Grenzen und Identität'
-lauf: '2.0'
-stand: '2026-11-15'
+lauf: '2.1'
+stand: '2026-12-12'
 order: 7
 headless: true
 type: Gap
 kind: design
-status: offen
+status: geschlossen
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  durch: [D88]
+  quelle: ['#181']
+  notiz: test und prod in der VM entschieden (D88); eine Ausführung außerhalb der Zone des Agents bleibt offen und steht als Maßnahme in RI19
+redaktion:
+  - {datum: '2026-12-12', issue: '#183'}
 register:
   owner: Stefan
 ---
@@ -30,3 +38,11 @@ Offene Fragen:
 Der Vertrag des Werkzeugs bleibt bei jeder Antwort gleich. Nur der Ort der Ausführung ändert sich.
 
 **Quelle:** [Issue 91](https://github.com/seletz/passierschein/issues/91), Frage 1.
+
+**Antwort (2026-12-12, [Issue 183](https://github.com/seletz/passierschein/issues/183)):** Stefan hat in [Issue 181](https://github.com/seletz/passierschein/issues/181) entschieden ({{ ref("D88") }}):
+
+- Eine Welt erreicht im Standard nur dev.
+- test erreicht die VM nur, wenn die Welt test nennt. Der Grant hat dann die Bindung `command`.
+- prod erreicht die VM nur, wenn die Konfiguration der Welt prod ausdrücklich nennt.
+
+Der Wert erreicht in diesen Fällen die VM. Das hält {{ ref("RI19") }} fest. Eine Ausführung außerhalb der Zone des Agents ist nicht entschieden; {{ ref("RI19") }} nennt sie als mögliche Maßnahme. Das Arbeitsverzeichnis und der Pfad des Programms sind in der VM Angaben von `a38 mcp`; der Daemon prüft sie nicht gegen Pfade auf dem Mac ({{ ref("D92") }}, Annahme).

@@ -1,0 +1,9 @@
+id: G58
+zustand: eingeloest
+titel: Wie a38 die Version von tailscale.com festlegt und Befunde von govulncheck darin behandelt, ist offen
+bezug: '#183'
+schluessel: '#183/version-tailscale'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

@@ -27,6 +27,14 @@ Teilstände:
   {{ ref("F21") }} bis {{ ref("F26") }}, Testfälle {{ ref("T32") }} bis
   {{ ref("T52") }}, Gaps {{ ref("G35") }} bis {{ ref("G49") }}, Risiken
   {{ ref("RI13") }} und {{ ref("RI14") }}.
+- **Weg über das Tailnet, nicht Teil von `0.3.0`**
+  ([Issue 183](https://github.com/seletz/passierschein/issues/183)): Use
+  Cases {{ ref("UC17") }} bis {{ ref("UC20") }}, Entscheidungen
+  {{ ref("D81") }} bis {{ ref("D92") }}, Features {{ ref("F27") }} bis
+  {{ ref("F32") }}, Testfälle {{ ref("T53") }} bis {{ ref("T60") }}, Gaps
+  {{ ref("G53") }} bis {{ ref("G61") }}, Risiken {{ ref("RI15") }} bis
+  {{ ref("RI19") }}. Die Artefakte tragen im Feld `lauf` den Wert 2.1. Ein
+  eigener Teilstand fehlt ({{ ref("G53") }}).
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
@@ -47,7 +55,9 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 1. [Security Boundaries](50-security-boundaries.md): Zonen, Grenzen und
    Maßnahmen. Diese Seite ist das Bedrohungsmodell. Der
    [Nachtrag Lauf 2](51-security-boundaries-nachtrag-lauf-2.md) nennt den
-   exec-Weg und die Auslieferung außerhalb von dev.
+   exec-Weg und die Auslieferung außerhalb von dev. Der
+   [Nachtrag Tailnet](52-security-boundaries-nachtrag-tailnet.md) nennt die
+   Grenze B4 für Anfragen aus VMs über das Tailnet.
 2. [Use Cases](use-cases/index.md): Ablauf je Akteur. Der Hauptablauf ist
    {{ ref("UC1") }}.
 3. [Entscheidungen](decisions/index.md)
@@ -60,12 +70,12 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 
 | Familie | Bereich |
 |---|---|
-| UC | {{ ref("UC1") }}–{{ ref("UC16") }} |
-| D | {{ ref("D1") }}–{{ ref("D80") }} |
-| F | {{ ref("F1") }}–{{ ref("F26") }} |
-| T | {{ ref("T1") }}–{{ ref("T52") }} |
-| G | {{ ref("G1") }}–{{ ref("G51") }} |
-| RI | {{ ref("RI1") }}–{{ ref("RI14") }} |
+| UC | {{ ref("UC1") }}–{{ ref("UC20") }} |
+| D | {{ ref("D1") }}–{{ ref("D92") }} |
+| F | {{ ref("F1") }}–{{ ref("F32") }} |
+| T | {{ ref("T1") }}–{{ ref("T60") }} |
+| G | {{ ref("G1") }}–{{ ref("G61") }} |
+| RI | {{ ref("RI1") }}–{{ ref("RI19") }} |
 
 ## Bestätigt und angenommen
 
@@ -110,6 +120,11 @@ Eine Entscheidung hat eine von zwei Herkünften:
   Start nebeneinander lesen) aus
   [Issue 119](https://github.com/seletz/passierschein/issues/119). Beide sind
   Annahmen, bis Stefan sie bestätigt.
+- **Weg über das Tailnet:** {{ ref("D81") }} bis {{ ref("D90") }} hat Stefan
+  am 2026-12-12 in [Issue 181](https://github.com/seletz/passierschein/issues/181)
+  entschieden. {{ ref("D91") }} (der Daemon schreibt die Zuordnung einer VM)
+  und {{ ref("D92") }} (Projekt aus der Zuordnung) sind Annahmen, bis Stefan
+  sie bestätigt.
 
 Drei Entscheidungen ruhen auf Spikes: {{ ref("D39") }} (1Password-SDK),
 {{ ref("D31") }} und {{ ref("D45") }} (Freigabe-UI), {{ ref("D46") }}

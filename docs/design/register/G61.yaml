@@ -1,0 +1,9 @@
+id: G61
+zustand: eingeloest
+titel: Welche kanonische Form des Audit-Logs die Felder des Tailnet-Wegs trägt, ist offen
+bezug: '#183'
+schluessel: '#183/kanonische-form'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

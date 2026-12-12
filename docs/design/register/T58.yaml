@@ -1,0 +1,9 @@
+id: T58
+zustand: eingeloest
+titel: Eine Welt erreicht nur die Umgebungen, die ihre Konfiguration erlaubt
+bezug: '#183'
+schluessel: '#183/umgebungsgrenze'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'
