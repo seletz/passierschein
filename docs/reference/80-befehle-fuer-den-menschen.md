@@ -423,17 +423,22 @@ Ein Eintrag ohne Kommando gehört zum Weg `mcp` ({{ ref("D77") }}).
 Das Ereignis `execution` nennt Exit-Code, Dauer, Zeitüberschreitung und Zahl der Maskierungen. Diese Angaben stammen von `a38 mcp` und sind nicht geprüft.
 
 Die Auswertung zeigt diese Felder ({{ ref("D65") }}).
-Nach einer Ablehnung „Wert im Kommando“ zeigt sie den Wert in den Argumenten von Anfrage, Entscheidung und Grant; die Anzeige kann ihn nicht maskieren ({{ ref("G51") }}).
+Nach einer Ablehnung „Wert im Kommando“ verbirgt sie die Argumente der Einträge dieses Aufrufs ({{ ref("G51") }}).
+An der Stelle der Argumente, des Arbeitsverzeichnisses, der Aufgabe und der Begründung steht der Hinweis `(hidden: the command contains a value of a credential)`.
+Das Programm bleibt sichtbar.
+Das Audit-Log selbst bleibt unverändert.
+Das Audit-Log verbindet die Einträge eines Aufrufs nicht durch eine ID.
+Die Auswertung verbirgt deshalb die Einträge jedes Aufrufs der Sitzung, der bei der Ablehnung noch offen ist.
 
-- `a38 audit list` hat die Spalten `WAY` und `COMMAND`. `WAY` ist `exec` bei einem Eintrag mit Kommando und `mcp` bei Anfrage, Grant und Auslieferung ohne Kommando. `COMMAND` nennt Programm und Argumente.
+- `a38 audit list` hat die Spalten `WAY` und `COMMAND`. `WAY` ist `exec` bei einem Eintrag mit Kommando und `mcp` bei Anfrage, Grant und Auslieferung ohne Kommando. `COMMAND` nennt Programm und Argumente. Bei einem verborgenen Eintrag nennt `COMMAND` das Programm und den Hinweis. Die Ausgabe mit `--json` lässt bei einem verborgenen Eintrag Argumente, Arbeitsverzeichnis, Aufgabe und Begründung leer und nennt den Hinweis im Feld `hidden`.
 - Ein Text, der nicht nur aus sichtbaren Zeichen besteht, steht in Anführungszeichen. Das gilt für Programm, Argumente, Arbeitsverzeichnis und Namen der Variablen. In den Anführungszeichen steht jedes unsichtbare oder täuschende Zeichen als Escape: Tabulator `\t`, Zeilenumbruch `\n`, Steuerzeichen `\x1b`, Bidi-Steuerzeichen, Füllzeichen wie U+3164 und U+2800 und kombinierende Zeichen als `\uNNNN`. Ein Argument wirkt so nie wie zwei Argumente und nie wie der Vermerk `… (arguments cut)`. Umlaute bleiben.
 - Beim Ereignis `execution` nennt die Spalte `RESULT` den Ausgang mit dem Vermerk der Herkunft, zum Beispiel `exit 3 (claim of a38 mcp)`. Der Ausgang ist `exit N`, `signal NAME`, `timed out`, `not started` oder `no result`. Er ist eine Angabe von `a38 mcp` und nicht geprüft.
 - `a38 audit stats` nennt die Auslieferungen des exec-Wegs und die Ausführungen. Eine Ausführung mit Exit-Code ungleich 0, Signal, Zeitüberschreitung oder ohne Start zählt als `not clean`. Die Felder in `--json` heißen `exec_deliveries`, `executions` und `executions_failed`.
-- `a38 tui` zeigt in der Übersicht die Zeile `EXECUTIONS`. Die Liste der Ereignisse nennt den Ausgang mit dem Vermerk `(claim)`. Die Detailansicht eines Eintrags nennt den Weg, den Abschnitt `COMMAND` (Programm, Argumente, Arbeitsverzeichnis, Variablen mit Referenz, Zeitgrenze, Bindung; das Kommando steht ganz da, ohne Kürzung durch die Ansicht) und beim Ereignis `execution` den Abschnitt `RESULT OF THE COMMAND`. Dieser Abschnitt steht nach den geprüften Fakten und nach den Angaben des Agents, weil seine Felder Angaben von `a38 mcp` sind.
+- `a38 tui` zeigt in der Übersicht die Zeile `EXECUTIONS`. Die Liste der Ereignisse nennt den Ausgang mit dem Vermerk `(claim)`. Die Detailansicht eines Eintrags nennt den Weg, den Abschnitt `COMMAND` (Programm, Argumente, Arbeitsverzeichnis, Variablen mit Referenz, Zeitgrenze, Bindung; das Kommando steht ganz da, ohne Kürzung durch die Ansicht) und beim Ereignis `execution` den Abschnitt `RESULT OF THE COMMAND`. Bei einem verborgenen Eintrag stehen unter `Arguments`, `Directory`, `Task` und `Reason` der Hinweis; die Suche findet den verborgenen Text nicht. Dieser Abschnitt steht nach den geprüften Fakten und nach den Angaben des Agents, weil seine Felder Angaben von `a38 mcp` sind.
 Ein Wert und die Ausgabe des Kommandos stehen nie im Audit-Log.
 Das Programm steht mit dem Pfad nach dem Auflösen der symbolischen Links im Audit-Log. `a38 mcp` sendet schon diesen Pfad und startet genau ihn ({{ ref("G48") }}). Der Daemon löst den Pfad noch einmal auf; der Eintrag `request` nennt den Pfad, wie er ankommt, jeder spätere Eintrag den Pfad des Daemons ({{ ref("D63") }}).
 
-Bekannte Grenze ({{ ref("G46") }}): Schreibt ein Agent einen Wert in das Programm, ein Argument, das Arbeitsverzeichnis, die Aufgabe oder den Grund, stehen der Wert und das Kommando in den Einträgen `request`, `decision` und `grant`.
+Bekannte Grenze ({{ ref("G46") }}): Schreibt ein Agent einen Wert in das Programm, ein Argument, das Arbeitsverzeichnis, die Aufgabe oder den Grund, stehen der Wert und das Kommando in den Einträgen `request`, `decision` und `grant`. Die Auswertung zeigt diese Felder nicht ({{ ref("G51") }}).
 Diese Einträge entstehen vor dem Lesen der Werte.
 Der Daemon findet den Wert danach, liefert nicht aus und schreibt die Ablehnung mit dem Code `invalid_request` ohne das Kommando und ohne Aufgabe und Grund.
 Der Daemon sucht den ganzen Wert in jedem Feld einzeln.

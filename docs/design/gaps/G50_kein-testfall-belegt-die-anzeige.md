@@ -4,12 +4,16 @@ id: 'G50'
 titel: 'Kein Testfall belegt die Anzeige je Umgebung und die Auswertung der Felder des exec-Wegs'
 bereich: 'Oberflächen'
 lauf: '2.0'
-stand: '2026-12-02'
+stand: '2026-12-12'
 order: 4
 headless: true
 type: Gap
 kind: design
-status: offen
+status: vertagt
+beleg:
+  wer: Stefan
+  datum: '2026-12-12'
+  notiz: ein eigener Testfall im nächsten Designlauf
 register:
   owner: Stefan
 ---
@@ -21,7 +25,7 @@ register:
 
 Die Umsetzung in [Issue 100](https://github.com/seletz/passierschein/issues/100) ordnet ihre Tests deshalb {{ ref("T37") }} (Anzeige je Umgebung) und {{ ref("T38") }} (Auswertung der Felder) zu. Die Tests nennen dieses Gap im Kommentar.
 
-**Vorschlag (zu bestätigen durch Stefan):** Ein neuer Testfall im nächsten Designlauf prüft:
+**Vorschlag:** Ein neuer Testfall im nächsten Designlauf prüft:
 
 1. `a38 doctor` nennt je Umgebung Weg, Laufzeit und Bindung, mit den Standards und mit einer geänderten Konfiguration.
 2. `a38 tui` zeigt dieselben Werte in der Übersicht.
@@ -35,3 +39,8 @@ Offene Fragen:
 - Wie kennzeichnet die Anzeige, dass die Werte aus der Konfigurationsdatei stammen und nicht vom Daemon? Die Umsetzung zeigt in `a38 tui` das Wort `file` am Anfang der Zeile `ENV` und in `a38 doctor` eine Zeile `NOTE` vor den Werten. Der Status des Daemons nennt die Werte nicht; das Protokoll bleibt unverändert.
 
 **Quelle:** Umsetzung von [Issue 100](https://github.com/seletz/passierschein/issues/100), 2026-12-02.
+
+**Entscheidung (Stefan, 2026-12-12, [Pull Request 164](https://github.com/seletz/passierschein/pull/164)):**
+
+- Ein eigener Testfall kommt im nächsten Designlauf. Bis dahin bleiben die Tests bei {{ ref("T37") }} und {{ ref("T38") }}. Das Gap ist bis zum nächsten Designlauf vertagt.
+- Stefan nimmt die Anzeige ab, wie sie gebaut ist. Das beantwortet die Frage nach dem Ort: eine Zeile `ENV` in der Übersicht von `a38 tui`. Das beantwortet auch die Frage nach der Kennzeichnung: das Wort `file` in `a38 tui` und die Zeile `NOTE` in `a38 doctor`.
