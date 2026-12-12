@@ -32,7 +32,7 @@ Teilstände:
   Cases {{ ref("UC17") }} bis {{ ref("UC20") }}, Entscheidungen
   {{ ref("D81") }} bis {{ ref("D92") }}, Features {{ ref("F27") }} bis
   {{ ref("F32") }}, Testfälle {{ ref("T53") }} bis {{ ref("T60") }}, Gaps
-  {{ ref("G53") }} bis {{ ref("G60") }}, Risiken {{ ref("RI15") }} bis
+  {{ ref("G53") }} bis {{ ref("G61") }}, Risiken {{ ref("RI15") }} bis
   {{ ref("RI19") }}. Die Artefakte tragen im Feld `lauf` den Wert 2.1. Ein
   eigener Teilstand fehlt ({{ ref("G53") }}).
 
@@ -74,7 +74,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | D | {{ ref("D1") }}–{{ ref("D92") }} |
 | F | {{ ref("F1") }}–{{ ref("F32") }} |
 | T | {{ ref("T1") }}–{{ ref("T60") }} |
-| G | {{ ref("G1") }}–{{ ref("G60") }} |
+| G | {{ ref("G1") }}–{{ ref("G61") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI19") }} |
 
 ## Bestätigt und angenommen

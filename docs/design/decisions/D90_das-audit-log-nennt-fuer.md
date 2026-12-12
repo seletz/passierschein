@@ -13,6 +13,8 @@ beleg:
   wer: Stefan
   datum: '2026-12-12'
   quelle: ['#181']
+redaktion:
+  - {datum: '2026-12-12', issue: '#183'}
 ---
 # D90 — Das Audit-Log nennt für eine Anfrage über das Tailnet Weg, Welt, Knoten-ID, Name der VM und Tags
 
@@ -35,6 +37,6 @@ beleg:
 
 **Begründung:** Der Mensch muss eine Freigabe auch nach dem Entfernen einer VM einer Welt und einer VM zuordnen können. Die Knoten-ID allein genügt nicht ({{ ref("D83") }}).
 
-**Offen:** Quelladresse, Welt laut Agent und ein Ereignis für einen abgelehnten Knoten ({{ ref("G60") }}).
+**Offen:** Quelladresse, Welt laut Agent und ein Ereignis für einen abgelehnten Knoten ({{ ref("G60") }}). Welche kanonische Form der Hash-Kette die Felder trägt, ist offen ({{ ref("G61") }}).
 
 **Quelle:** Stefan am 2026-12-12 in [Issue 181](https://github.com/seletz/passierschein/issues/181) und [Issue 183](https://github.com/seletz/passierschein/issues/183). Bericht [Anfrage über das Tailnet](../../explanation/spikes/70-anfrage-ueber-das-tailnet.md), Abschnitt „Audit-Log“.
