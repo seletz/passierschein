@@ -283,11 +283,16 @@ Der nächste Schritt ist `a38 selftest sdk-core` mit dem `a38` des Dienstes ([St
 | `SESSION` | die ersten acht Zeichen der Kennung der Sitzung |
 | `NAME` | Name der Sitzung |
 | `PROJECT` | Projekt der Sitzung |
-| `CREDENTIALS` | Referenzen, nie ein Wert |
+| `CREDENTIALS` | Referenzen, nie ein Wert; vor jeder Referenz das 1Password-Konto des Vaults, zum Beispiel `privat · op://beispiel.app.k8s-dev/datenbank-dev/password` ({{ ref("D74") }}) |
 | `REMAINING` | Restlaufzeit |
 
 Ohne Grants steht `No active grants.` in der Ausgabe.
 Mit `--json` gibt `list` ein JSON-Array mit den vollen Angaben aus, auch mit der ganzen Kennung der Sitzung.
+Das Feld `accounts` nennt das Konto jeder Referenz, in der Reihenfolge von `references`.
+Der Daemon nimmt das Konto aus der Konfiguration.
+Ein Vault ohne Konto (Fake-Backend) hat einen leeren Text; ohne jedes Konto fehlt das Feld.
+Die Tabelle zeigt dann nur die Referenz.
+Die Antwort an den Agent (`grant_status`) nennt kein Konto.
 Ein unbekannter Grant endet mit einer Meldung und dem Exit-Code 1.
 Der Widerruf steht als Ereignis `revocation` im Audit-Log.
 
@@ -444,6 +449,19 @@ Der Daemon findet den Wert danach, liefert nicht aus und schreibt die Ablehnung 
 Der Daemon sucht den ganzen Wert in jedem Feld einzeln.
 Einen Wert, den der Agent auf zwei Argumente aufteilt, findet er nicht.
 Der Skill verbietet einen Wert im Kommando.
+
+### Konto im Audit-Log
+
+Jedes Ereignis mit einem Vault speichert je Referenz das 1Password-Konto des Vaults ({{ ref("D74") }}, {{ ref("D93") }}).
+Beim exec-Weg trägt jede Variable des Kommandos das Konto ihrer Referenz.
+Der Daemon nimmt das Konto aus der Konfiguration, nie aus der Anfrage des Agents.
+Ein Eintrag aus der Zeit vor den Konten und ein Eintrag des Fake-Backends haben kein Konto.
+
+- `a38 audit list` nennt in der Spalte `REFERENCES` das Konto vor jeder Referenz, zum Beispiel `privat · op://beispiel.app.k8s-dev/datenbank-dev/password`. Ohne Konto steht nur die Referenz da.
+- Die Ausgabe mit `--json` nennt die Konten im Feld `accounts`, in der Reihenfolge von `references`. Eine Variable nennt ihr Konto im Feld `account`. Ein Eintrag ohne Konto hat kein Feld `accounts`.
+- `a38 tui` zeigt in der Liste der Ereignisse die Spalte `ACCOUNT` vor `REFERENCES`, sobald ein Eintrag des Audit-Logs ein Konto nennt. Die Spalte nennt jedes Konto des Eintrags einmal. Die Spalte erscheint ab einer Breite von 110 Zeichen, wie `REFERENCES`. Die Detailansicht nennt das Konto vor jeder Referenz und vor der Referenz jeder Variable. Die Ansicht der Sitzung nennt bei jedem Grant seine Konten.
+- Ein verborgener Eintrag ({{ ref("G51") }}) behält sein Konto.
+- `a38 audit verify` prüft das Konto in der Hash-Kette. Ein Eintrag mit Konto nutzt die kanonische Form `a38-audit-v3`, ein Eintrag ohne Konto behält `a38-audit-v1` oder `a38-audit-v2`. Die Form `a38-audit-v3` ist eine Annahme, bis der Eigentümer {{ ref("D93") }} bestätigt ({{ ref("G52") }}).
 
 ## a38 tui
 

@@ -41,6 +41,7 @@ func run(args []string) error {
 	empty := fs.Bool("empty", false, "write an audit log without entries")
 	seed := fs.Uint64("seed", 0, "seed of the random events")
 	withExec := fs.Bool("exec", false, "add two commands of the exec way at the end")
+	withAccounts := fs.Bool("accounts", false, "give each reference the 1Password account of its vault (privat, firma)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -69,7 +70,7 @@ func run(args []string) error {
 		if *withExec {
 			randomEnd = end.Add(-30 * time.Minute)
 		}
-		err = auditdemo.Generate(context.Background(), store, clk, auditdemo.Options{End: randomEnd, Days: *days, Location: time.Local, Seed: *seed})
+		err = auditdemo.Generate(context.Background(), store, clk, auditdemo.Options{End: randomEnd, Days: *days, Location: time.Local, Seed: *seed, Accounts: *withAccounts})
 	}
 	if err == nil && *withExec {
 		err = auditdemo.GenerateExec(context.Background(), store, clk, end)

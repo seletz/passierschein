@@ -272,6 +272,9 @@ func (s *Store) Append(ctx context.Context, ev audit.Event) (audit.Entry, error)
 			return audit.Entry{}, fmt.Errorf("audit: invalid reference in event: %w", err)
 		}
 	}
+	if err := ev.ValidateAccounts(); err != nil {
+		return audit.Entry{}, fmt.Errorf("audit: invalid account in event: %w", err)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -286,7 +289,7 @@ func (s *Store) Append(ctx context.Context, ev audit.Event) (audit.Entry, error)
 	}
 	e.Hash = entryHash(e)
 
-	refs, err := encodeRefs(e.References)
+	refs, err := encodeRefs(e.References, e.Accounts)
 	if err != nil {
 		return audit.Entry{}, err
 	}
@@ -349,6 +352,11 @@ func cloneEvent(ev audit.Event) audit.Event {
 		x := *ev.Execution
 		ev.Execution = &x
 	}
+	if len(ev.Accounts) == 0 {
+		ev.Accounts = nil
+	} else {
+		ev.Accounts = append([]string(nil), ev.Accounts...)
+	}
 	if len(ev.References) == 0 {
 		ev.References = nil
 		return ev
@@ -381,16 +389,22 @@ func decodeJSON[T any](text string) (*T, error) {
 	return v, nil
 }
 
+// storedRef is one reference in the column refs. Account is the account
+// of the vault (D93); a file from before the accounts has no key account.
 type storedRef struct {
-	Vault string `json:"vault"`
-	Item  string `json:"item"`
-	Field string `json:"field"`
+	Vault   string `json:"vault"`
+	Item    string `json:"item"`
+	Field   string `json:"field"`
+	Account string `json:"account,omitempty"`
 }
 
-func encodeRefs(refs []protocol.Reference) (string, error) {
+func encodeRefs(refs []protocol.Reference, accounts []string) (string, error) {
 	out := make([]storedRef, len(refs))
 	for i, r := range refs {
-		out[i] = storedRef{r.Vault, r.Item, r.Field}
+		out[i] = storedRef{Vault: r.Vault, Item: r.Item, Field: r.Field}
+		if i < len(accounts) {
+			out[i].Account = accounts[i]
+		}
 	}
 	b, err := json.Marshal(out)
 	if err != nil {
@@ -399,19 +413,28 @@ func encodeRefs(refs []protocol.Reference) (string, error) {
 	return string(b), nil
 }
 
-func decodeRefs(text string) ([]protocol.Reference, error) {
+// decodeRefs reads the column refs. The accounts are nil if no reference
+// has an account.
+func decodeRefs(text string) ([]protocol.Reference, []string, error) {
 	var in []storedRef
 	if err := json.Unmarshal([]byte(text), &in); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(in) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	out := make([]protocol.Reference, len(in))
+	accounts := make([]string, len(in))
+	named := false
 	for i, r := range in {
 		out[i] = protocol.Reference{Vault: r.Vault, Item: r.Item, Field: r.Field}
+		accounts[i] = r.Account
+		named = named || r.Account != ""
 	}
-	return out, nil
+	if !named {
+		accounts = nil
+	}
+	return out, accounts, nil
 }
 
 // scanner is the part of sql.Rows that scanEntry needs.
@@ -435,7 +458,7 @@ func scanEntry(r scanner) (e audit.Entry, refsErr error, err error) {
 	e.Verified.SessionID = session.ID(sid)
 	e.Verified.Origin = session.Origin(origin)
 	e.Result.Code = protocol.Code(code)
-	e.References, refsErr = decodeRefs(refs)
+	e.References, e.Accounts, refsErr = decodeRefs(refs)
 	if refsErr == nil {
 		e.Command, refsErr = decodeJSON[audit.Command](command)
 	}

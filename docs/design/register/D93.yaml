@@ -1,0 +1,9 @@
+id: D93
+zustand: eingeloest
+titel: Das Audit-Log speichert das Konto je Referenz in der kanonischen Form a38-audit-v3
+bezug: '#118'
+schluessel: '#118/audit-form-konto'
+lauf: '2.1'
+branch: feat/118-kontoname
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

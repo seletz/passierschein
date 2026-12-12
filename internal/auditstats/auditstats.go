@@ -747,6 +747,8 @@ type Grant struct {
 	Lifetime time.Duration `json:"lifetime"`
 	// References are the credentials of the grant.
 	References []protocol.Reference `json:"references"`
+	// Accounts are the accounts of the references, in their order (D93).
+	Accounts []string `json:"accounts,omitempty"`
 	// Deliveries counts the delivery events under the grant.
 	Deliveries int `json:"deliveries"`
 	// Ended is the time of the expiry or revocation event; zero if none.
@@ -773,7 +775,7 @@ func Grants(entries []audit.Entry, sessionID string) []Grant {
 		case audit.EventGrant:
 			idx[gid] = len(out)
 			out = append(out, Grant{
-				ID: gid, Granted: e.Time, References: e.References,
+				ID: gid, Granted: e.Time, References: e.References, Accounts: e.Accounts,
 				Lifetime: time.Duration(e.Result.LifetimeSeconds) * time.Second,
 			})
 		case audit.EventDelivery:

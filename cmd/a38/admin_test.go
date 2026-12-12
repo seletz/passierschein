@@ -147,6 +147,56 @@ func TestGrantsList(t *testing.T) {
 	}
 }
 
+// T48, D74: the table names the account before each reference; the JSON
+// has the list accounts. A grant without accounts (fake backend) shows
+// the reference alone.
+func TestGrantsListAccounts(t *testing.T) {
+	two := sampleGrant(t, "g-1")
+	infra, err := protocol.ParseReference("op://beispiel.infra.k8s-dev/dns-dev/api-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	two.References = append(two.References, infra)
+	two.Accounts = []string{"privat", "firma"}
+	tests := []struct {
+		name    string
+		grant   protocol.Grant
+		want    []string
+		notWant string
+	}{
+		{"two accounts", two, []string{
+			"privat · op://beispiel.app.k8s-dev/datenbank-dev/password",
+			"firma · op://beispiel.infra.k8s-dev/dns-dev/api-token",
+		}, ""},
+		{"fake backend without account", sampleGrant(t, "g-1"), []string{"op://beispiel.app.k8s-dev/datenbank-dev/password"}, " · "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := startAdminDaemon(t, &testBroker{grants: []protocol.Grant{tt.grant}})
+			code, out, errOut := runCmd("grants", "list", "--config", cfg)
+			if code != 0 {
+				t.Fatalf("exit code %d, stderr %q", code, errOut)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("table does not contain %q:\n%s", w, out)
+				}
+			}
+			if tt.notWant != "" && strings.Contains(out, tt.notWant) {
+				t.Errorf("table contains %q:\n%s", tt.notWant, out)
+			}
+			code, out, _ = runCmd("grants", "list", "--json", "--config", cfg)
+			var got []protocol.Grant
+			if code != 0 || json.Unmarshal([]byte(out), &got) != nil || len(got) != 1 {
+				t.Fatalf("json: code %d, %q", code, out)
+			}
+			if strings.Join(got[0].Accounts, ",") != strings.Join(tt.grant.Accounts, ",") {
+				t.Errorf("json accounts = %v, want %v", got[0].Accounts, tt.grant.Accounts)
+			}
+		})
+	}
+}
+
 func TestGrantsRevoke(t *testing.T) {
 	// F5: revoke ends one grant; an unknown ID is a clear message and a
 	// non-zero exit code.

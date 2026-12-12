@@ -678,6 +678,13 @@ func eventColumns(w int) (proj, sess, res, refs int) {
 
 func (m *Model) eventLines(w, h int) []string {
 	proj, sess, res, refs := eventColumns(w)
+	// D74: the column ACCOUNT next to the references, if an entry of the
+	// log names an account (not with the fake backend).
+	acc := 0
+	if refs > 0 && m.hasAccounts() {
+		acc = accountWidth
+		refs -= acc + 1
+	}
 	n := len(m.events)
 	rows := max(h-2, 1)
 	if m.evCursor < m.evTop {
@@ -692,6 +699,9 @@ func (m *Model) eventLines(w, h int) []string {
 		title = " EVENTS: none match the range, the filter and the search"
 	}
 	head := " " + padLeft("SEQ", 5) + " " + pad("TIME", 11) + " " + pad("TYPE", 10) + " " + pad("PROJECT", proj) + " " + pad("SESSION", sess) + " " + pad("RESULT", res)
+	if acc > 0 {
+		head += " " + pad("ACCOUNT", acc)
+	}
 	if refs > 0 {
 		head += " " + pad("REFERENCES", refs)
 	}
@@ -707,8 +717,11 @@ func (m *Model) eventLines(w, h int) []string {
 		}
 		result := pad(resultText(e), res)
 		ref := ""
+		if acc > 0 {
+			ref = " " + pad(cut(dash(auditstats.AccountsText(e.Accounts)), acc), acc)
+		}
 		if refs > 0 {
-			ref = " " + cutLeft(refsText(e.References), refs)
+			ref += " " + cutLeft(refsText(e.References), refs)
 		}
 		if i == m.evCursor {
 			lines = append(lines, m.selected(strings.Join(cells, " ")+" "+result+ref, w))
@@ -810,7 +823,7 @@ func (m *Model) detailLines(w int) []string {
 		if i == 0 {
 			label = "References"
 		}
-		add("  " + m.th.Label.Render(pad(label, 13)) + cut(r.String(), vw))
+		add("  " + m.th.Label.Render(pad(label, 13)) + cut(auditstats.ReferenceText(r, e.AccountOf(i)), vw))
 	}
 	add("", m.th.Title.Render(" VERIFIED BY THE DAEMON"))
 	add(field("Session ID", dash(string(e.Verified.SessionID)))...)
@@ -874,7 +887,12 @@ func (m *Model) commandLines(c *audit.Command, hidden bool, field func(label, va
 		if i == 0 {
 			label = "Variables"
 		}
-		lines = append(lines, field(label, auditstats.Quote(v.Name)+" = "+auditstats.Quote(v.Reference.String()))...)
+		ref := auditstats.Quote(v.Reference.String())
+		if v.Account != "" {
+			// D74: the account before the reference.
+			ref = auditstats.Clean(v.Account) + " · " + ref
+		}
+		lines = append(lines, field(label, auditstats.Quote(v.Name)+" = "+ref)...)
 	}
 	limit := "-"
 	if c.TimeoutSeconds > 0 {
@@ -976,8 +994,13 @@ func (m *Model) timelineLines(w int) []string {
 		if !g.Ended.IsZero() {
 			end = "ended " + g.Ended.In(loc).Format("15:04") + " " + string(g.End)
 		}
-		add("  " + cut(fmt.Sprintf("%s  %s for %s  %s  %d deliveries  %d credentials",
-			g.ID, g.Granted.In(loc).Format("15:04"), shortDuration(g.Lifetime), end, g.Deliveries, len(g.References)), w-3))
+		line := fmt.Sprintf("%s  %s for %s  %s  %d deliveries  %d credentials",
+			g.ID, g.Granted.In(loc).Format("15:04"), shortDuration(g.Lifetime), end, g.Deliveries, len(g.References))
+		if a := auditstats.AccountsText(g.Accounts); a != "" {
+			// D74: the accounts of the grant.
+			line += "  accounts " + a
+		}
+		add("  " + cut(line, w-3))
 	}
 	add("", m.th.Title.Render(" TIMELINE"))
 	resW := 16
@@ -1029,4 +1052,18 @@ func (m *Model) selected(row string, w int) string {
 	line := "▸" + ansi.Strip(row)
 	line += strings.Repeat(" ", max(w-ansi.StringWidth(line), 0))
 	return m.th.Mark.Inherit(m.th.Selected).Render("▸") + m.th.Selected.Render(line[len("▸"):])
+}
+
+// accountWidth is the width of the column ACCOUNT. A name of an account
+// has at most 32 characters (D71); a longer text is cut.
+const accountWidth = 14
+
+// hasAccounts reports whether an entry of the log names an account.
+func (m *Model) hasAccounts() bool {
+	for _, e := range m.entries {
+		if e.HasAccount() {
+			return true
+		}
+	}
+	return false
 }

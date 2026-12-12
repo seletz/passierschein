@@ -99,7 +99,9 @@ func (b *Broker) GrantsList(_ context.Context, req *protocol.GrantsList) (res *p
 	now := b.clock.Now()
 	resp := &protocol.Grants{ID: req.ID, Grants: []protocol.Grant{}}
 	for _, g := range b.grants.All(now) {
-		resp.Grants = append(resp.Grants, wireGrant(g, now, true))
+		w := wireGrant(g, now, true)
+		w.Accounts = b.accountsOf(w.References)
+		resp.Grants = append(resp.Grants, w)
 	}
 	return resp, nil
 }
@@ -253,4 +255,22 @@ func wireGrant(g grant.Grant, now time.Time, admin bool) protocol.Grant {
 		w.Project = g.Facts.Project
 	}
 	return w
+}
+
+// accountsOf returns the 1Password account of each reference from the
+// configuration (D74, D70), in the order of refs. It returns nil if no
+// vault has an account (fake backend).
+func (b *Broker) accountsOf(refs []protocol.Reference) []string {
+	out := make([]string, len(refs))
+	named := false
+	for i, r := range refs {
+		if v, ok := b.cfg.Vault(r.Vault); ok && v.Account != "" {
+			out[i] = v.Account
+			named = true
+		}
+	}
+	if !named {
+		return nil
+	}
+	return out
 }

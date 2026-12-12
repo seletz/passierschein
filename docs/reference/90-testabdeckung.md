@@ -27,8 +27,8 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 52 Testfällen sind 46 umgesetzt, 3 teilweise und 3 zu bauen.
-Zu bauen sind {{ ref("T32") }}, {{ ref("T33") }} und {{ ref("T48") }}.
+Von 52 Testfällen sind 47 umgesetzt, 3 teilweise und 2 zu bauen.
+Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
 Der Daemon setzt den exec-Weg mit [Issue 99](https://github.com/seletz/passierschein/issues/99) um ([Pull Request 115](https://github.com/seletz/passierschein/pull/115)).
@@ -38,7 +38,7 @@ Kein Testfall des Designs prüft diese Anzeige ({{ ref("G50") }}).
 Die Tests sind {{ ref("T37") }} und {{ ref("T38") }} zugeordnet.
 Der Eigentümer hat {{ ref("D76") }} und {{ ref("D77") }} am 2026-11-16 bestätigt.
 Am 2026-12-02 hat er {{ ref("D76") }} erneut freigegeben und die Abweichung von Schritt 1 in {{ ref("D61") }} akzeptiert: `a38 mcp` und der Daemon lösen die symbolischen Links des Programms auf ({{ ref("G48") }}).
-{{ ref("T43") }} bis {{ ref("T50") }} gehören zu mehreren 1Password-Konten ([Issue 88](https://github.com/seletz/passierschein/issues/88), [Issue 119](https://github.com/seletz/passierschein/issues/119)); {{ ref("T48") }} ist zu bauen.
+{{ ref("T43") }} bis {{ ref("T50") }} gehören zu mehreren 1Password-Konten ([Issue 88](https://github.com/seletz/passierschein/issues/88), [Issue 119](https://github.com/seletz/passierschein/issues/119)); {{ ref("T48") }} ist umgesetzt; die Form des Kontos im Audit-Log ruht auf der Annahme {{ ref("D93") }} ({{ ref("G52") }}).
 Das 1Password-Backend ({{ ref("T15") }}) ist belegt: Die Unit-Tests laufen in jeder CI, der Integrationstest läuft automatisch im macOS-Workflow mit dem Service Account der CI ([CI](55-ci.md)).
 Die Freigabe-App ({{ ref("T14") }}) ist teilweise belegt: Teil 1 ist automatisch und läuft in der CI. Teil 2 hat der Eigentümer am 2026-11-12 am Bildschirm geprüft; offen sind Vollbild, Wechsel des Arbeitsbereichs, Zeitablauf und Meldungen ({{ ref("G33") }}).
 Die Signatur ({{ ref("T18") }}) ist mit der echten Developer ID im Release `v0.1.0` belegt; offen ist der Praxistest des Release auf dem Mac ({{ ref("G5") }}).
@@ -102,7 +102,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T45") }} | umgesetzt | `onepassword`: `TestAccountsRouteByVault`, `TestAccountsOptions` | Mehrere Konten, Issue 88; ohne echtes Konto |
 | {{ ref("T46") }} | umgesetzt | `cmd/a38`: `TestOpenAccounts`, `TestTokenSourceForAccount`, `TestServeKeychainSource`; `service`: `TestPreflightOneAccountWithoutToken` | Mehrere Konten, Issue 88 |
 | {{ ref("T47") }} | umgesetzt | `doctor`: `TestTokenSourceAccounts`, `TestTokenSourceLegacyFileInUse`, `TestTokenSourceCheckKeychain`, `TestTokenSourceCheckFile` | Mehrere Konten, Issue 88 |
-| {{ ref("T48") }} | zu-bauen | – | Anzeige des Kontos in Freigabeanfrage, Audit-Log und `a38 tui` ({{ ref("F26") }}) |
+| {{ ref("T48") }} | umgesetzt | Freigabeanfrage, beide Wege: `broker`: `TestApprovalRequestNamesAccount`, `TestApprovalRequestNamesAccountOnDeviation`; `approval`: `TestCredentialAccountJSON`, `TestAppSamples` (`accounts.json`, `exec-accounts.json`); Swift (`mise run app:test`): `AccountTests`. Audit-Log: `broker`: `TestAuditNamesAccount`, `TestAuditWithoutAccount`; `sqlite`: `TestCanonicalVersionWithAccount`, `TestCanonicalV3ExtendsV2`, `TestCanonicalAccountUnambiguous`, `TestAccountRoundTrip` (Prüfung der Kette), `TestAppendRejectsAccounts`; `auditstats`: `TestReferenceText`, `TestAccountsText`, `TestHideKeepsAccounts`, `TestGrantsAccounts`; `cmd/a38`: `TestAuditListAccounts` (Tabelle, JSON, verborgener Eintrag, `audit verify`). `a38 tui`: `TestAccountColumn`, `TestAccountColumnNarrow`. `a38 grants list`: `broker`: `TestGrantsListNamesAccount`; `protocol`: `TestRoundTrip`, `TestEncodeRejects`; `cmd/a38`: `TestGrantsListAccounts` | Die kanonische Form `a38-audit-v3` ist eine Annahme ({{ ref("D93") }}); der Eigentümer bestätigt sie ({{ ref("G52") }}). |
 | {{ ref("T49") }} | umgesetzt | `onepassword`: `TestAccountsCheckEachAccount`, `TestAccountsVaultsSideBySide`; `broker`: `TestStatusEachAccount`; `doctor`: `TestBackendCheckEachAccount`, `TestBackendCheckNoAccountAnswers`; `tui`: `TestAccountStates`; `cmd/a38`: `TestLogStartCheck`, `TestTUIAccountStates` (nur macOS) | Mehrere Konten, Issue 119 |
 | {{ ref("T50") }} | umgesetzt | `cmd/a38`: `TestOpenAccountsSideBySide`, `TestTokenSourceForAccount` | Mehrere Konten, Issue 119 |
 | {{ ref("T51") }} | umgesetzt | `config`: `TestParseYAMLRejects`, `TestParseYAMLAccepts` | Merge-Key ({{ ref("D80") }}) |
