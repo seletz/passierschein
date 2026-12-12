@@ -1,10 +1,12 @@
 package broker
 
 import (
+	"context"
 	"testing"
 
 	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/approval/fakeui"
+	"github.com/seletz/passierschein/internal/protocol"
 )
 
 // T48: the approval request names the account of each entry, in both
@@ -81,5 +83,40 @@ func TestApprovalRequestNamesAccountOnDeviation(t *testing.T) {
 	got := reqs[1].Credentials
 	if len(got) != 1 || got[0].Account != "firma" || got[0].Deviation != approval.DeviationNewVault {
 		t.Errorf("deviation entries = %+v; want one entry of firma with new_vault", got)
+	}
+}
+
+// T48, D74: a38 grants list names the account of each reference of a live
+// grant, from the configuration. The answer to grant_status (agent socket)
+// carries no account, like the other fields of the admin socket.
+func TestGrantsListNamesAccount(t *testing.T) {
+	s := sess("s-1", "beispielprojekt")
+	h := newHarness(t, withTwoAccounts())
+	h.rec.Enqueue(fakeui.ReplyApproveAll())
+	if r := h.approveFlow(s, refPass, refInfra); r.err != nil {
+		t.Fatalf("result: %v", r.err)
+	}
+	grants := h.grants()
+	if len(grants) != 1 {
+		t.Fatalf("grants = %+v; want 1", grants)
+	}
+	g := grants[0]
+	if len(g.Accounts) != len(g.References) {
+		t.Fatalf("accounts = %v for %d references; want one account per reference", g.Accounts, len(g.References))
+	}
+	want := map[string]string{"beispiel.app.k8s-dev": "privat", "beispiel.infra.k8s-dev": "firma"}
+	for i, r := range g.References {
+		if g.Accounts[i] != want[r.Vault] {
+			t.Errorf("reference %s: account = %q, want %q", r, g.Accounts[i], want[r.Vault])
+		}
+	}
+	st, e := h.b.GrantStatus(context.Background(), s, &protocol.GrantStatus{ID: "st1"})
+	if e != nil {
+		t.Fatalf("grant_status: %v", e)
+	}
+	for _, g := range st.Grants {
+		if g.Accounts != nil {
+			t.Errorf("grant_status names accounts %v; the agent socket gets none", g.Accounts)
+		}
 	}
 }

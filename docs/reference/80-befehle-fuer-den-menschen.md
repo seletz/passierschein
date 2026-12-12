@@ -283,11 +283,16 @@ Der nächste Schritt ist `a38 selftest sdk-core` mit dem `a38` des Dienstes ([St
 | `SESSION` | die ersten acht Zeichen der Kennung der Sitzung |
 | `NAME` | Name der Sitzung |
 | `PROJECT` | Projekt der Sitzung |
-| `CREDENTIALS` | Referenzen, nie ein Wert |
+| `CREDENTIALS` | Referenzen, nie ein Wert; vor jeder Referenz das 1Password-Konto des Vaults, zum Beispiel `privat · op://beispiel.app.k8s-dev/datenbank-dev/password` ({{ ref("D74") }}) |
 | `REMAINING` | Restlaufzeit |
 
 Ohne Grants steht `No active grants.` in der Ausgabe.
 Mit `--json` gibt `list` ein JSON-Array mit den vollen Angaben aus, auch mit der ganzen Kennung der Sitzung.
+Das Feld `accounts` nennt das Konto jeder Referenz, in der Reihenfolge von `references`.
+Der Daemon nimmt das Konto aus der Konfiguration.
+Ein Vault ohne Konto (Fake-Backend) hat einen leeren Text; ohne jedes Konto fehlt das Feld.
+Die Tabelle zeigt dann nur die Referenz.
+Die Antwort an den Agent (`grant_status`) nennt kein Konto.
 Ein unbekannter Grant endet mit einer Meldung und dem Exit-Code 1.
 Der Widerruf steht als Ereignis `revocation` im Audit-Log.
 

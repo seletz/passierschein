@@ -157,6 +157,12 @@ func roundTripCases(t testing.TB) []struct {
 			{GrantID: "grant-0007", SessionID: "s-0001", SessionName: "beispiel-koordinator", Project: "beispielprojekt",
 				References: []Reference{ref}, GrantedAt: grantedAt, ExpiresAt: expiresAt, RemainingSeconds: 14400},
 		}}},
+		// T48: the admin socket names the account of each reference (D74).
+		{"grants for the admin with accounts", AdminResponses, &Grants{ID: "a1", Grants: []Grant{
+			{GrantID: "grant-0007", SessionID: "s-0001", Project: "beispielprojekt",
+				References: []Reference{ref, ref2}, Accounts: []string{"privat", "firma"},
+				GrantedAt: grantedAt, ExpiresAt: expiresAt, RemainingSeconds: 14400},
+		}}},
 		{"grant_revoke", AdminRequests, &GrantRevoke{ID: "a2", GrantID: "grant-0007"}},
 		{"grant_revoked", AdminResponses, &GrantRevoked{ID: "a2", GrantID: "grant-0007"}},
 		{"status", AdminRequests, &Status{ID: "a3"}},
@@ -224,6 +230,15 @@ func TestEncodeRejects(t *testing.T) {
 			Accounts: []AccountStatus{{State: BackendOK}}}}},
 		{"control character in an account reason", &StatusResult{ID: "a3", Backend: &BackendStatus{State: BackendOK,
 			Accounts: []AccountStatus{{Name: "privat", State: BackendLocked, Reason: "a\x00b"}}}}},
+		// T48: one account per reference, each a short plain text.
+		{"fewer accounts than references", &Grants{ID: "a1", Grants: []Grant{
+			{GrantID: "grant-0007", References: []Reference{ref, ref}, Accounts: []string{"privat"}}}}},
+		{"more accounts than references", &Grants{ID: "a1", Grants: []Grant{
+			{GrantID: "grant-0007", References: []Reference{ref}, Accounts: []string{"privat", "firma"}}}}},
+		{"control character in an account", &Grants{ID: "a1", Grants: []Grant{
+			{GrantID: "grant-0007", References: []Reference{ref}, Accounts: []string{"pri\x00vat"}}}}},
+		{"account too long", &Grants{ID: "a1", Grants: []Grant{
+			{GrantID: "grant-0007", References: []Reference{ref}, Accounts: []string{strings.Repeat("a", 33)}}}}},
 		{"control character in a fault finding", &StatusResult{ID: "a3",
 			Fault: &Fault{Code: CodeAuditFailed, Reason: "x", Finding: "a\x00b"}}},
 	}

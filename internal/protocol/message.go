@@ -191,6 +191,11 @@ type Grant struct {
 	Project string `json:"project,omitempty"`
 	// References lists the credentials that the grant covers.
 	References []Reference `json:"references"`
+	// Accounts lists the 1Password account of each reference, in the
+	// order of References (D74). The daemon takes it from the
+	// configuration. An empty text is a vault without account (fake
+	// backend); without any account the list is empty. Admin socket only.
+	Accounts []string `json:"accounts,omitempty"`
 	// GrantedAt is the time of the approval.
 	GrantedAt time.Time `json:"granted_at"`
 	// ExpiresAt is the end of the lifetime.

@@ -103,6 +103,10 @@ func printGrants(w io.Writer, grants []protocol.Grant) {
 		refs := make([]string, len(g.References))
 		for i, r := range g.References {
 			refs[i] = r.String()
+			// D74: the account before the reference.
+			if i < len(g.Accounts) && g.Accounts[i] != "" {
+				refs[i] = g.Accounts[i] + " · " + refs[i]
+			}
 		}
 		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", dash(g.GrantID), dash(shortID(g.SessionID)),
 			dash(g.SessionName), dash(g.Project), dash(strings.Join(refs, ",")), remaining(g.RemainingSeconds))
