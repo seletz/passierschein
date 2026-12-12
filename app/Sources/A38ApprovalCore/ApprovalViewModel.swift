@@ -28,7 +28,8 @@ public struct VariableRow: Sendable, Equatable, Identifiable {
     /// The names of the variables that get the value, in the order of the
     /// request.
     public var names: [String]
-    /// "vault › item › field" with the names of the backend.
+    /// "account · vault › item › field" with the names of the backend
+    /// (D74). Without account: "vault › item › field".
     public var reference: String
     public var id: String { credential.id }
 }
@@ -55,6 +56,12 @@ public struct ClaimRow: Sendable, Equatable, Identifiable {
 /// The entries of one vault, in the order of the request.
 public struct VaultGroup: Sendable, Equatable, Identifiable {
     public var vault: String
+    /// The 1Password account of the vault (D74). The names of the vaults
+    /// are unique over all accounts (D71), so each entry of a group has
+    /// the same account. nil without account (fake backend).
+    public var account: String?
+    /// "account · vault" (D74), or the vault alone without account.
+    public var title: String { DisplayText.vaultTitle(account: account, vault: vault) }
     public var items: [Credential]
     /// "Select all n" exists only for a dev vault with more than three
     /// entries. There is no control for all vaults together.
@@ -166,7 +173,8 @@ public final class ApprovalViewModel {
         }
         return order.compactMap { id in
             guard let c = request.credentials.first(where: { $0.id == id }) else { return nil }
-            let reference = [c.vault, c.title, c.field].map(DisplayText.clean).joined(separator: " › ")
+            let reference = [DisplayText.vaultTitle(account: c.account, vault: c.vault), DisplayText.clean(c.title),
+                             DisplayText.clean(c.field)].joined(separator: " › ")
             return VariableRow(credential: c, names: names[id] ?? [], reference: reference)
         }
     }
@@ -247,7 +255,7 @@ public final class ApprovalViewModel {
         return order.map { vault in
             let items = byVault[vault] ?? []
             let allDev = items.allSatisfy { $0.environment == "dev" }
-            return VaultGroup(vault: vault, items: items,
+            return VaultGroup(vault: vault, account: items.first?.account, items: items,
                               offersSelectAll: allDev && items.count > Self.selectAllThreshold)
         }
     }

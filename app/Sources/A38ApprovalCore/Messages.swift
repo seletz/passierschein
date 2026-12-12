@@ -68,6 +68,9 @@ public enum Deviation: String, Sendable, Equatable {
 /// One entry of an approval request.
 public struct Credential: Sendable, Equatable, Identifiable {
     public var id: String
+    /// The 1Password account of the vault from the configuration of the
+    /// daemon (D74). nil for a vault without account (fake backend).
+    public var account: String?
     public var vault: String
     public var title: String
     public var field: String
@@ -75,8 +78,9 @@ public struct Credential: Sendable, Equatable, Identifiable {
     public var deviation: Deviation?
 
     public init(id: String, vault: String, title: String, field: String,
-                environment: String = "dev", deviation: Deviation? = nil) {
+                environment: String = "dev", deviation: Deviation? = nil, account: String? = nil) {
         self.id = id
+        self.account = account
         self.vault = vault
         self.title = title
         self.field = field

@@ -460,7 +460,7 @@ func (b *Broker) execApprovalRequest(c *call, x *execCall, canon []protocol.Refe
 		id := "c" + strconv.Itoa(i+1)
 		ids[ref] = id
 		req.Credentials = append(req.Credentials, approval.Credential{
-			ID: id, Vault: n.Vault, Title: n.Item, Field: n.Field, Environment: v.Environment,
+			ID: id, Account: v.Account, Vault: n.Vault, Title: n.Item, Field: n.Field, Environment: v.Environment,
 		})
 		vaults = appendUnique(vaults, n.Vault)
 	}

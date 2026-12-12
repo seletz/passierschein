@@ -283,3 +283,37 @@ func jsonLoss(path string, want, got any) string {
 	}
 	return ""
 }
+
+// T48: the message to the approval app names the account of an entry. An
+// entry without account (fake backend) has no key "account"; the app then
+// shows no account.
+func TestCredentialAccountJSON(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		account string
+		wantKey bool
+	}{
+		{"account privat", "privat", true},
+		{"account firma", "firma", true},
+		{"fake backend without account", "", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := Credential{ID: "c1", Account: tt.account, Vault: "datenbank-dev", Title: "datenbank-dev", Field: "password", Environment: "dev"}
+			data, err := json.Marshal(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var m map[string]any
+			if err := json.Unmarshal(data, &m); err != nil {
+				t.Fatal(err)
+			}
+			got, ok := m["account"]
+			if ok != tt.wantKey {
+				t.Fatalf("key account present = %v, want %v: %s", ok, tt.wantKey, data)
+			}
+			if ok && got != tt.account {
+				t.Errorf("account = %v, want %q", got, tt.account)
+			}
+		})
+	}
+}

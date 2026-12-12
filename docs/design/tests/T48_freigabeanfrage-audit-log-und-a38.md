@@ -4,11 +4,11 @@ id: 'T48'
 titel: 'Freigabeanfrage, Audit-Log und a38 tui nennen das Konto des Vaults'
 bereich: 'Oberflächen'
 lauf: '2.0'
-stand: '2026-11-15'
+stand: '2026-12-12'
 order: 5
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F26, D74]
 ---
 # T48 — Freigabeanfrage, Audit-Log und a38 tui nennen das Konto des Vaults

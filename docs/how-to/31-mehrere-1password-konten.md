@@ -206,5 +206,6 @@ So stellst du um:
 
 ## Grenzen
 
-- Freigabeanfrage, Audit-Log und `a38 tui` nennen das Konto noch nicht ({{ ref("F26") }}).
+- Die Freigabeanfrage nennt das Konto vor dem Vault, zum Beispiel `privat · beispiel.app.k8s-dev` ({{ ref("F26") }}).
+- Audit-Log und `a38 tui` nennen das Konto noch nicht ({{ ref("F26") }}, {{ ref("G52") }}).
 - Der Status des Daemons nennt den Zustand nicht je Konto ({{ ref("G45") }}). Lehnt 1Password das Token eines Kontos ab, zeigt das nur das Log des Daemons.
