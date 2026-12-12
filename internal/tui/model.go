@@ -266,6 +266,7 @@ type Model struct {
 	loaded   bool
 	loadErr  error
 	entries  []audit.Entry
+	hidden   map[uint64]bool
 	verified bool
 	verify   audit.Verification
 	verErr   error
@@ -376,7 +377,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loaded = true
 		m.loadErr = msg.err
 		if msg.err == nil {
-			m.entries = msg.entries
+			m.entries, m.hidden = hideValueInCommand(msg.entries)
 		}
 		m.recompute()
 	case verifiedMsg:
@@ -576,4 +577,23 @@ func (m *Model) editInput(k tea.KeyPressMsg) {
 			m.inputText += auditstats.Clean(t)
 		}
 	}
+}
+
+// hideValueInCommand returns the entries for the views and the numbers of
+// the hidden entries (G51). A hidden entry has no arguments, working
+// directory, task or reason, so no view and no search shows them. The
+// slice of the source stays as it is.
+func hideValueInCommand(entries []audit.Entry) ([]audit.Entry, map[uint64]bool) {
+	hidden := auditstats.ValueInCommand(entries)
+	if len(hidden) == 0 {
+		return entries, hidden
+	}
+	out := make([]audit.Entry, len(entries))
+	for i, e := range entries {
+		if hidden[e.Seq] {
+			e = auditstats.Hide(e)
+		}
+		out[i] = e
+	}
+	return out, hidden
 }

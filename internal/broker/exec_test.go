@@ -14,6 +14,7 @@ import (
 	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/approval/fakeui"
 	"github.com/seletz/passierschein/internal/audit"
+	"github.com/seletz/passierschein/internal/auditstats"
 	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
@@ -515,7 +516,31 @@ func TestExecValueInCommand(t *testing.T) {
 					t.Errorf("the event %s contains the value", e.Type)
 				}
 			}
+			checkHiddenInEvaluation(t, h.events(), true)
 		})
+	}
+}
+
+// checkHiddenInEvaluation checks that the evaluation hides each entry that
+// holds the value (T38, evaluation of D65; G51). withProgram also checks
+// that the hidden entry has no value, which is false for a value in the
+// program: the view shows the program.
+func checkHiddenInEvaluation(t *testing.T, entries []audit.Entry, withProgram bool) {
+	t.Helper()
+	hidden := auditstats.ValueInCommand(entries)
+	if len(hidden) == 0 {
+		t.Fatal("the evaluation hides no entry")
+	}
+	for _, e := range entries {
+		if !strings.Contains(mustJSON(t, e), valueTest) {
+			continue
+		}
+		if !hidden[e.Seq] {
+			t.Errorf("the evaluation shows the event %s %d with the value", e.Type, e.Seq)
+		}
+		if withProgram && strings.Contains(mustJSON(t, auditstats.Hide(e)), valueTest) {
+			t.Errorf("the hidden event %s %d contains the value", e.Type, e.Seq)
+		}
 	}
 }
 
@@ -821,6 +846,7 @@ func TestExecValueInProgramOrClaims(t *testing.T) {
 			if len(h.eventsOf(audit.EventDelivery)) != 0 {
 				t.Error("the audit log has a delivery")
 			}
+			checkHiddenInEvaluation(t, h.events(), tt.name != "program")
 		})
 	}
 }

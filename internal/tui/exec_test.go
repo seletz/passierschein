@@ -179,3 +179,66 @@ func TestSpoofingTextInDetail(t *testing.T) {
 		}
 	}
 }
+
+func TestValueInCommandHidden(t *testing.T) {
+	// T39 and T38 (evaluation of D65), G51: after the denial "value in
+	// command" the list, the detail pane and the session view show no
+	// argument, working directory or task of the call. The detail pane
+	// shows the program and a notice. A normal call shows its command.
+	const canary = "A38-KANARIENWERT-TUI"
+	base := execEntries()[0]
+	good := *base.Command
+	good.Args = []string{"-c", "select 1"}
+	bad := *base.Command
+	bad.Args = []string{"-c", "login " + canary}
+	bad.Cwd = "/tmp/beispielprojekt/" + canary
+	mk := func(seq uint64, typ audit.EventType, c *audit.Command, r audit.Result) audit.Entry {
+		e := base
+		e.Seq, e.Time, e.Type, e.Command, e.Result = seq, base.Time.Add(time.Duration(seq)*time.Second), typ, c, r
+		e.Claims = session.Claims{SessionName: "beispiel-tests", Task: "task"}
+		if c == &bad {
+			e.Claims.Task = "log in with " + canary
+		}
+		return e
+	}
+	entries := []audit.Entry{
+		mk(1, audit.EventRequest, &good, audit.Result{}),
+		mk(2, audit.EventDelivery, &good, audit.Result{GrantID: "g-1"}),
+		mk(3, audit.EventRequest, &bad, audit.Result{}),
+		mk(4, audit.EventDecision, &bad, audit.Result{RequestID: "r-2", Detail: "approved"}),
+		mk(5, audit.EventGrant, &bad, audit.Result{RequestID: "r-2", GrantID: "g-2"}),
+		mk(6, audit.EventDenial, nil, audit.Result{Code: protocol.CodeInvalidRequest, Detail: audit.DetailValueInCommand}),
+	}
+	m := newModel(entries, intact(entries), 120, 80, auditstats.Range30Days)
+	m.Update(keyMsg("2"))
+	if s := screen(m); strings.Contains(s, canary) {
+		t.Errorf("the list shows the value:\n%s", s)
+	}
+	// The list is newest first: seq 6 to 1.
+	for seq := 6; seq >= 1; seq-- {
+		m.Update(keyMsg("enter"))
+		s := screen(m)
+		if strings.Contains(s, canary) {
+			t.Errorf("the detail of %d shows the value:\n%s", seq, s)
+		}
+		switch seq {
+		case 3, 4, 5:
+			for _, w := range []string{"Program      /opt/homebrew/bin/psql", "Arguments    " + auditstats.HiddenNotice, "Directory    " + auditstats.HiddenNotice} {
+				if !strings.Contains(s, w) {
+					t.Errorf("the detail of %d lacks %q:\n%s", seq, w, s)
+				}
+			}
+		case 1, 2:
+			if !strings.Contains(s, `Arguments    -c "select 1"`) {
+				t.Errorf("the detail of %d hides the normal command:\n%s", seq, s)
+			}
+		}
+		m.Update(keyMsg("esc"))
+		m.Update(keyMsg("down"))
+	}
+	m.Update(keyMsg("3"))
+	m.Update(keyMsg("enter"))
+	if s := screen(m); strings.Contains(s, canary) {
+		t.Errorf("the session view shows the value:\n%s", s)
+	}
+}

@@ -822,12 +822,16 @@ func (m *Model) detailLines(w int) []string {
 	add(field("Origin", origin)...)
 	add(field("Program", dash(e.Verified.Process))...)
 	add(field("Directory", dash(e.Verified.Cwd))...)
-	add(m.commandLines(e.Command, full)...)
+	add(m.commandLines(e.Command, m.hidden[e.Seq], full)...)
 	add("", m.th.Title.Render(" CLAIMS OF THE AGENT (NOT VERIFIED)"))
 	add(field("Session name", dash(e.Claims.SessionName))...)
 	add(field("Agent", dash(e.Claims.Agent))...)
-	add(field("Task", dash(e.Claims.Task))...)
-	add(field("Reason", dash(e.Claims.Reason))...)
+	task, reason := dash(e.Claims.Task), dash(e.Claims.Reason)
+	if m.hidden[e.Seq] {
+		task, reason = auditstats.HiddenNotice, auditstats.HiddenNotice
+	}
+	add(field("Task", task)...)
+	add(field("Reason", reason)...)
 	add(m.executionLines(e, field)...)
 	add("", m.th.Title.Render(" HASH CHAIN"))
 	add(field("Position", fmt.Sprintf("entry %d of %d", e.Seq, last))...)
@@ -843,19 +847,25 @@ func (m *Model) detailLines(w int) []string {
 }
 
 // commandLines renders the command of the exec way (D65). The daemon
-// writes the command; it is a verified fact. nil gives no lines.
-func (m *Model) commandLines(c *audit.Command, field func(label, value string) []string) []string {
+// writes the command; it is a verified fact. hidden shows a notice in
+// place of the arguments and the working directory (G51). nil gives no
+// lines.
+func (m *Model) commandLines(c *audit.Command, hidden bool, field func(label, value string) []string) []string {
 	if c == nil {
 		return nil
 	}
 	lines := []string{"", m.th.Title.Render(" COMMAND")}
 	lines = append(lines, field("Program", auditstats.Quote(c.Program))...)
-	args := "-"
+	args, dir := "-", auditstats.Quote(c.Cwd)
 	if len(c.Args) > 0 || c.ArgsTruncated {
 		args = auditstats.ArgsText(c.Args, c.ArgsTruncated)
 	}
+	if hidden {
+		// G51: the call ended with the denial "value in command".
+		args, dir = auditstats.HiddenNotice, auditstats.HiddenNotice
+	}
 	lines = append(lines, field("Arguments", args)...)
-	lines = append(lines, field("Directory", auditstats.Quote(c.Cwd))...)
+	lines = append(lines, field("Directory", dir)...)
 	if len(c.Env) == 0 {
 		lines = append(lines, field("Variables", "-")...)
 	}

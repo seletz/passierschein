@@ -8,6 +8,7 @@ import (
 
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/audit/sqlite"
+	"github.com/seletz/passierschein/internal/auditstats"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
 )
@@ -130,5 +131,75 @@ func TestAuditListEscapesCommand(t *testing.T) {
 		if strings.Contains(out, bad) {
 			t.Errorf("the raw character %q reaches the output", bad)
 		}
+	}
+}
+
+// valueInCommandLog writes an audit log with two exec calls of one
+// session: a normal call and a call that ended with the denial "value in
+// command". The second call holds the canary in an argument, in the
+// working directory and in the task.
+func valueInCommandLog(t *testing.T, canary string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "audit.db")
+	s, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	ref := protocol.Reference{Vault: "beispiel.app.k8s-test", Item: "datenbank-test", Field: "password"}
+	facts := session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt"}
+	env := []audit.EnvVar{{Name: "PGPASSWORD", Reference: ref}}
+	good := &audit.Command{Way: audit.WayExec, Program: "/usr/bin/psql", Args: []string{"-c", "select 1"}, Cwd: "/tmp/beispielprojekt", Env: env}
+	bad := &audit.Command{Way: audit.WayExec, Program: "/usr/bin/psql", Args: []string{"-c", "login " + canary}, Cwd: "/tmp/beispielprojekt/" + canary, Env: env}
+	refs := []protocol.Reference{ref}
+	events := []audit.Event{
+		{Type: audit.EventRequest, Command: good},
+		{Type: audit.EventDelivery, Command: good, Result: audit.Result{GrantID: "g-1"}},
+		{Type: audit.EventRequest, Command: bad, Claims: session.Claims{SessionName: "beispiel-tests", Task: "log in with " + canary}},
+		{Type: audit.EventDecision, Command: bad, Result: audit.Result{RequestID: "r-2", Detail: "approved"}},
+		{Type: audit.EventGrant, Command: bad, Result: audit.Result{RequestID: "r-2", GrantID: "g-2"}},
+		{Type: audit.EventDenial, Result: audit.Result{Code: protocol.CodeInvalidRequest, Detail: audit.DetailValueInCommand}},
+	}
+	for _, ev := range events {
+		ev.Verified, ev.References = facts, refs
+		if ev.Claims.SessionName == "" {
+			ev.Claims.SessionName = "beispiel-tests"
+		}
+		if _, err := s.Append(context.Background(), ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return path
+}
+
+func TestAuditListHidesValueInCommand(t *testing.T) {
+	// T39 and T38 (evaluation of D65), G51: after the denial "value in
+	// command", a38 audit list shows the program and a notice in place of
+	// the arguments, the working directory and the task, also with a filter
+	// that hides the denial and in JSON. A normal call shows its command.
+	const canary = "A38-KANARIENWERT-LIST"
+	path := valueInCommandLog(t, canary)
+	for _, args := range [][]string{
+		{"audit", "list", "--file", path},
+		{"audit", "list", "--file", path, "--type", "request,decision,grant"},
+		{"audit", "list", "--file", path, "--json"},
+	} {
+		code, out, errOut := runCLI(args...)
+		if code != 0 {
+			t.Fatalf("%v: code %d, stderr %q", args, code, errOut)
+		}
+		if strings.Contains(out, canary) {
+			t.Errorf("%v shows the value:\n%s", args, out)
+		}
+		if !strings.Contains(out, auditstats.HiddenNotice) {
+			t.Errorf("%v lacks the notice:\n%s", args, out)
+		}
+		if !strings.Contains(out, "select 1") {
+			t.Errorf("%v hides the normal command:\n%s", args, out)
+		}
+	}
+	_, out, _ := runCLI("audit", "list", "--file", path, "--type", "grant")
+	if !strings.Contains(out, "/usr/bin/psql "+auditstats.HiddenNotice) {
+		t.Errorf("the grant does not show the program and the notice:\n%s", out)
 	}
 }

@@ -172,18 +172,38 @@ func runAuditList(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "a38 audit list: %v\n", err)
 		return exitFailure
 	}
+	// G51: the denial "value in command" can lie outside the filter, so
+	// the entries to hide come from the whole log.
+	all, err := store.List(context.Background(), audit.Filter{})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "a38 audit list: %v\n", err)
+		return exitFailure
+	}
+	hidden := auditstats.ValueInCommand(all)
 	if asJSON {
 		enc := json.NewEncoder(stdout)
 		for _, e := range entries {
-			if err := enc.Encode(e); err != nil {
+			var v any = e
+			if hidden[e.Seq] {
+				v = hiddenEntry{Entry: auditstats.Hide(e), Hidden: auditstats.HiddenNotice}
+			}
+			if err := enc.Encode(v); err != nil {
 				_, _ = fmt.Fprintf(stderr, "a38 audit list: %v\n", err)
 				return exitFailure
 			}
 		}
 		return exitOK
 	}
-	printTable(stdout, entries)
+	printTable(stdout, entries, hidden)
 	return exitOK
+}
+
+// hiddenEntry is the JSON form of an entry that a38 audit list hides
+// (G51): the entry without the arguments, the working directory, the task
+// and the reason, with the notice.
+type hiddenEntry struct {
+	audit.Entry
+	Hidden string `json:"hidden"`
 }
 
 // buildFilter turns the flag values into a filter. now is the base of a
@@ -235,7 +255,9 @@ func parseTime(now time.Time, s string) (time.Time, error) {
 	return now.Add(-d), nil
 }
 
-func printTable(w io.Writer, entries []audit.Entry) {
+// printTable writes the entries as a table. An entry in hidden shows the
+// program and a notice in place of the arguments (G51).
+func printTable(w io.Writer, entries []audit.Entry, hidden map[uint64]bool) {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "SEQ\tTIME\tTYPE\tPROJECT\tSESSION\tREFERENCES\tRESULT\tWAY\tCOMMAND")
 	for _, e := range entries {
@@ -256,10 +278,14 @@ func printTable(w io.Writer, entries []audit.Entry) {
 			result += " (" + e.Result.Detail + ")"
 		}
 		result = dash(result)
+		command := auditstats.CommandText(e.Command)
+		if hidden[e.Seq] {
+			command = auditstats.HiddenCommandText(e.Command)
+		}
 		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Seq,
 			e.Time.UTC().Format("2006-01-02T15:04:05Z"), e.Type, dash(e.Verified.Project),
 			dash(e.Claims.SessionName), dash(strings.Join(refs, ",")), result,
-			dash(auditstats.WayOf(e)), dash(auditstats.CommandText(e.Command)))
+			dash(auditstats.WayOf(e)), dash(command))
 	}
 	_ = tw.Flush()
 }
