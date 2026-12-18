@@ -190,6 +190,21 @@ description = "Build a snapshot release into dist/: archives, CycloneDX SBOMs an
 tools = { "github:CycloneDX/cyclonedx-gomod" = "1.12.0" }
 run = "goreleaser release --snapshot --clean"
 
+[tasks."release:snapshot:darwin"]
+description = "CI only (macOS workflow): the snapshot for the app bundle, with the two darwin targets of .goreleaser.yml; release:snapshot in ci.yml builds all four"
+# renovate: datasource=github-releases depName=CycloneDX/cyclonedx-gomod extractVersion=^v(?<version>.+)$
+tools = { "github:CycloneDX/cyclonedx-gomod" = "1.12.0" }
+# goreleaser has no option for a part of the targets. The configuration is
+# the one of the release without its line "- linux"; the last line fails if
+# the result is not exactly the two darwin archives.
+run = """
+set -eu
+config=$(mktemp -d)/goreleaser.yml
+sed '/^ *- linux$/d' .goreleaser.yml > "$config"
+goreleaser release --snapshot --clean --config "$config"
+[ "$(cd dist && ls *.tar.gz | sed -E 's/.*-(darwin|linux)-(.*)\\.tar\\.gz/\\1-\\2/' | xargs)" = "darwin-amd64 darwin-arm64" ] || { echo "release:snapshot:darwin: not exactly the two darwin archives" >&2; exit 1; }
+"""
+
 [tasks."release:sbom:check"]
 description = "Check that dist/ has one SBOM per archive and that the checksum file lists both (after release:snapshot)"
 # renovate: datasource=github-releases depName=jqlang/jq extractVersion=^jq-(?<version>.+)$
