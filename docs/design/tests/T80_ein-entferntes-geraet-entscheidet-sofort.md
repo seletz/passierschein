@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 16
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F34, D120]
 ---
 # T80 — Ein entferntes Gerät entscheidet sofort nichts mehr, und seine Grants enden

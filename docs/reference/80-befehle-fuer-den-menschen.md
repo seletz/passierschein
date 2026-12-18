@@ -351,12 +351,16 @@ Dieses Tailnet ist keine Welt. Es hat keine VM.
 Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D131") }}).
 
 !!! warning "Im Aufbau"
-    Der Knoten prüft die Herkunft jeder Verbindung. Aufnahme, Abholen und Entscheidung folgen.
+    Aufnahme und Entfernen arbeiten im Daemon. Abholen und Entscheidung folgen.
+    Die Freigabe-App am Mac hat noch keine Ansicht für die Aufnahme. Mit `--ui app` lehnt der Daemon die Aufnahme deshalb ab und nennt diesen Grund.
 
 | Aufruf | Wirkung |
 |---|---|
 | `a38 device join [--config <datei>]` | Tritt dem Tailnet der Freigabe einmal bei. Liest den Auth-Key von stdin wie `a38 world join`. Überschreibt keinen Zustand. |
 | `a38 device status [--config <datei>] [--json]` | Zeigt Zustand, Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn der Knoten nicht beigetreten ist. |
+| `a38 device enrol [--config <datei>] [--json]` | Nimmt ein Gerät auf und wartet auf das Ende ({{ ref("UC21") }}). Strg-C beendet die Aufnahme. |
+| `a38 device list [--config <datei>] [--json]` | Zeigt die bestätigten Geräte mit Knoten-ID und Fingerabdruck. |
+| `a38 device remove <name> [--config <datei>] [--json]` | Entfernt ein Gerät sofort und ohne Neustart ({{ ref("D120") }}). Exit-Code 1, wenn die Konfiguration das Gerät danach noch nennt. |
 
 Der Knoten nimmt nur Geräte aus der Liste `device_approval.devices` an.
 Er weist geteilte Knoten, VMs, Daemons und den Assistenten ab.
@@ -369,6 +373,32 @@ Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 | `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
 | `device_approval.environments` | `[dev]` | Umgebungen, die ein Gerät freigibt. Nur `dev` ist möglich ({{ ref("D115") }}). |
 | `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
+
+### Aufnahme
+
+Die Aufnahme braucht zweimal Touch ID am Mac ({{ ref("D108") }}).
+Der Befehl allein öffnet nichts.
+
+1. Der Mensch gibt den Auth-Key für das Gerät ein. Touch ID öffnet ein Fenster von fünf Minuten.
+2. Der Mac zeigt einen QR-Code mit Adresse, Einmalcode, Auth-Key und Fingerabdruck des Daemons.
+3. Das Gerät weist den Code mit einem HMAC nach ({{ ref("D128") }}). Die erste Nachricht mit dem richtigen Code schließt das Fenster. Eine falsche ändert es nicht; nach 5 Minuten endet es ({{ ref("G82") }}).
+4. Der Mensch vergleicht den Fingerabdruck auf beiden Bildschirmen und vergibt einen Namen. Touch ID bestätigt das Gerät.
+
+Vor Schritt 4 erhält das Gerät keine Anfrage.
+Ohne Schritt 4 verwirft der Daemon das Gerät.
+Auth-Key und Einmalcode stehen in keiner Konfiguration, keinem Log und keinem Audit-Log.
+Das Audit-Log nennt `enrolment_opened`, `device_registered`, `device_confirmed` und `device_removed`.
+Ein Eintrag mit Feldern des Geräts nutzt die kanonische Form `a38-audit-v5` ({{ ref("D133") }}).
+
+Der Daemon signiert mit einem eigenen Schlüssel ({{ ref("G68") }}).
+Mit einem echten Backend liegt er im Schlüsselbund: Dienst `a38.device-approval`, Konto `signing-key`.
+Mit dem Fake-Backend liegt er in `signing-key` unter `paths.device_dir`.
+Ist der Schlüssel nicht lesbar, startet der Daemon nicht. Er legt nie still einen neuen an.
+
+Für Tests nimmt der Daemon mit dem Fake-Backend und `--ui auto-approve` ein Gerät ohne Touch ID auf.
+Den Text des QR-Codes schreibt er dann nach `enrolment.json` unter `paths.device_dir`. Die Datei verschwindet mit dem Fenster.
+Ein solches Gerät trägt `confirmed_with: none`.
+Mit einem echten Backend verweigert der Daemon damit den Start und nennt das Gerät ({{ ref("D109") }}).
 
 ## a38 fault
 

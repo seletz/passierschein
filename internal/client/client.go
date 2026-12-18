@@ -173,6 +173,24 @@ func (c *Conn) VMsList(ctx context.Context) (*protocol.VMs, error) {
 	return roundTrip[*protocol.VMs](ctx, c, req, &req.ID)
 }
 
+// DeviceEnrol starts an enrolment and waits for its end (admin socket).
+func (c *Conn) DeviceEnrol(ctx context.Context) (*protocol.DeviceEnrolled, error) {
+	m := &protocol.DeviceEnrol{}
+	return roundTrip[*protocol.DeviceEnrolled](ctx, c, m, &m.ID)
+}
+
+// DevicesList asks for the confirmed devices (admin socket).
+func (c *Conn) DevicesList(ctx context.Context) (*protocol.Devices, error) {
+	m := &protocol.DevicesList{}
+	return roundTrip[*protocol.Devices](ctx, c, m, &m.ID)
+}
+
+// DeviceRemove removes a device (admin socket).
+func (c *Conn) DeviceRemove(ctx context.Context, name string) (*protocol.DeviceRemoved, error) {
+	m := &protocol.DeviceRemove{Name: name}
+	return roundTrip[*protocol.DeviceRemoved](ctx, c, m, &m.ID)
+}
+
 // VMChange admits, changes or removes a VM (admin socket).
 func (c *Conn) VMChange(ctx context.Context, req *protocol.VMChange) (*protocol.VMChanged, error) {
 	return roundTrip[*protocol.VMChanged](ctx, c, req, &req.ID)
@@ -342,6 +360,12 @@ func responseID(m protocol.Message) string {
 	case *protocol.VMs:
 		return m.ID
 	case *protocol.VMChanged:
+		return m.ID
+	case *protocol.DeviceEnrolled:
+		return m.ID
+	case *protocol.Devices:
+		return m.ID
+	case *protocol.DeviceRemoved:
 		return m.ID
 	case *protocol.ExecCredentials:
 		return m.ID

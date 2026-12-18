@@ -37,6 +37,9 @@ const (
 	LegacyAccount = "service-account"
 	// ProductLabel is the label that Keychain Access shows.
 	ProductLabel = "a38: 1Password Service Account"
+	// DeviceService is the service name of the item with the key with which
+	// the daemon signs for the devices (G68).
+	DeviceService = "a38.device-approval"
 )
 
 // TestPrefix starts the service name of each item that a test creates.
@@ -57,6 +60,12 @@ type Store struct {
 // caller checks the name with config.ValidAccountName.
 func ForAccount(account string) Store {
 	return Store{Service: ProductService, Account: account, Label: ProductLabel + " (" + account + ")"}
+}
+
+// SigningKey returns the store of the key with which the daemon signs for
+// the devices (G68). It is not a token of 1Password.
+func SigningKey() Store {
+	return Store{Service: DeviceService, Account: "signing-key", Label: "a38: Signing key of the approval on a device"}
 }
 
 // Legacy returns the store of the item of the configuration with one token

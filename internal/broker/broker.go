@@ -282,6 +282,15 @@ func (b *Broker) record(ev audit.Event) *protocol.Error {
 	return nil
 }
 
+// RecordDevice writes an event of the devices to the audit log (D119). A
+// failure locks delivery, as each failed write does (D36).
+func (b *Broker) RecordDevice(ev audit.Event) error {
+	if e := b.record(ev); e != nil {
+		return e
+	}
+	return nil
+}
+
 // appendEvent writes ev to the audit log with the accounts of its vaults.
 // Each write of the broker goes through it.
 func (b *Broker) appendEvent(ev audit.Event) (audit.Entry, error) {

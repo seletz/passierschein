@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 10
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F34, D108, D128]
 ---
 # T75 — Ein Gerät kommt nur mit Touch ID am Mac und gültigem Einmalcode in die Liste

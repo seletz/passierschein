@@ -43,6 +43,12 @@ func (s *adminSession) close() {
 // failure is a message for the human: it names what is wrong and what to
 // do.
 func dialAdmin(configPath string) (*adminSession, error) {
+	return dialAdminFor(context.Background(), configPath, adminTimeout)
+}
+
+// dialAdminFor is dialAdmin for a command that lasts longer. The end of
+// parent ends the command.
+func dialAdminFor(parent context.Context, configPath string, limit time.Duration) (*adminSession, error) {
 	if configPath == "" {
 		var err error
 		if configPath, err = config.DefaultPath(); err != nil {
@@ -53,7 +59,7 @@ func dialAdmin(configPath string) (*adminSession, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), adminTimeout)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	conn, err := client.DialAdmin(ctx, cfg.AdminSocket())
 	if err != nil {
 		cancel()

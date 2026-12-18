@@ -56,13 +56,11 @@ type vmConn struct {
 // change over the admin socket changes the admitted VMs while the daemon
 // runs; it writes the configuration file first (D91).
 type admission struct {
-	// path and data are the configuration file and its content, as the
-	// daemon read it or wrote it last. An empty path allows no change.
-	path  string
+	// file is the configuration file.
+	file  *config.File
 	clock clock.Clock
-	// changes serializes the changes of the file.
+	// changes serializes the changes of the VMs.
 	changes sync.Mutex
-	data    []byte // guarded by changes
 
 	mu     sync.Mutex
 	worlds []config.World
@@ -73,8 +71,8 @@ type admission struct {
 	conns    map[vmKey][]*vmConn
 }
 
-func newAdmission(worlds []config.World, path string, data []byte, clk clock.Clock) *admission {
-	return &admission{path: path, data: data, clock: clk, worlds: slices.Clone(worlds),
+func newAdmission(worlds []config.World, file *config.File, clk clock.Clock) *admission {
+	return &admission{file: file, clock: clk, worlds: slices.Clone(worlds),
 		waiting: map[string][]protocol.WaitingVM{}, rejected: map[string][]protocol.RejectedVM{}, conns: map[vmKey][]*vmConn{}}
 }
 
@@ -211,40 +209,24 @@ func (a *admission) change(m *protocol.VMChange) (int, *protocol.Error) {
 	if m.Action == protocol.VMDiscard {
 		return 0, a.discard(key)
 	}
-	if a.path == "" {
-		return 0, protocol.Errorf(protocol.CodeInvalidRequest, "the daemon has no configuration file")
-	}
 	if m.Action == protocol.VMAdmit && !a.canAdmit(key) {
 		return 0, protocol.Errorf(protocol.CodeNotFound, "no VM with this node ID waits in this world; the VM must try to connect first")
 	}
 	vm := config.VM{NodeID: m.NodeID, Name: m.Name, Project: m.Project}
-	var edit config.Edit
-	var err error
-	switch m.Action {
-	case protocol.VMAdmit:
-		edit, err = config.AddVM(a.data, m.World, vm)
-	case protocol.VMUpdate:
-		edit, err = config.UpdateVM(a.data, m.World, vm)
-	case protocol.VMRemove:
-		edit, err = config.RemoveVM(a.data, m.World, m.NodeID)
-	default:
-		err = errors.New("the action is unknown")
-	}
-	if err != nil {
-		return 0, protocol.Errorf(protocol.CodeInvalidRequest, "%s", oneLine(err))
-	}
-	cfg, err := config.Parse(edit.Data)
-	if err != nil {
-		return 0, protocol.Errorf(protocol.CodeConfigInvalid, "%s", oneLine(err))
-	}
-	if err := config.Replace(a.path, a.data, edit.Data); err != nil {
-		if errors.Is(err, config.ErrChanged) {
-			return 0, protocol.Errorf(protocol.CodeConfigInvalid,
-				"the configuration file changed since the daemon read it, so nothing is written; restart the daemon and try again")
+	cfg, err := a.file.Change(func(data []byte) (config.Edit, error) {
+		switch m.Action {
+		case protocol.VMAdmit:
+			return config.AddVM(data, m.World, vm)
+		case protocol.VMUpdate:
+			return config.UpdateVM(data, m.World, vm)
+		case protocol.VMRemove:
+			return config.RemoveVM(data, m.World, m.NodeID)
 		}
-		return 0, protocol.Errorf(protocol.CodeConfigInvalid, "cannot write the configuration file: %s", oneLine(err))
+		return config.Edit{}, errors.New("the action is unknown")
+	})
+	if err != nil {
+		return 0, changeError(err)
 	}
-	a.data = edit.Data
 	return a.apply(key, cfg.Worlds), nil
 }
 
@@ -286,6 +268,20 @@ func (a *admission) apply(key vmKey, worlds []config.World) int {
 		}
 	}
 	return len(conns)
+}
+
+// changeError returns the protocol error of a failed change of the
+// configuration file.
+func changeError(err error) *protocol.Error {
+	var edit *config.EditError
+	switch {
+	case errors.Is(err, config.ErrNoFile), errors.As(err, &edit):
+		return protocol.Errorf(protocol.CodeInvalidRequest, "%s", oneLine(err))
+	case errors.Is(err, config.ErrChanged):
+		return protocol.Errorf(protocol.CodeConfigInvalid,
+			"the configuration file changed since the daemon read it, so nothing is written; restart the daemon and try again")
+	}
+	return protocol.Errorf(protocol.CodeConfigInvalid, "cannot write the configuration file: %s", oneLine(err))
 }
 
 // oneLine returns the text of an error for a message of the protocol.
