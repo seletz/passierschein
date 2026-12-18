@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"sync"
+	"time"
 
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
@@ -198,17 +200,38 @@ func (s *Server) localFacts(peer Peer) session.Facts {
 	return facts
 }
 
-// serveAgent serves one connection of an agent, on the agent socket or on
-// the node of a world: the hello handshake, then the requests of the
-// session. facts are the verified facts without a session ID.
+// serveAgent serves one connection of the agent socket: the hello
+// handshake, then the requests of the session. facts are the verified facts
+// without a session ID.
 func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, facts session.Facts) {
 	w := &wire{r: bufio.NewReader(rwc), w: rwc, log: s.log}
+	if sess, ok := s.handshake(w, facts); ok {
+		s.serveSession(ctx, w, sess)
+	}
+}
+
+// serveVM serves one connection of an admitted VM like serveAgent. The VM
+// has a limited time for hello.
+func (s *Server) serveVM(ctx context.Context, c net.Conn, facts session.Facts) {
+	if err := c.SetReadDeadline(time.Now().Add(s.helloTimeout)); err != nil {
+		return
+	}
+	w := &wire{r: bufio.NewReader(c), w: c, log: s.log}
 	sess, ok := s.handshake(w, facts)
 	if !ok {
 		return
 	}
+	if err := c.SetReadDeadline(time.Time{}); err != nil {
+		return
+	}
+	s.serveSession(ctx, w, sess)
+}
+
+// serveSession serves the requests of a session until its connection ends.
+func (s *Server) serveSession(ctx context.Context, w *wire, sess session.Session) {
+	facts := sess.Facts
 	id := sess.Facts.SessionID
-	s.reg.add(id, sess.Name)
+	s.reg.add(id, sessionName{world: facts.World, nodeID: facts.NodeID, name: sess.Name})
 	s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "origin", facts.Origin,
 		"peer_pid", facts.PeerPID, "world", facts.World, "node_id", facts.NodeID, "vm_name", facts.VMName)
 
