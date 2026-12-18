@@ -436,7 +436,7 @@ Die Grenzen der Konfiguration (`bundle.max_entries`, `exec.max_timeout`) und das
 
 ### Fehlercodes
 
-Die Codes aus {{ ref("D35") }} und die Codes `exec_required` und `exec_failed` aus {{ ref("D61") }} sind Konstanten vom Typ `protocol.Code`.
+Die Codes aus {{ ref("D35") }}, die Codes `exec_required` und `exec_failed` aus {{ ref("D61") }} und der Code `peer_rejected` für einen abgewiesenen Knoten einer Welt ({{ ref("D84") }}) sind Konstanten vom Typ `protocol.Code`.
 `protocol.Codes()` liefert die vollständige Liste.
 Der Test für die Anleitung der Agents nutzt diese Liste ({{ ref("T20") }}).
 `protocol.Error` ist zugleich der Go-Fehler und das Fehlerobjekt auf dem Socket.

@@ -17,6 +17,10 @@ func Template() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	worldsDir, err := DefaultWorldsDir()
+	if err != nil {
+		return nil, err
+	}
 	tokenFile, err := DefaultAccountTokenFile("firma")
 	if err != nil {
 		return nil, err
@@ -81,8 +85,23 @@ session_name:
 paths:
   socket_dir: %s
   audit_file: %s
+  # The state of the node of each world. It holds the private key of the node.
+  worlds_dir: %s
   # The approval app. Without it, "a38 serve" searches next to its own binary.
   # ui_app: /path/to/Passierschein.app/Contents/MacOS/Passierschein
+
+# The worlds: the tailnets with VMs of agents. The daemon has its own node
+# in each world. Without a world, it starts no node. Add a world here, then
+# join it one time with: a38 world join NAME
+# A project is for VMs only if the list projects of the world names it.
+# Example:
+#   worlds:
+#     - name: welt-a
+#       port: %d
+#       vm_tag: %s
+#       environments: [dev]
+#       projects: [beispielprojekt]
+worlds: []
 
 # The 1Password accounts. Each account has its own service account and
 # token. The daemon reads the token of an account from the macOS keychain
@@ -101,7 +120,8 @@ backend:
   onepassword:
     accounts: []
 `, FileVersion, DefaultBundleMaxEntries, DefaultSessionNameMaxLength,
-		strconv.Quote(DefaultSessionNameCharacters), TildePath(socketDir), TildePath(auditFile),
+		strconv.Quote(DefaultSessionNameCharacters), TildePath(socketDir), TildePath(auditFile), TildePath(worldsDir),
+		DefaultWorldPort, DefaultVMTag,
 		DefaultTokenSource, TildePath(tokenFile))
 	return []byte(text), nil
 }

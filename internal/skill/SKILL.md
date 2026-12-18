@@ -116,3 +116,4 @@ The codes:
 - `invalid_request`: the request is not valid, for example a wrong reference. Fix the request once if the error is clear. Otherwise stop and tell the human.
 - `exec_required`: this vault gives values only through `run_with_credentials`. Send the same task once with `run_with_credentials`. Do not use another way.
 - `exec_failed`: a38 could not start the command after delivery. Stop and tell the human.
+- `peer_rejected`: the daemon does not accept this VM. The human must admit it first. Stop and tell the human.

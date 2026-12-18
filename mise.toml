@@ -27,6 +27,10 @@ aqua.slsa = true
 [env]
 # The binary is pure Go; only the race detector needs cgo (task test).
 CGO_ENABLED = "0"
+# D89: without this build tag, tsnet sends its logs to Tailscale. The
+# variable reaches each go command of the tasks, also golangci-lint and
+# govulncheck. .goreleaser.yml names the tag again for the release.
+GOFLAGS = "-tags=ts_omit_logtail"
 
 [tasks.build]
 description = "Build the CLI binary bin/a38 (version from git describe)"
@@ -82,6 +86,10 @@ bash scripts/linux-deps-check.sh --self-test
 bash scripts/linux-deps-check.sh
 """
 
+[tasks."deps:tsnet:check"]
+description = "Check that both builds of a38 contain tsnet without the upload of logs (T60), with a control build"
+run = "bash scripts/tsnet-check.sh"
+
 [tasks."test:sdk-core"]
 description = "macOS only, not part of check: build a38, sign it ad-hoc with hardened runtime and scripts/a38.entitlements, check that it runs the 1Password SDK core and is killed without the entitlement (T30); no token, no network"
 run = "bash scripts/sdk-core-check.sh"
@@ -100,8 +108,8 @@ depends = ["check:static", "test"]
 
 # CI runs the tests in a job of their own. A new check belongs here.
 [tasks."check:static"]
-description = "All checks without the tests: fmt, vet, lint, vuln, secrets, tools:check, deps:linux:check"
-depends = ["fmt", "vet", "lint", "vuln", "secrets", "tools:check", "deps:linux:check"]
+description = "All checks without the tests: fmt, vet, lint, vuln, secrets, tools:check, deps:linux:check, deps:tsnet:check"
+depends = ["fmt", "vet", "lint", "vuln", "secrets", "tools:check", "deps:linux:check", "deps:tsnet:check"]
 
 [tasks."design:check"]
 description = "Check the design set (docs/design) with dg-register; local only, needs the globally installed dg-register (mise global)"

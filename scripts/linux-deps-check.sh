@@ -11,6 +11,8 @@
 # - the LaunchAgent package of this module (internal/service, issue 70),
 # - the terminal view "a38 tui" (internal/tui) and its libraries
 #   (charm.land/...): the audit log lives on the Mac (D53, issue 71).
+# - a package of any module with "keychain" or "security" in its name
+#   (T60: tsnet must not bring one).
 # Task deps:linux:check. With "--self-test" the script checks itself with
 # faked package lists, and then with real package lists: the darwin build
 # must contain the 1Password backend, the SDK, the keychain package and
@@ -23,7 +25,7 @@ MODULE=github.com/seletz/passierschein
 
 # forbidden reads a package list on stdin and prints each forbidden package.
 forbidden() {
-  grep -iE "^github\.com/1password/|^github\.com/extism/|^github\.com/tetratelabs/wazero|^github\.com/dylibso/|^github\.com/ebitengine/purego|^${MODULE}/.*(onepassword|1password)|^${MODULE}/internal/keychain(/|$)|^${MODULE}/internal/service(/|$)|^${MODULE}/internal/tui(/|$)|^charm\.land/" || true
+  grep -iE "^github\.com/1password/|^github\.com/extism/|^github\.com/tetratelabs/wazero|^github\.com/dylibso/|^github\.com/ebitengine/purego|^${MODULE}/.*(onepassword|1password)|^${MODULE}/internal/keychain(/|$)|^${MODULE}/internal/service(/|$)|^${MODULE}/internal/tui(/|$)|^charm\.land/|(^|/)[^/]*(keychain|security)(/|$)" || true
 }
 
 if [ "${1:-}" = "--self-test" ]; then
@@ -43,7 +45,8 @@ if [ "${1:-}" = "--self-test" ]; then
   expect wasm-runtime 2 $'github.com/extism/go-sdk\ngithub.com/tetratelabs/wazero/api'
   expect purego 2 $'github.com/ebitengine/purego\ngithub.com/ebitengine/purego/internal/strings'
   expect keychain 1 $'fmt\ngithub.com/seletz/passierschein/internal/keychain'
-  expect keychain-like 0 $'github.com/seletz/passierschein/internal/keychainx\ngithub.com/other/keychain'
+  expect keychain-like 0 $'github.com/seletz/passierschein/internal/keychainx'
+  expect keychain-other 3 $'github.com/other/keychain\ngithub.com/other/go-keychain/v2\ngithub.com/other/security'
   expect tui 2 $'github.com/seletz/passierschein/internal/tui\ncharm.land/bubbletea/v2'
   expect tui-like 0 $'github.com/seletz/passierschein/internal/tuix\ngithub.com/other/charm.land'
   expect service 2 $'github.com/seletz/passierschein/internal/service\ngithub.com/seletz/passierschein/internal/service/fakelaunchctl'

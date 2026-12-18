@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"net/netip"
 	"unicode/utf8"
 )
 
@@ -205,6 +206,11 @@ func (m *StatusResult) Validate() error {
 			return err
 		}
 	}
+	for _, w := range m.Worlds {
+		if err := w.validate(); err != nil {
+			return err
+		}
+	}
 	if m.Backend != nil {
 		switch m.Backend.State {
 		case BackendOK, BackendLocked, BackendUnreachable:
@@ -241,6 +247,30 @@ func (m *StatusResult) Validate() error {
 		}
 	}
 	return checkText("daemon_version", m.DaemonVersion, MaxClaimLength, false)
+}
+
+// validate checks the state of one world.
+func (w WorldStatus) validate() error {
+	switch w.State {
+	case WorldJoined, WorldStarting, WorldNotJoined, WorldError:
+	default:
+		return invalid("the state of a world is not a known state")
+	}
+	if w.Name == "" {
+		return invalid("a world has no name")
+	}
+	if w.Port < 1 || w.Port > 65535 {
+		return invalid("the port of a world is not 1 to 65535")
+	}
+	if w.Address != "" {
+		if _, err := netip.ParseAddr(w.Address); err != nil {
+			return invalid("the address of a world is not an IP address")
+		}
+	}
+	return firstError(
+		checkText("world name", w.Name, MaxClaimLength, false),
+		checkText("world reason", w.Reason, MaxClaimLength, true),
+	)
 }
 
 // Validate checks the message.
