@@ -171,7 +171,6 @@ func TestQueueNotice(t *testing.T) {
 		if d := recv(t, done); d.Device == nil || d.Device.DecidedVia != audit.DecidedMac || d.Device.NoticeSentAt != clk.Now().UnixNano() {
 			t.Errorf("place = %+v", d.Device)
 		}
-		clk.Advance(time.Second)
 	}
 }
 
