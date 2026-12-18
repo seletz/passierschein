@@ -469,6 +469,19 @@ func decodeTailnet(text string, facts *session.Facts) error {
 	return nil
 }
 
+// decodeDevice reads the column device. As for the column tailnet, a text
+// that the store did not write in this form is an error.
+func decodeDevice(text string) (*audit.Device, error) {
+	d, err := decodeJSON[audit.Device](text)
+	if err != nil || d == nil {
+		return nil, err
+	}
+	if written, err := encodeJSON(d); err != nil || written != text {
+		return nil, errors.New("the column device has a text that a38 did not write")
+	}
+	return d, nil
+}
+
 // storedRef is one reference in the column refs. Account is the account
 // of the vault (D93); a file from before the accounts has no key account.
 type storedRef struct {
@@ -549,7 +562,7 @@ func scanEntry(r scanner) (e audit.Entry, refsErr error, err error) {
 		refsErr = decodeTailnet(tailnet, &e.Verified)
 	}
 	if refsErr == nil {
-		e.Device, refsErr = decodeJSON[audit.Device](device)
+		e.Device, refsErr = decodeDevice(device)
 	}
 	return e, refsErr, nil
 }

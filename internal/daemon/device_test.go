@@ -53,7 +53,9 @@ func startWithDevice(t *testing.T, node PeerNode, whois error, logs io.Writer) (
 	w, path := newFakeWorld(t, "a38-freigabe")
 	w.node, w.whois = node, whois
 	broker := newFakeBroker()
-	r := startServer(t, worldConfig(t), broker, func(s *Server) {
+	cfg := worldConfig(t)
+	cfg.Worlds[0].VMTag = "tag:vm-beispiel"
+	r := startServer(t, cfg, broker, func(s *Server) {
 		s.deviceNode = w
 		s.devices = newDesk(t, nil, nil, config.Device{Name: "geraet-beispiel", NodeID: deviceNodeID})
 		s.log = slog.New(slog.NewTextHandler(logs, nil))
@@ -102,6 +104,7 @@ func TestDeviceNodeRejectsPeer(t *testing.T) {
 		{"assistant", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:pa"}}, nil, 403, "tag"},
 		{"VM", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:agent"}}, nil, 403, "tag"},
 		{"daemon", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:a38-host"}}, nil, 403, "tag"},
+		{"VM with the tag of a world", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:vm-beispiel"}}, nil, 403, "tag"},
 		{"shared node", PeerNode{NodeID: deviceNodeID, Shared: true}, nil, 403, "shared"},
 		{"WhoIs fails", PeerNode{NodeID: deviceNodeID}, errors.New("no match"), 403, "unknown"},
 		{"no node ID", PeerNode{}, nil, 403, "unknown"},
@@ -286,5 +289,110 @@ func TestDeviceCommands(t *testing.T) {
 	}
 	if status, _ := post(t, deviceClient(path), "/v1/challenge", ""); status != http.StatusForbidden {
 		t.Errorf("a removed device gets %d", status)
+	}
+}
+
+// G60, D105: a node that is no device does not keep a connection, and its
+// messages in a loop write one log line. The connections of one address have
+// a limit; a closed connection gives its place back.
+func TestDeviceNodeLimits(t *testing.T) {
+	const loop = 3 * maxDeviceConns
+	dial := func(t *testing.T, path string) net.Conn {
+		t.Helper()
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		_ = c.SetDeadline(time.Now().Add(testTimeout))
+		return c
+	}
+	const message = "POST /v1/challenge HTTP/1.1\r\nHost: a38-freigabe\r\nContent-Length: 0\r\n\r\n"
+	t.Run("node that is no device", func(t *testing.T) {
+		var logs bytes.Buffer
+		_, r, path := startWithDevice(t, PeerNode{NodeID: "nFremd1CNTRL"}, nil, &logs)
+		for range loop {
+			c := dial(t, path)
+			_, _ = io.WriteString(c, message)
+			// ReadAll returns only if the daemon closes the connection.
+			if b, err := io.ReadAll(c); err != nil || !strings.HasPrefix(string(b), "HTTP/1.1 403") {
+				t.Fatalf("answer = %q, %v", b, err)
+			}
+		}
+		r.stop(t)
+		if n := strings.Count(logs.String(), "nFremd1CNTRL"); n != 1 {
+			t.Errorf("%d messages wrote %d log lines, want 1", loop, n)
+		}
+	})
+	t.Run("connections of one address", func(t *testing.T) {
+		var logs bytes.Buffer
+		_, r, path := startWithDevice(t, PeerNode{NodeID: deviceNodeID}, nil, &logs)
+		answers := func(c net.Conn) bool {
+			if _, err := io.WriteString(c, message); err != nil {
+				return false
+			}
+			res, err := http.ReadResponse(bufio.NewReader(c), nil)
+			if err != nil {
+				return false
+			}
+			_, _ = io.Copy(io.Discard, res.Body)
+			return res.StatusCode != http.StatusForbidden
+		}
+		var open []net.Conn
+		for range maxDeviceConns {
+			c := dial(t, path)
+			if !answers(c) {
+				t.Fatalf("connection %d has no answer", len(open)+1)
+			}
+			open = append(open, c)
+		}
+		for range 3 {
+			if answers(dial(t, path)) {
+				t.Error("a connection over the limit has an answer")
+			}
+		}
+		_ = open[0].Close()
+		deadline := time.Now().Add(testTimeout)
+		for !answers(dial(t, path)) {
+			if time.Now().After(deadline) {
+				t.Fatal("a closed connection does not give its place back")
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		r.stop(t)
+		if n := strings.Count(logs.String(), "too many connections"); n != 1 {
+			t.Errorf("%d log lines, want 1", n)
+		}
+	})
+}
+
+// D105: the daemon does not wait without a limit for the header, the body or
+// the next message of a connection.
+func TestDeviceNodeTimeouts(t *testing.T) {
+	w, path := newFakeWorld(t, "a38-freigabe")
+	w.node = PeerNode{NodeID: deviceNodeID}
+	startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) {
+		if s.deviceTimeouts != (deviceTimeouts{read: deviceReadTimeout, idle: deviceIdleTimeout}) {
+			t.Errorf("time limits of the daemon = %+v", s.deviceTimeouts)
+		}
+		s.deviceNode, s.deviceTimeouts = w, deviceTimeouts{read: 100 * time.Millisecond, idle: 100 * time.Millisecond}
+		s.devices = newDesk(t, nil, nil, config.Device{Name: "geraet-beispiel", NodeID: deviceNodeID})
+	})
+	for name, text := range map[string]string{
+		"nothing":           "",
+		"part a header":     "POST /v1/pending HTTP/1.1\r\nHost:",
+		"part of a body":    "POST /v1/pending HTTP/1.1\r\nHost: a\r\nContent-Length: 10\r\n\r\n{",
+		"no second message": "POST /v1/challenge HTTP/1.1\r\nHost: a\r\nContent-Length: 0\r\n\r\n",
+	} {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		_ = c.SetDeadline(time.Now().Add(testTimeout))
+		_, _ = io.WriteString(c, text)
+		if _, err := io.ReadAll(c); err != nil {
+			t.Errorf("%s: the daemon keeps the connection: %v", name, err)
+		}
 	}
 }
