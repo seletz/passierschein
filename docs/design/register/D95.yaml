@@ -1,0 +1,9 @@
+id: D95
+zustand: eingeloest
+titel: a38 mcp erkennt eine beendete Verbindung vor dem Senden und verbindet sich im selben Aufruf neu
+bezug: '#198'
+schluessel: '#198/mcp-neuverbindung'
+lauf: '2.2'
+branch: fix/198-onepassword-reconnect
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

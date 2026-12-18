@@ -210,12 +210,21 @@ func decodeArgs(raw json.RawMessage, into any) error {
 }
 
 // connect returns the connection to the daemon. It connects and sends hello
-// if there is no connection. The error is a *protocol.Error for the agent.
+// if there is no connection or if the connection has ended. The error is a *protocol.Error for the agent.
 func (s *Server) connect(ctx context.Context, ss *mcp.ServerSession) (*client.Conn, *protocol.Error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.conn != nil {
-		return s.conn, nil
+		select {
+		case <-s.conn.Done():
+			// The daemon ended the connection, for example by a restart.
+			// Nothing of this call is sent yet, so a new connection is
+			// safe (D95). It is a new session without grants.
+			s.log.Info("the connection to the daemon ended; a38 mcp connects again")
+			s.drop()
+		default:
+			return s.conn, nil
+		}
 	}
 	cctx, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()

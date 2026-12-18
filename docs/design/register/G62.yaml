@@ -1,0 +1,9 @@
+id: G62
+zustand: eingeloest
+titel: Ein hängender Aufruf eines 1Password-Kontos hält die Aufrufe der anderen Konten auf
+bezug: '#198'
+schluessel: '#198/sdk-kern-sperre'
+lauf: '2.2'
+branch: fix/198-onepassword-reconnect
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

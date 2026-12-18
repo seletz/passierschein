@@ -53,6 +53,26 @@
 // that fails (bad token, no network), the call fails, and the backend
 // tries again at the first call after RetryAfter. So the daemon runs and
 // says why it does not deliver, and a38 doctor shows the state.
+//
+// A client can die while the daemon runs (issue 198). The SDK signs in
+// again by itself when its session ends. If the network is gone in that
+// moment, or a time limit cuts off the call, the core of the SDK keeps an
+// internal lock for ever, and each later call of this client fails. Only a
+// new client helps. So the backend replaces the client (D94). What happens
+// after a failed call depends on the class of the error:
+//
+//   - authentication, sdk_core: the client is of no more use. The backend
+//     drops it at once. Until the next sign-in is allowed, each call ends
+//     with the last error and does not reach 1Password.
+//   - network, timeout, unknown, and a request that its caller ended: the
+//     client can be dead or can recover. The next call signs in with a new
+//     client if that is allowed; until then, and if the sign-in fails, the
+//     old client stays in use.
+//   - each other class (not_found, rate_limit, input, integration_info,
+//     platform): the client works, or a new one cannot help. It stays.
+//
+// The backend signs in at most once per RetryAfter. So a rejected token
+// stays locked and causes no loop of sign-ins.
 package onepassword
 
 import (
@@ -121,13 +141,20 @@ type Backend struct {
 	now     func() time.Time
 	connect connectFunc
 
-	// connMu serializes the building of the client.
-	connMu  sync.Mutex
-	api     api
-	lastErr error
-	nextTry time.Time
+	// connMu serializes the building of the client. Take it before mu.
+	connMu sync.Mutex
 
-	mu        sync.Mutex
+	// mu protects the fields below. No code holds it during an SDK call.
+	mu sync.Mutex
+	// api is the client of the SDK; nil if there is none.
+	api api
+	// suspect says that a call of api failed in a way that can come from
+	// a dead client. The backend replaces api as soon as nextTry allows it.
+	suspect bool
+	// lastErr is the reason why there is no client.
+	lastErr error
+	// nextTry is the time of the next sign-in that is allowed.
+	nextTry   time.Time
 	vaultPins map[string]string
 	pins      map[protocol.Reference]ids
 }
@@ -224,6 +251,9 @@ const (
 	classIntegration = "integration_info"
 	// classInput: the SDK reports other invalid input of a38.
 	classInput = "input"
+	// classCore: the WebAssembly core of the SDK stopped the call. The
+	// client of the SDK is dead; only a new client helps (issue 198).
+	classCore = "sdk_core"
 )
 
 // maxIntegrationVersion is the longest integration version that the SDK
@@ -291,6 +321,18 @@ func notFound(op, text string) error {
 	return &Error{Op: op, Class: classNotFound, Text: text, Kind: backend.ErrNotFound}
 }
 
+// sdkMessage returns the message of an SDK error in lower case, without the
+// stack trace that the WebAssembly runtime appends. The trace holds names
+// of functions such as "authenticate_session"; they say nothing about the
+// cause (issue 198).
+func sdkMessage(err error) string {
+	msg := strings.ToLower(err.Error())
+	for _, end := range []string{"(recovered by wazero)", "wasm stack trace:"} {
+		msg, _, _ = strings.Cut(msg, end)
+	}
+	return msg
+}
+
 // classify turns an error of the SDK into an *Error. It reads the text of
 // the SDK error to find the class, and drops the text. The SDK has typed
 // errors only for the rate limit; the other classes depend on the words
@@ -302,10 +344,10 @@ func classify(op string, err error) *Error {
 	if errors.Is(err, errNotAvailable) {
 		return &Error{Op: op, Class: classPlatform, Text: errNotAvailable.Error(), Kind: backend.ErrUnavailable}
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	msg := sdkMessage(err)
+	if errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "context deadline exceeded") {
 		return &Error{Op: op, Class: classTimeout, Text: "1Password did not answer within the time limit", Kind: backend.ErrUnavailable}
 	}
-	msg := strings.ToLower(err.Error())
 	has := func(words ...string) bool {
 		for _, w := range words {
 			if strings.Contains(msg, w) {
@@ -315,6 +357,8 @@ func classify(op string, err error) *Error {
 		return false
 	}
 	switch {
+	case has("wasm error"):
+		return &Error{Op: op, Class: classCore, Text: "the client of the 1Password SDK stopped working; the daemon connects again by itself", Kind: backend.ErrUnavailable, hint: hintOf(msg)}
 	case has("integration name", "integration version"):
 		return &Error{Op: op, Class: classIntegration, Text: "the 1Password SDK rejects the integration name or version that a38 sends; this is a fault of a38, report it", Kind: backend.ErrUnavailable, hint: hintOf(msg)}
 	case has("unauthorized", "unauthenticated", "authenticat", "service account token", "invalid token",
@@ -340,31 +384,90 @@ func (b *Backend) fail(e *Error) error {
 	return e
 }
 
-// client returns the client of the SDK. It builds the client at the first
-// call and after a failure at most once per retry interval.
+// client returns the client of the SDK. It signs in with a new client if
+// there is none or if the client is suspect, at most once per retry
+// interval.
 func (b *Backend) client(ctx context.Context) (api, error) {
 	b.connMu.Lock()
 	defer b.connMu.Unlock()
-	if b.api != nil {
-		return b.api, nil
+	b.mu.Lock()
+	old, wait := b.api, b.now().Before(b.nextTry)
+	if old != nil && (!b.suspect || wait) {
+		b.mu.Unlock()
+		return old, nil
 	}
-	if b.lastErr != nil && b.now().Before(b.nextTry) {
+	if b.lastErr != nil && wait {
+		defer b.mu.Unlock()
 		return nil, b.lastErr
 	}
+	b.nextTry = b.now().Add(b.retry)
+	b.mu.Unlock()
+
 	a, err := guard(ctx, b.timeout, func(ctx context.Context) (api, error) {
 		return b.connect(ctx, b.token, b.version)
 	})
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.nextTry = b.now().Add(b.retry)
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+		e := classify("connect", err)
+		b.lastErr = b.fail(e)
+		if afterFailure(e.Class) == dropClient {
+			b.api, b.suspect = nil, false
 		}
-		b.lastErr = b.fail(classify("connect", err))
-		b.nextTry = b.now().Add(b.retry)
 		return nil, b.lastErr
 	}
-	b.api, b.lastErr = a, nil
-	b.log.Info("the 1password backend is connected")
+	b.api, b.suspect, b.lastErr = a, false, nil
+	if old != nil {
+		b.log.Info("the 1password backend is connected again")
+	} else {
+		b.log.Info("the 1password backend is connected")
+	}
 	return a, nil
+}
+
+// clientAction says what happens to the client after a failed call.
+type clientAction int
+
+const (
+	// keepClient: the failure says nothing against the client.
+	keepClient clientAction = iota
+	// suspectClient: the client can be dead or can recover.
+	suspectClient
+	// dropClient: the client is of no more use.
+	dropClient
+)
+
+// afterFailure returns the action for the class of a failed call. The
+// package comment gives the reasons.
+func afterFailure(class string) clientAction {
+	switch class {
+	case classAuth, classCore:
+		return dropClient
+	case classNetwork, classTimeout, classUnknown:
+		return suspectClient
+	}
+	return keepClient
+}
+
+// release applies the action to the client a of a failed call. err is the
+// answer of the calls that find no client. A late failure of an old client
+// does not change the new one.
+func (b *Backend) release(a api, action clientAction, err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.api != a {
+		return
+	}
+	switch action {
+	case suspectClient:
+		b.suspect = true
+	case dropClient:
+		b.api, b.suspect, b.lastErr = nil, false, err
+	}
 }
 
 // guard runs f with a time limit. It returns at the time limit also if f
@@ -409,9 +512,13 @@ func call[T any](ctx context.Context, b *Backend, op string, f func(context.Cont
 	v, err := guard(ctx, b.timeout, func(ctx context.Context) (T, error) { return f(ctx, a) })
 	if err != nil {
 		if ctx.Err() != nil {
+			// The end of the request cut off the call in the core.
+			b.release(a, suspectClient, nil)
 			return zero, ctx.Err()
 		}
-		return zero, b.fail(classify(op, err))
+		e := classify(op, err)
+		b.release(a, afterFailure(e.Class), e)
+		return zero, b.fail(e)
 	}
 	return v, nil
 }
