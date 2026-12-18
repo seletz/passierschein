@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 )
 
@@ -29,20 +28,23 @@ type Identify func(*http.Request) (Node, bool)
 // of each request, so a removed device gets no further answer, also on an
 // open connection (D120). It has no admin command (D44) and no message of
 // the agent protocol (D85).
-func Handler(d *Desk, identify Identify, log *slog.Logger) http.Handler {
-	if log == nil {
-		log = slog.New(slog.DiscardHandler)
+//
+// Handler calls refused for each message that it does not accept. A node can
+// send messages in a loop: the caller limits its log.
+func Handler(d *Desk, identify Identify, refused func(n Node, reason error)) http.Handler {
+	if refused == nil {
+		refused = func(Node, error) {}
 	}
 	// listed serves a call for a confirmed device only.
 	listed := http.NewServeMux()
 	listed.HandleFunc("POST /v1/challenge", func(w http.ResponseWriter, r *http.Request) {
 		c, err := d.Challenge(node(r).ID)
-		answer(w, r, log, c, err)
+		answer(w, r, refused, c, err)
 	})
 	listed.HandleFunc("POST /v1/pending", func(w http.ResponseWriter, r *http.Request) {
 		var in Signed
 		if err := read(w, r, &in); err != nil {
-			fail(w, r, log, err)
+			fail(w, r, refused, err)
 			return
 		}
 		s, err := d.Pending(node(r).ID, in)
@@ -50,16 +52,16 @@ func Handler(d *Desk, identify Identify, log *slog.Logger) http.Handler {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		answer(w, r, log, s, err)
+		answer(w, r, refused, s, err)
 	})
 	listed.HandleFunc("POST /v1/requests/{id}/decision", func(w http.ResponseWriter, r *http.Request) {
 		var in Signed
 		if err := read(w, r, &in); err != nil {
-			fail(w, r, log, err)
+			fail(w, r, refused, err)
 			return
 		}
 		res, err := d.Decide(node(r).ID, r.PathValue("id"), in)
-		answer(w, r, log, res, err)
+		answer(w, r, refused, res, err)
 	})
 	listed.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		write(w, http.StatusNotFound, errorBody{codeNotFound})
@@ -68,7 +70,7 @@ func Handler(d *Desk, identify Identify, log *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, ok := identify(r)
 		if !ok {
-			write(w, http.StatusForbidden, errorBody{codeRejected})
+			reject(w)
 			return
 		}
 		r = withNode(r, n)
@@ -79,18 +81,24 @@ func Handler(d *Desk, identify Identify, log *slog.Logger) http.Handler {
 		case d.Listed(n.ID) || !enrol || !d.EnrolOpen():
 			// One answer for each case: an unknown node does not learn if a
 			// window is open. A device never enrols another device (D108).
-			log.Warn("request of a node on the approval rejected", "node_id", n.ID, "reason", ErrRejected)
-			write(w, http.StatusForbidden, errorBody{codeRejected})
+			refused(n, ErrRejected)
+			reject(w)
 		default:
 			var in EnrolRequest
 			if err := read(w, r, &in); err != nil {
-				fail(w, r, log, err)
+				fail(w, r, refused, err)
 				return
 			}
 			s, err := d.Enrol(n, in)
-			answer(w, r, log, s, err)
+			answer(w, r, refused, s, err)
 		}
 	})
+}
+
+// reject answers a node that is not a device, and ends its connection.
+func reject(w http.ResponseWriter) {
+	w.Header().Set("Connection", "close")
+	write(w, http.StatusForbidden, errorBody{codeRejected})
 }
 
 // read decodes the body of a request.
@@ -107,17 +115,17 @@ type errorBody struct {
 }
 
 // answer writes the result of a call or its error.
-func answer(w http.ResponseWriter, r *http.Request, log *slog.Logger, v any, err error) {
+func answer(w http.ResponseWriter, r *http.Request, refused func(Node, error), v any, err error) {
 	if err != nil {
-		fail(w, r, log, err)
+		fail(w, r, refused, err)
 		return
 	}
 	write(w, http.StatusOK, v)
 }
 
-// fail writes the code of an error. The log names the reason.
-func fail(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
-	log.Warn("message of a device refused", "node_id", node(r).ID, "reason", err)
+// fail writes the code of an error. Only refused gets the reason.
+func fail(w http.ResponseWriter, r *http.Request, refused func(Node, error), err error) {
+	refused(node(r), err)
 	status, code := codeOf(err)
 	write(w, status, errorBody{code})
 }
