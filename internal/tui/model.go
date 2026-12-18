@@ -248,6 +248,9 @@ func matchText(e audit.Entry, q string) bool {
 	for _, r := range e.References {
 		fields = append(fields, r.String())
 	}
+	if d := e.Device; d != nil {
+		fields = append(fields, d.Name, d.NodeID, d.KeyFingerprint)
+	}
 	for _, f := range fields {
 		if strings.Contains(strings.ToLower(f), q) {
 			return true

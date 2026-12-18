@@ -1,0 +1,9 @@
+id: G76
+zustand: eingeloest
+titel: Ab wann die Frist von fünf Minuten für ein Gerät gilt, widerspricht sich
+bezug: '#223'
+schluessel: '#223/frist-geraet'
+lauf: '2.3'
+branch: feat/223-geraet-4-freigabe
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

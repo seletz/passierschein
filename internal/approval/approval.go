@@ -17,6 +17,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
@@ -29,6 +30,11 @@ const Version = 1
 // DefaultTimeout is the time after which an approval request without a
 // decision expires. The expiry counts as a denial with the code timeout.
 const DefaultTimeout = 2 * time.Minute
+
+// DeviceTimeout is the same time for a request that a device may approve.
+// D113 plans five minutes, but only after the time limit of the MCP clients
+// is known (G63, G36). Until then it is the same time.
+const DeviceTimeout = DefaultTimeout
 
 // The range of Request.TimeoutSeconds that the approval app accepts. The app
 // has the same limits in Swift (app/Sources/A38ApprovalCore, the check of
@@ -218,12 +224,20 @@ type Decision struct {
 	Error *DecisionError `json:"error,omitempty"`
 	// ElapsedMS is the time from the start of the UI to the decision.
 	ElapsedMS int64 `json:"elapsed_ms"`
+	// Device says where the human decided (D119). Only the daemon sets it,
+	// after it checked the signature of a device. It is not part of the
+	// JSON: no UI can claim it. It is nil without the approval on a device.
+	Device *audit.Device `json:"-"`
 }
+
+// PolicyDevice is the policy of a decision with a valid signature of a
+// confirmed device (D106). It counts only together with Decision.Device.
+const PolicyDevice = "device"
 
 // AuthResult says how the human confirmed an approval.
 type AuthResult struct {
 	// Policy is "biometrics", "biometrics_or_companion", "owner" or
-	// "skipped".
+	// "skipped", or [PolicyDevice] for a decision of a device.
 	Policy string `json:"policy"`
 	// OK reports whether the authentication passed.
 	OK bool `json:"ok"`

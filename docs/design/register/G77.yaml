@@ -1,0 +1,9 @@
+id: G77
+zustand: eingeloest
+titel: Ob ein Gerät noch freigibt, wenn das Popup am Mac scheitert, ist offen
+bezug: '#223'
+schluessel: '#223/popup-scheitert'
+lauf: '2.3'
+branch: feat/223-geraet-4-freigabe
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

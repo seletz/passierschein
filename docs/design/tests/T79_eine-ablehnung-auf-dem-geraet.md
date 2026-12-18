@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 14
 headless: true
 status: aktiv
-umsetzung: teilweise
+umsetzung: vorhanden
 beweist: [F35, D107, D123]
 ---
 # T79 — Eine Ablehnung auf dem Gerät braucht eine gültige Signatur und liefert nichts aus

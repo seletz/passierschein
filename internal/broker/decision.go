@@ -2,6 +2,7 @@ package broker
 
 import (
 	"github.com/seletz/passierschein/internal/approval"
+	"github.com/seletz/passierschein/internal/audit"
 )
 
 // authSkipped is the policy that a faked UI reports.
@@ -62,6 +63,11 @@ func checkApproval(req approval.Request, d approval.Decision, authRequired bool)
 	}
 	if authRequired && (d.Auth == nil || d.Auth.Policy == authSkipped) {
 		return invalidDecision("the decision has no authentication of the human")
+	}
+	// Only the daemon itself sets Device, after the check of the signature.
+	onDevice := d.Device != nil && d.Device.DecidedVia == audit.DecidedDevice
+	if onDevice != (d.Auth != nil && d.Auth.Policy == approval.PolicyDevice) {
+		return invalidDecision("the decision of a device and its authentication do not fit")
 	}
 	if len(d.ApprovedCredentialIDs) == 0 {
 		return verdict{outcome: approval.OutcomeDenied}

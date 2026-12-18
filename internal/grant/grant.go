@@ -45,6 +45,9 @@ type Grant struct {
 	// Command is the approved command of a grant of the exec way. The
 	// binding says which of its fields a command must repeat.
 	Command Command
+	// Device is the fingerprint of the device that approved the grant. It
+	// is empty for an approval on the Mac.
+	Device string
 }
 
 // Command is the part of a command of the exec way that a binding

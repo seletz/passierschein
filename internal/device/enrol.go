@@ -155,7 +155,7 @@ func enrolProof(code, key, plainKey []byte) []byte {
 func (d *Desk) EnrolOpen() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.window != nil && !passed(d.clock.Now(), d.window.expires)
+	return d.window != nil && !clock.Passed(d.clock.Now(), d.window.expires)
 }
 
 // Enrol handles the message of a device that enrols. It is the only call
@@ -166,7 +166,7 @@ func (d *Desk) EnrolOpen() bool {
 func (d *Desk) Enrol(n Node, r EnrolRequest) (Signed, error) {
 	d.mu.Lock()
 	w := d.window
-	if w == nil || passed(d.clock.Now(), w.expires) {
+	if w == nil || clock.Passed(d.clock.Now(), w.expires) {
 		d.mu.Unlock()
 		return Signed{}, ErrEnrolClosed
 	}
@@ -313,7 +313,7 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 	dev := reg.device
 	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
 	naming, err := d.ui.Confirm(ctx, Candidate{Fingerprint: fp, ClaimedName: reg.claimed})
-	if ctx.Err() != nil || passed(d.clock.Now(), expires) {
+	if ctx.Err() != nil || clock.Passed(d.clock.Now(), expires) {
 		return config.Device{}, ErrEnrolExpired
 	}
 	if err != nil {
