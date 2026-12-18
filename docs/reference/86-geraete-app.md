@@ -114,6 +114,8 @@ Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wi
 - Ändern sich Fakten, Angaben oder Frist, baut die App die Karte neu. Auswahl und Halten beginnen von vorn.
 - Nach `204` zeigt die App „No longer waits“. „Already decided“ und „Expired“ zeigt sie nach dem passenden Code auf eine Entscheidung. „Expired“ zeigt sie auch, wenn ihre eigene Uhr die Frist erreicht.
 - `rejected` nennt keinen Grund. Scheitert schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung; ein bestätigtes Gerät gilt als entfernt.
+- Bei der Aufnahme ergeben ein falscher Code und ein geschlossenes Fenster dieselbe Antwort `rejected`. Die App nennt deshalb alle möglichen Gründe in einem Satz.
+- Nach `rejected` beendet der Daemon die Verbindung. Die App öffnet für die nächste Nachricht eine neue.
 - Ein unbekanntes Feld der Anfrage ist ein Fehler. Die App zeigt dann keine Fakten.
 
 ## Mitteilung

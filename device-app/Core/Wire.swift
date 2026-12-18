@@ -25,12 +25,11 @@ enum Path {
 /// Why the daemon refused a message. `rejected` does not tell the reason: an
 /// unconfirmed device, a removed one and a wrong binding get the same code.
 enum Refusal: Equatable, Sendable {
-    case rejected, enrolmentClosed, invalidRequest, notFound, decided, expired, unavailable, unknown
+    case rejected, invalidRequest, notFound, decided, expired, unavailable, unknown
 
     init(code: String?) {
         switch code {
         case "rejected": self = .rejected
-        case "enrolment_closed": self = .enrolmentClosed
         case "invalid_request": self = .invalidRequest
         case "not_found": self = .notFound
         case "decided": self = .decided

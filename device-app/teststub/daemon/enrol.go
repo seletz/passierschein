@@ -107,7 +107,15 @@ func (b *Broker) Enrol(r EnrolRequest) (Signed, error) {
 	if w == nil || !b.now().Before(w.expires) {
 		return Signed{}, ErrNoWindow
 	}
-	b.window = nil // the first message uses up the window
+	want, err := EnrolProof(b32.EncodeToString(w.code), r.Key, r.PlainKey)
+	if err != nil {
+		return Signed{}, err
+	}
+	// A caller without the code does not close the window (gap G82).
+	if !hmac.Equal(want, r.Proof) {
+		return Signed{}, ErrProof
+	}
+	b.window = nil // the right proof uses up the code
 	for _, k := range [][]byte{r.Key, r.PlainKey} {
 		if _, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), k); err != nil {
 			return Signed{}, ErrDeviceKey
@@ -115,13 +123,6 @@ func (b *Broker) Enrol(r EnrolRequest) (Signed, error) {
 	}
 	if bytes.Equal(r.Key, r.PlainKey) {
 		return Signed{}, ErrDeviceKey
-	}
-	want, err := EnrolProof(b32.EncodeToString(w.code), r.Key, r.PlainKey)
-	if err != nil {
-		return Signed{}, err
-	}
-	if !hmac.Equal(want, r.Proof) {
-		return Signed{}, ErrProof
 	}
 	fp := DeviceFingerprint(r.Key, r.PlainKey)
 	if b.devices[fp] == nil {

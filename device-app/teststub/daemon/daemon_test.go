@@ -221,11 +221,59 @@ func TestErrorCodes(t *testing.T) {
 	defer srv.Close()
 	p.url = srv.URL
 	p.post("/v1/challenge", struct{}{}, "403 rejected", nil)
-	p.post("/v1/enrol", EnrolRequest{}, "403 enrolment_closed", nil)
-	if _, err := b.OpenEnrolment(srv.URL); err != nil {
+}
+
+// A caller without the code gets one answer for everything, so it does not
+// learn if a window is open (gap G82).
+func TestEachRefusedEnrolmentLooksTheSame(t *testing.T) {
+	p := newPhone(t) // It used the first window.
+	good := func(code string) EnrolRequest {
+		t.Helper()
+		proof, err := EnrolProof(code, public(t, p.key), public(t, p.plain))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return EnrolRequest{Key: public(t, p.key), PlainKey: public(t, p.plain), Proof: proof}
+	}
+	refused := func(when string) {
+		t.Helper()
+		for _, m := range []any{EnrolRequest{}, good("AAAQEAYEAUDAOCAJBIFQYDIOB4"), map[string]any{"note": 1}} {
+			t.Log(when)
+			p.post("/v1/enrol", m, "403 rejected", nil)
+		}
+	}
+	refused("no window")
+	qr, err := p.b.OpenEnrolment(p.url)
+	if err != nil {
 		t.Fatal(err)
 	}
-	p.post("/v1/enrol", EnrolRequest{Key: public(t, p.key), PlainKey: public(t, p.plain)}, "403 rejected", nil)
-	// The first message uses up the window.
-	p.post("/v1/enrol", EnrolRequest{}, "403 enrolment_closed", nil)
+	refused("open window")
+	// A message without the proof does not close the window; the right one
+	// uses it up.
+	p.post("/v1/enrol", good(qr.Code), "", nil)
+	p.post("/v1/enrol", good(qr.Code), "403 rejected", nil)
+}
+
+// Only a rejection ends the connection.
+func TestARejectionEndsTheConnection(t *testing.T) {
+	p := newPhone(t)
+	for _, c := range []struct {
+		path, body string
+		ends       bool
+	}{
+		{"/v1/challenge", "{}", false},
+		{"/v1/enrol", "{}", true},
+		{"/v1/pending", `{"payload":"","signature":""}`, true},
+		{"/v1/pending", `{"note":1}`, false},
+		{"/v1/status", "{}", false},
+	} {
+		resp, err := http.Post(p.url+c.path, "application/json", bytes.NewReader([]byte(c.body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if resp.Close != c.ends {
+			t.Errorf("%s %s: the connection ends = %v, want %v", c.path, c.body, resp.Close, c.ends)
+		}
+	}
 }

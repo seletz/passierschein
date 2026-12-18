@@ -21,7 +21,8 @@ func (b *Broker) Handler(onEnrol func(fp string), onDecision func(Request, error
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/enrol", func(w http.ResponseWriter, r *http.Request) {
 		var in EnrolRequest
-		if !read(w, r, &in) {
+		// A wrong format gets the same answer as a wrong code (gap G82).
+		if !readOr(w, r, &in, ErrProof) {
 			return
 		}
 		s, err := b.Enrol(in)
@@ -83,13 +84,16 @@ func (b *Broker) caller() string {
 	return ""
 }
 
-func read(w http.ResponseWriter, r *http.Request, v any) bool {
+func read(w http.ResponseWriter, r *http.Request, v any) bool { return readOr(w, r, v, ErrFormat) }
+
+// readOr answers with the given error if the message has not the format.
+func readOr(w http.ResponseWriter, r *http.Request, v any, wrong error) bool {
 	p, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 	if err == nil {
 		err = strictJSON(p, v)
 	}
 	if err != nil {
-		fail(w, ErrFormat)
+		fail(w, wrong)
 		return false
 	}
 	return true
@@ -102,18 +106,18 @@ func reply(w http.ResponseWriter, v any) {
 }
 
 // fail writes the code of an error. Each error without its own code is
-// "rejected", so the answer does not tell the reason.
+// "rejected", so the answer does not tell the reason. A rejection ends the
+// connection.
 func fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrFormat):
 		refuse(w, http.StatusBadRequest, "invalid_request")
-	case errors.Is(err, ErrNoWindow):
-		refuse(w, http.StatusForbidden, "enrolment_closed")
 	case errors.Is(err, ErrDecided):
 		refuse(w, http.StatusConflict, "decided")
 	case errors.Is(err, ErrExpired):
 		refuse(w, http.StatusConflict, "expired")
 	default:
+		w.Header().Set("Connection", "close")
 		refuse(w, http.StatusForbidden, "rejected")
 	}
 }

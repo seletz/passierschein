@@ -98,9 +98,14 @@ struct WireTests {
         }
     }
 
-    @Test(arguments: ["rejected", "enrolment_closed", "invalid_request", "not_found", "decided", "expired", "unavailable"])
+    @Test(arguments: ["rejected", "invalid_request", "not_found", "decided", "expired", "unavailable"])
     func eachCodeHasAMeaning(code: String) {
         #expect(Refusal(code: code) != .unknown)
+    }
+
+    /// The enrolment has no code of its own.
+    @Test func theOldCodeOfTheEnrolmentIsGone() {
+        #expect(Refusal(code: "enrolment_closed") == .unknown)
     }
 
     @Test func base32RefusesOtherCharacters() {
