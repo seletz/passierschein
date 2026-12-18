@@ -169,3 +169,32 @@ func TestEnvironmentRefused(t *testing.T) {
 		})
 	}
 }
+
+// D86: a killed join cannot remove its temporary directory, which holds a
+// node key. The next join removes it. It does not touch the directory of a
+// join that can still run, or another directory.
+func TestJoinRemovesOldTemporaryDirectory(t *testing.T) {
+	tn := tailnettest.Start(t, joinKey)
+	parent := filepath.Join(t.TempDir(), "worlds")
+	old := time.Now().Add(-2 * time.Hour)
+	for name, when := range map[string]time.Time{".join-alt": old, ".join-neu": time.Now(), "welt-b": old} {
+		dir := filepath.Join(parent, name)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "tailscaled.state"), []byte("beispiel"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(dir, when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := tailnet.Join(tailnettest.Context(t), joinOptions(tn, filepath.Join(parent, "welt-a"), joinKey)); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{".join-alt": false, ".join-neu": true, "welt-b": true, "welt-a": true} {
+		if _, err := os.Stat(filepath.Join(parent, name)); (err == nil) != want {
+			t.Errorf("%s exists = %v, want %v", name, err == nil, want)
+		}
+	}
+}
