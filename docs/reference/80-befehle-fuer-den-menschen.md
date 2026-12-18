@@ -342,6 +342,33 @@ Eine VM erreicht nur Vaults der Umgebung dev, auch wenn die Welt test oder prod 
 
 Anleitung: [Einer Welt beitreten](../how-to/32-welt-beitreten.md).
 
+## a38 device
+
+Ein Gerät ist ein iPhone oder iPad des Menschen, das Anfragen freigibt ({{ ref("D98") }}).
+Der Daemon hat dafür einen eigenen Knoten `a38-freigabe` in einem eigenen Tailnet ({{ ref("D105") }}).
+Dieses Tailnet ist keine Welt. Es hat keine VM.
+Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D131") }}).
+
+!!! warning "Im Aufbau"
+    Der Knoten prüft die Herkunft jeder Verbindung. Aufnahme, Abholen und Entscheidung folgen.
+
+| Aufruf | Wirkung |
+|---|---|
+| `a38 device join [--config <datei>]` | Tritt dem Tailnet der Freigabe einmal bei. Liest den Auth-Key von stdin wie `a38 world join`. Überschreibt keinen Zustand. |
+| `a38 device status [--config <datei>] [--json]` | Zeigt Zustand, Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn der Knoten nicht beigetreten ist. |
+
+Der Knoten nimmt nur Geräte aus der Liste `device_approval.devices` an.
+Er weist geteilte Knoten, VMs, Daemons und den Assistenten ab.
+Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
+
+| Schlüssel | Standard | Regel |
+|---|---|---|
+| `paths.device_dir` | `$XDG_STATE_HOME/a38/device-approval`, ohne die Variable `~/.local/state/a38/device-approval` | Zustand der Freigabe auf dem Gerät. Er enthält den privaten Schlüssel des Knotens. |
+| `device_approval` | fehlt | Schaltet den Knoten ein. `{}` nimmt die Standardwerte. |
+| `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
+| `device_approval.environments` | `[dev]` | Umgebungen, die ein Gerät freigibt. Nur `dev` ist möglich ({{ ref("D115") }}). |
+| `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
+
 ## a38 fault
 
 Der Befehl bedient die globale Sperre der Auslieferung (siehe [Störung finden und beheben](../how-to/24-stoerung-finden-und-beheben.md)).

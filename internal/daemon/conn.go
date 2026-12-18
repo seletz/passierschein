@@ -348,6 +348,7 @@ func (s *Server) adminRequest(ctx context.Context, msg protocol.Message) protoco
 			r.Sessions = s.reg.count()
 			r.DaemonVersion = version.Version
 			r.Worlds = s.worldStatus(ctx)
+			r.DeviceNode = s.deviceStatus(ctx)
 		}
 		return result(id, r, r != nil, perr)
 	case *protocol.VMsList:

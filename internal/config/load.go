@@ -46,9 +46,11 @@ type rawFile struct {
 		AuditFile yaml.Node `yaml:"audit_file"`
 		UIApp     yaml.Node `yaml:"ui_app"`
 		WorldsDir yaml.Node `yaml:"worlds_dir"`
+		DeviceDir yaml.Node `yaml:"device_dir"`
 	} `yaml:"paths"`
-	Worlds  []rawWorld `yaml:"worlds"`
-	Backend struct {
+	DeviceApproval *rawDeviceApproval `yaml:"device_approval"`
+	Worlds         []rawWorld         `yaml:"worlds"`
+	Backend        struct {
 		OnePassword rawOnePassword `yaml:"onepassword"`
 	} `yaml:"backend"`
 }
@@ -155,6 +157,8 @@ func Parse(data []byte) (*Config, error) {
 	cfg.Paths.AuditFile = pathValue(raw.Paths.AuditFile, DefaultAuditFile, "paths.audit_file", fail)
 	cfg.Paths.WorldsDir = pathValue(raw.Paths.WorldsDir, DefaultWorldsDir, "paths.worlds_dir", fail)
 	cfg.Worlds = parseWorlds(raw.Worlds, cfg, fail)
+	cfg.Paths.DeviceDir = pathValue(raw.Paths.DeviceDir, DefaultDeviceDir, "paths.device_dir", fail)
+	cfg.DeviceApproval = parseDeviceApproval(hasKey(data, "device_approval"), raw.DeviceApproval, fail)
 	// An empty UIApp means: search next to the a38 binary.
 	cfg.Paths.UIApp = pathValue(raw.Paths.UIApp, func() (string, error) { return "", nil }, "paths.ui_app", fail)
 	if cfg.Paths.SocketDir != "" && len(cfg.AgentSocket()) > maxSocketPath {
@@ -165,6 +169,17 @@ func Parse(data []byte) (*Config, error) {
 		return nil, errors.Join(findings...)
 	}
 	return cfg, nil
+}
+
+// hasKey reports whether the file has the top-level key, also with an empty
+// value.
+func hasKey(data []byte, key string) bool {
+	var top map[string]yaml.Node
+	if yaml.Unmarshal(data, &top) != nil {
+		return false
+	}
+	_, ok := top[key]
+	return ok
 }
 
 // parseVaults checks the vault list.

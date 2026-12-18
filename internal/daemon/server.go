@@ -13,6 +13,7 @@ import (
 
 	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/device"
 )
 
 // acceptRetry is the pause after a failed accept, for example when the
@@ -38,6 +39,12 @@ type Options struct {
 	// Worlds lists the nodes of the daemon in the worlds (D81). It can be
 	// empty.
 	Worlds []World
+	// DeviceNode is the node of the approval on a device (D105), and Devices
+	// holds its state. Both are nil if the configuration has no section
+	// device_approval. The node is no world: it takes no request of an
+	// agent.
+	DeviceNode World
+	Devices    *device.Desk
 	// ConfigPath is the configuration file, and ConfigData is its content
 	// as read for Config. The daemon writes an admitted VM into the file
 	// (D91). Without a path, it admits no VM.
@@ -58,6 +65,10 @@ type Server struct {
 	admin AdminHandler
 	// worlds are the nodes of the daemon. The server closes them at its end.
 	worlds []World
+	// deviceNode is the node of the approval, or nil. The server closes it
+	// at its end.
+	deviceNode World
+	devices    *device.Desk
 	// vms holds the admitted and the waiting VMs.
 	vms   *admission
 	log   *slog.Logger
@@ -81,17 +92,22 @@ func New(opts Options) (*Server, error) {
 	if opts.Config == nil || opts.Agent == nil || opts.Admin == nil {
 		return nil, errors.New("daemon: the configuration and both handlers are necessary")
 	}
+	if (opts.DeviceNode == nil) != (opts.Devices == nil) {
+		return nil, errors.New("daemon: the node of the approval and its state are necessary together")
+	}
 	s := &Server{
-		cfg:      opts.Config,
-		agent:    opts.Agent,
-		admin:    opts.Admin,
-		worlds:   opts.Worlds,
-		vms:      newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
-		log:      opts.Logger,
-		clock:    opts.Clock,
-		reg:      newRegistry(),
-		readPeer: readPeer,
-		conns:    map[net.Conn]struct{}{},
+		deviceNode: opts.DeviceNode,
+		devices:    opts.Devices,
+		cfg:        opts.Config,
+		agent:      opts.Agent,
+		admin:      opts.Admin,
+		worlds:     opts.Worlds,
+		vms:        newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
+		log:        opts.Logger,
+		clock:      opts.Clock,
+		reg:        newRegistry(),
+		readPeer:   readPeer,
+		conns:      map[net.Conn]struct{}{},
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -173,6 +189,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	})
 	for _, w := range s.worlds {
 		accepts.Go(func() { s.serveWorld(ctx, w) })
+	}
+	if s.deviceNode != nil {
+		accepts.Go(func() { s.serveDevices(ctx) })
 	}
 
 	<-ctx.Done()

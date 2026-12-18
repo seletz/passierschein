@@ -142,7 +142,7 @@ func runWorldJoin(args []string, stdout, stderr io.Writer, deps worldDeps) int {
 		return exitFailure
 	}
 
-	raw, err := readJoinKey(world.Name, deps)
+	raw, err := readJoinKey("the world "+world.Name, deps)
 	if err != nil {
 		say("%v; the world is not joined", err)
 		return exitFailure
@@ -179,11 +179,11 @@ func worldNames(cfg *config.Config) string {
 
 // readJoinKey reads the key from the terminal without echo, or one line
 // from a pipe. An error never holds a part of the key.
-func readJoinKey(world string, deps worldDeps) ([]byte, error) {
+func readJoinKey(target string, deps worldDeps) ([]byte, error) {
 	var raw []byte
 	var err error
 	if deps.readSecret != nil {
-		raw, err = deps.readSecret(fmt.Sprintf("Paste the auth key of the tailnet for the world %s (no echo), then press Return: ", world))
+		raw, err = deps.readSecret(fmt.Sprintf("Paste the auth key of the tailnet for %s (no echo), then press Return: ", target))
 	} else {
 		raw, err = io.ReadAll(io.LimitReader(deps.stdin, maxJoinKey+2))
 	}

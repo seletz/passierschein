@@ -124,13 +124,18 @@ func (s *Server) identify(ctx context.Context, w World, remoteAddr string) (Peer
 	return node, ""
 }
 
-// closeWorlds stops the node of each world. It ends their listeners.
+// closeWorlds stops the node of each world and the node of the approval. It
+// ends their listeners.
 func (s *Server) closeWorlds() {
 	var wg sync.WaitGroup
-	for _, w := range s.worlds {
+	nodes := slices.Clone(s.worlds)
+	if s.deviceNode != nil {
+		nodes = append(nodes, s.deviceNode)
+	}
+	for _, w := range nodes {
 		wg.Go(func() {
 			if err := w.Close(); err != nil {
-				s.log.Warn("cannot stop the node of a world", "world", w.World(), "error", err)
+				s.log.Warn("cannot stop a node", "node", w.World(), "error", err)
 			}
 		})
 	}
