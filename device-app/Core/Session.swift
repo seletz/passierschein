@@ -207,6 +207,17 @@ final class Session {
         phase = .idle
     }
 
+    /// The human tapped a notification. The next question brings the request;
+    /// the app only makes place for it.
+    func notificationOpened() {
+        switch phase {
+        case .ended(.unknown): break // The human must read this one.
+        case .ended: closeEnding()
+        case .trouble(.noConnection): retry()
+        default: break
+        }
+    }
+
     /// The time goes on. An expired request leaves the screen.
     func tick() {
         guard case .request(let model) = phase else { return }

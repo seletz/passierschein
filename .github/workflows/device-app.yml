@@ -16,6 +16,8 @@ on:
     # Keep the list of docs/reference/55-ci.md in step with it.
     paths:
       - "device-app/**"
+      # A unit test compares the keys of the notification with this page.
+      - "docs/reference/87-protokoll-des-geraets.md"
       - ".github/workflows/device-app.yml"
 
 permissions:

@@ -1,9 +1,20 @@
 // The app for iPhone and iPad: approval on an own device.
 import SwiftUI
+import UserNotifications
 
 @main
 struct DeviceApp: App {
-    @State private var session = DeviceApp.makeSession()
+    @State private var session: Session
+    /// The notification center does not keep its delegate.
+    private let notifications: NotificationHandler
+
+    init() {
+        let session = DeviceApp.makeSession()
+        _session = State(initialValue: session)
+        notifications = NotificationHandler { session.notificationOpened() }
+        // Before the launch ends, or the tap that starts the app is lost.
+        UNUserNotificationCenter.current().delegate = notifications
+    }
 
     var body: some Scene {
         WindowGroup { RootView(session: session) }

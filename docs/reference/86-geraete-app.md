@@ -116,12 +116,27 @@ Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wi
 - `rejected` nennt keinen Grund. Scheitert schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung; ein bestätigtes Gerät gilt als entfernt.
 - Ein unbekanntes Feld der Anfrage ist ein Fehler. Die App zeigt dann keine Fakten.
 
-Die App sendet kein `push_token` und verarbeitet keine Mitteilung.
-Das Design verlangt Text, Zahl und Welt oder Projekt ({{ ref("D111") }}, {{ ref("D135") }}). Das Protokoll nennt dafür noch keine Felder.
+## Mitteilung
+
+Der Daemon sendet den Schlüssel des Textes, die Zahl und den Namen ({{ ref("D111") }}, {{ ref("D135") }}).
+Die Sätze stehen deutsch und englisch in `App/Localizable.xcstrings`. iOS setzt Zahl und Namen ein.
+
+| Schlüssel | Englisch | Deutsch |
+|---|---|---|
+| `REQUEST_WAITS` | „A request waits.“, darunter der Name | „Eine Anfrage wartet.“, darunter der Name |
+| `REQUESTS_WAIT` | „2 requests wait.“, darunter der Name | „2 Anfragen warten.“, darunter der Name |
+
+- Die App liest nichts aus der Mitteilung. Zahl und Name sind nicht signiert.
+- Ein Tippen öffnet die App. Sie schließt das Ergebnis der letzten Anfrage und fragt den Daemon.
+- „Result not known“ bleibt stehen, bis der Mensch es schließt.
+- Eine offene App zeigt keine Mitteilung. Sie holt die Anfrage selbst ab.
+
+Ein Unit-Test vergleicht die Schlüssel mit der Seite „Protokoll des Geräts“. Er wird übersprungen, solange die Seite auf dem Branch fehlt.
+Die App meldet sich noch nicht für Mitteilungen an. Sie fragt nicht nach der Erlaubnis und sendet kein `push_token`.
 
 ## CI
 
-Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**` und von Hand.
+Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**`, an der Seite „Protokoll des Geräts“ und von Hand.
 Er führt `device-app:check` und `device-app:test` auf dem Runner `xcode-27` aus.
 Er hat kein Secret, signiert nichts und lädt nichts hoch.
 Die Tests mit eigenem Knoten laufen nur lokal. Sie brauchen einen Bau von TailscaleKit aus dem Quelltext.

@@ -43,6 +43,41 @@ struct SessionTests {
         }
     }
 
+    // MARK: Notification
+
+    /// The human taps the notification: the end of the last request must not
+    /// hide the new one.
+    @Test func aTapOnTheNotificationShowsTheWaitingRequest() async throws {
+        let (s, _) = try await withRequest()
+        daemon.waiting = nil
+        await s.step()
+        try #require(name(s) == "ended gone")
+        s.notificationOpened()
+        daemon.waiting = daemon.offer()
+        await s.step()
+        #expect(name(s).hasPrefix("request "))
+    }
+
+    /// The human must read that a result is not known. A tap does not close it.
+    @Test func aTapDoesNotHideAnUnknownResult() {
+        let s = Session(showing: .ended(.unknown))
+        s.notificationOpened()
+        #expect(name(s) == "ended unknown")
+    }
+
+    @Test func aTapTriesTheConnectionAgain() {
+        let s = Session(showing: .trouble(.noConnection))
+        s.notificationOpened()
+        #expect(name(s) == "connecting")
+    }
+
+    @Test func aTapChangesNoVisibleRequest() async throws {
+        let (s, model) = try await withRequest()
+        s.notificationOpened()
+        guard case .request(let now) = s.phase else { Issue.record("no request"); return }
+        #expect(now === model)
+    }
+
     // MARK: Enrolment
 
     // T75 (part of the app), step 7 and 10.
