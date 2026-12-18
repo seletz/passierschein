@@ -85,6 +85,7 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 	}
 	o := device.Options{
 		Key: key, Devices: cfg.DeviceApproval.Devices, Environments: cfg.DeviceApproval.Environments, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Logger: log,
+		PushTokens: filepath.Join(cfg.Paths.DeviceDir, "push-tokens.json"),
 		URL: func(ctx context.Context) string {
 			st := node.Status(ctx)
 			if st.Address == "" {
@@ -96,6 +97,8 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 	if approval.Mode(f.ui).Faked() {
 		o.UI, o.Faked = device.FakeEnrolUI{Dir: cfg.Paths.DeviceDir}, true
 	}
+	// No Notifier: where the APNs key lives is open (G68).
+	log.Info("the approval on a device sends no notice yet: the daemon has no key for the push service")
 	return device.New(o)
 }
 

@@ -44,7 +44,7 @@ Teilstände:
   {{ ref("D98") }} bis {{ ref("D123") }},
   {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }}, Features {{ ref("F33") }} bis
   {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T90") }}, Gaps
-  {{ ref("G63") }} bis {{ ref("G73") }}, {{ ref("G76") }} und {{ ref("G77") }}, Risiken {{ ref("RI20") }} bis
+  {{ ref("G63") }} bis {{ ref("G73") }}, {{ ref("G76") }} bis {{ ref("G78") }}, Risiken {{ ref("RI20") }} bis
   {{ ref("RI29") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert

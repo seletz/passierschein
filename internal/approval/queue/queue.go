@@ -138,6 +138,9 @@ func (q *Queue) Approve(ctx context.Context, req approval.Request) (approval.Dec
 		r.d.Device = nil
 		if q.devices != nil && (r.d.Outcome == approval.OutcomeApproved || r.d.Outcome == approval.OutcomeDenied) {
 			r.d.Device = &audit.Device{DecidedVia: audit.DecidedMac}
+			if ticket != nil {
+				r.d.Device.NoticeSentAt = ticket.NoticeSentAt()
+			}
 		}
 		return r.d, r.err
 	case d := <-onDevice:

@@ -247,11 +247,12 @@ func enrolmentFile(t *testing.T, dir string) (url, code string) {
 // a device enrols over the node of the approval. The configuration names it,
 // a real backend refuses it, and after the removal it is out at once.
 func TestServeEnrolment(t *testing.T) {
+	const pushToken = "a38a38a38a38" // invented
 	s := newDeviceSetup(t, "")
 	if code, _, errOut := s.join(worldKey); code != exitOK {
 		t.Fatal(errOut)
 	}
-	serveInTest(t, s.config, s.fakeFile)
+	log := serveInTest(t, s.config, s.fakeFile)
 	address := s.address(t)
 	phone := s.net.Node(t, "geraet-beispiel")
 
@@ -268,7 +269,7 @@ func TestServeEnrolment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := json.Marshal(device.EnrolRequest{Key: key, PlainKey: plain, Proof: proof})
+	body, err := json.Marshal(device.EnrolRequest{Key: key, PlainKey: plain, Proof: proof, PushToken: pushToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,6 +291,10 @@ func TestServeEnrolment(t *testing.T) {
 		t.Fatalf("devices of the configuration = %+v", d)
 	}
 	name := cfg.DeviceApproval.Devices[0].Name
+	tokens := filepath.Join(s.dir, "device-approval", "push-tokens.json")
+	if b, err := os.ReadFile(tokens); err != nil || !strings.Contains(string(b), pushToken) {
+		t.Errorf("the state of the daemon has no device token: %v", err)
+	}
 	var real bytes.Buffer
 	if exit := serve(t.Context(), []string{"--config", s.config, "--backend", "1password", "--ui", "app"}, &real, &real); exit != exitFailure || !strings.Contains(real.String(), name) {
 		t.Errorf("real backend: exit code %d: %s", exit, real.String())
@@ -327,7 +332,9 @@ func TestServeEnrolment(t *testing.T) {
 	if v, err := store.Verify(t.Context()); err != nil || !v.OK {
 		t.Errorf("Verify() = %+v, %v", v, err)
 	}
-	// T87 (step 4): no file holds the code.
+	// T87 (step 4): no file holds the code. T80, T81 (step 6): after the
+	// removal no file, no log and no audit log holds the device token.
+	(&worldSetup{dir: s.dir}).wantNoKey(t, pushToken, out.String(), errOut.String(), log.String())
 	(&worldSetup{dir: s.dir}).wantNoKey(t, code, out.String(), errOut.String())
 }
 

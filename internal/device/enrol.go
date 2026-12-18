@@ -122,9 +122,10 @@ type window struct {
 }
 
 type registration struct {
-	device  config.Device
-	claimed string
-	err     error
+	device    config.Device
+	claimed   string
+	pushToken string
+	err       error
 }
 
 // checkNodes is the next step after an enrolment that failed while the QR code
@@ -183,7 +184,7 @@ func (d *Desk) Enrol(n Node, r EnrolRequest) (Signed, error) {
 	d.mu.Unlock()
 
 	s, err := d.register(n, r, known)
-	w.result <- registration{err: err, claimed: n.Name,
+	w.result <- registration{err: err, claimed: n.Name, pushToken: r.PushToken,
 		device: config.Device{NodeID: n.ID, Key: bytes.Clone(r.Key), PlainKey: bytes.Clone(r.PlainKey)}}
 	return s, err
 }
@@ -338,6 +339,7 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.devices = append(d.devices, dev)
+	d.setPushToken(fp, reg.pushToken)
 	return dev, nil
 }
 
@@ -379,6 +381,7 @@ func (d *Desk) Remove(name string) (Removal, error) {
 	dev := d.devices[i]
 	d.devices = slices.Delete(slices.Clone(d.devices), i, i+1)
 	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
+	d.setPushToken(fp, "")
 	d.challenges = slices.DeleteFunc(d.challenges, func(c challenge) bool { return c.device == fp })
 	if d.ticket != nil {
 		d.ticket.offers = slices.DeleteFunc(d.ticket.offers, func(o openOffer) bool { return o.Device == fp })

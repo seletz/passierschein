@@ -9,7 +9,7 @@ order: 5
 headless: true
 status: aktiv
 stufe: 6
-umsetzung: zu-bauen
+umsetzung: teilweise
 implementiert: [D114, D113, D115]
 use_cases: [UC22, UC23, UC25]
 ---

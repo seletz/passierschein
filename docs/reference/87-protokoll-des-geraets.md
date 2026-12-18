@@ -46,6 +46,8 @@ Der Fingerabdruck des Geräts deckt beide Schlüssel ab: erst den Schlüssel der
 Der QR-Code enthält `v`, `url`, `auth_key`, `code` und `fingerprint` (Daemon).
 Der Code sind 16 Bytes in Base32 ohne Füllzeichen.
 Das Gerät sendet `key`, `plain_key`, `proof` und bei Bedarf `push_token`.
+`push_token` ist das Gerätetoken von Apple als Hex-Text mit 8 bis 400 Zeichen. Ein anderes Token verwirft der Daemon; die Aufnahme gelingt trotzdem.
+Der Daemon nimmt das Token nur bei der Aufnahme an ({{ ref("G78") }}).
 `proof` ist HMAC-SHA-256 mit dem Code über `a38-enrol-v1\n`, `key` und `plain_key`.
 Die Quittung enthält `v`, `daemon_key`, `key`, `plain_key` und `device`; die letzten drei sind Fingerabdrücke.
 Die App vergleicht den Fingerabdruck von `daemon_key` mit dem QR-Code. Danach prüft sie die Signatur.
@@ -95,6 +97,17 @@ Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, 
 Eine ungültige Signatur verbraucht `nonce` nicht. Eine gültige verbraucht ihn immer.
 Eine abgelehnte Nachricht beendet die Anfrage nicht. Das Gerät holt die Anfrage dann neu ab.
 Je Gerät sind höchstens 16 Einmalwerte offen. Der älteste entfällt zuerst.
+
+## Mitteilung
+
+Der Inhalt ist immer gleich ({{ ref("D111") }}):
+
+```json
+{"aps":{"alert":{"loc-key":"REQUEST_WAITS"}}}
+```
+
+Die App hält den Text zu `REQUEST_WAITS`: „Eine Anfrage wartet.“
+Die Mitteilung nennt keine Anfrage. Die App holt die wartende Anfrage nach dem Öffnen ab.
 
 ## Fehler
 

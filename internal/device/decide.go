@@ -55,6 +55,18 @@ type Ticket struct {
 	won    bool
 	state  error // nil while the request waits, else ErrDecided or ErrExpired
 	offers []openOffer
+	// noticed holds the time of the notice for each fingerprint.
+	noticed map[string]int64
+	// ended closes when state gets its value.
+	ended chan struct{}
+}
+
+// end ends the request for the devices. The caller holds desk.mu.
+func (t *Ticket) end(reason error) {
+	if t.state == nil {
+		t.state = reason
+		close(t.ended)
+	}
 }
 
 // openOffer is an offer whose nonce is not used.
@@ -79,10 +91,14 @@ func (d *Desk) Open(req approval.Request, deadline time.Time) *Ticket {
 	if len(d.devices) == 0 || !d.Allowed(req) {
 		return nil
 	}
-	if d.ticket != nil && d.ticket.state == nil {
-		d.ticket.state = ErrExpired
+	if d.ticket != nil {
+		d.ticket.end(ErrExpired)
 	}
-	d.ticket = &Ticket{desk: d, req: req, opened: d.clock.Now(), deadline: deadline, decided: make(chan Decided, 1)}
+	d.ticket = &Ticket{desk: d, req: req, opened: d.clock.Now(), deadline: deadline, decided: make(chan Decided, 1),
+		noticed: map[string]int64{}, ended: make(chan struct{})}
+	if d.notifier != nil {
+		go d.notify(d.ticket)
+	}
 	return d.ticket
 }
 
@@ -95,9 +111,7 @@ func (t *Ticket) Decided() <-chan Decided { return t.decided }
 func (t *Ticket) Close(reason error) bool {
 	t.desk.mu.Lock()
 	defer t.desk.mu.Unlock()
-	if t.state == nil {
-		t.state = reason
-	}
+	t.end(reason)
 	return !t.won
 }
 
@@ -249,7 +263,8 @@ func (d *Desk) decide(nodeID, requestID string, s Signed) (config.Device, Result
 		return dev, Result{}, err
 	}
 
-	t.won, t.state = true, ErrDecided
+	t.won = true
+	t.end(ErrDecided)
 	dec := approval.Decision{Version: approval.Version, Type: approval.TypeDecision, RequestID: t.req.RequestID,
 		Outcome: approval.OutcomeDenied, ApprovedCredentialIDs: []string{}, ElapsedMS: now.Sub(t.opened).Milliseconds()}
 	if kind == Approve {
@@ -257,7 +272,7 @@ func (d *Desk) decide(nodeID, requestID string, s Signed) (config.Device, Result
 		dec.Auth = &approval.AuthResult{Policy: approval.PolicyDevice, OK: true}
 	}
 	t.decided <- Decided{Decision: dec, Device: audit.Device{DecidedVia: audit.DecidedDevice, Name: dev.Name, NodeID: dev.NodeID,
-		KeyFingerprint: fp, Binding: string(s.Payload), Signature: slices.Clone(s.Signature)}}
+		KeyFingerprint: fp, Binding: string(s.Payload), Signature: slices.Clone(s.Signature), NoticeSentAt: t.noticed[fp]}}
 	return dev, Result{Decision: kind, Credentials: len(b.Scope), Lifetime: b.Lifetime}, nil
 }
 
