@@ -28,7 +28,12 @@ class AppTestCase: XCTestCase {
     func enrol(_ stub: Stub, _ arguments: [String] = []) -> XCUIApplication {
         let app = launch(["-reset", "YES"] + arguments)
         let line = wait(app, "line")
-        line.tap()
+        // On a slow Mac the first tap can come before the page is ready.
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<3 {
+            line.tap()
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: line)], timeout: 5) == .completed { break }
+        }
         line.typeText(stub.line)
         // The keyboard can hide the button.
         line.typeText("\n")

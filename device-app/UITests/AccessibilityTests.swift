@@ -72,6 +72,23 @@ final class AccessibilityTests: XCTestCase {
         try audit("once", ["-selected", "YES", "-end", "YES"])
     }
 
+    /// The audit of iOS 27.1 does not find a button whose frame is larger
+    /// than its touch area, so this test measures the button.
+    func testEachButtonIsLargeEnough() {
+        continueAfterFailure = true
+        for state in ["idle", "compare", "approved", "removed", "many"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-demo", state]
+            app.launch()
+            XCTAssertTrue(app.buttons.firstMatch.waitForExistence(timeout: 15), state)
+            // The system sets the height of the control for the lifetime.
+            let segments = Set(app.segmentedControls.buttons.allElementsBoundByIndex.map(\.label))
+            for button in app.buttons.allElementsBoundByIndex where !segments.contains(button.label) {
+                XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(state): \(button.label)")
+            }
+        }
+    }
+
     func testStates() throws {
         continueAfterFailure = true
         for state in ["enrol", "compare", "idle", "approved", "denied", "decided", "gone", "unreachable", "bad-offer", "unavailable",

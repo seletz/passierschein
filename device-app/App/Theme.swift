@@ -120,3 +120,13 @@ struct FactRow: View {
         }
     }
 }
+
+/// The text of a button without a background. The whole height reacts to a
+/// touch; a frame around the button would only add empty room.
+struct TouchLabel: View {
+    private let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).frame(minHeight: 44).contentShape(Rectangle()) }
+}

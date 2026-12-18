@@ -14,13 +14,14 @@ need_xcode() {
 }
 
 # xcode <log name> <xcodebuild arguments...>: runs xcodebuild and prints only
-# the errors, the results of the tests and the last line. The log has it all.
+# the errors, the results of the tests, what the tests measure and the last
+# line. The log has it all.
 xcode() {
   local log="$BUILD/$1.log" code=0
   shift
   mkdir -p "$BUILD"
   xcodebuild -project "$ROOT/device-app/DeviceApp.xcodeproj" -scheme DeviceApp "$@" >"$log" 2>&1 || code=$?
-  grep -E "^/.*(error|warning): |: error: |^(✘|✔) (Test|Suite) |^Test Case .*(passed|failed)|Test run with|^\*\* " "$log" | cut -c1-400 | sort -u || true
+  grep -E "^/.*(error|warning): |: error: |^(✘|✔) (Test|Suite) |^Test Case .*(passed|failed)|Test run with|^(AUDIT|MEASURE) |^\*\* " "$log" | cut -c1-400 | sort -u || true
   if [ "$code" != 0 ]; then echo "device-app: xcodebuild failed, log: $log" >&2; fi
   return "$code"
 }

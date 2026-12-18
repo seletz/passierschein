@@ -139,8 +139,8 @@ struct StatePage: View {
             .accessibilityLabel(UIText.spokenFingerprint(fingerprint))
             .accessibilityIdentifier("fingerprint")
         Text(UIText.compareText).foregroundStyle(Theme.secondary)
-        Button(UIText.compareStop, role: .destructive) { session.forget() }
-            .foregroundStyle(Theme.failure).frame(minHeight: 44)
+        Button(role: .destructive) { session.forget() } label: { TouchLabel(UIText.compareStop) }
+            .foregroundStyle(Theme.failure)
     }
 
     private func enrol(_ code: String) {
@@ -172,8 +172,8 @@ struct StatePage: View {
     }
 
     private var forgetButton: some View {
-        Button(UIText.forget, role: .destructive) { askForget = true }
-            .font(.callout).foregroundStyle(Theme.failure).frame(minHeight: 44)
+        Button(role: .destructive) { askForget = true } label: { TouchLabel(UIText.forget) }
+            .font(.callout).foregroundStyle(Theme.failure)
             .accessibilityIdentifier("forget")
     }
 }

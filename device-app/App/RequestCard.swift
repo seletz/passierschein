@@ -207,8 +207,8 @@ private struct SelectionSection: View {
                         ExactText(text: group.title, style: .footnote, weight: .bold,
                                   spoken: UIText.spokenVault(group.title))
                         if group.offersSelectAll {
-                            Button(UIText.selectAll(group.items.count)) { model.selectAll(group) }
-                                .font(.callout).frame(minHeight: 44)
+                            Button { model.selectAll(group) } label: { TouchLabel(UIText.selectAll(group.items.count)) }
+                                .font(.callout)
                                 .disabled(!model.canSelect)
                                 .accessibilityLabel("\(UIText.selectAll(group.items.count)), \(group.title)")
                         }
