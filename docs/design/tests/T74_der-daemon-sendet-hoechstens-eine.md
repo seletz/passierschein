@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 12
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F37, D112]
 ---
 # T74 — Der Daemon sendet höchstens eine Mitteilung je Bündel und Gerät, zum festgelegten Zeitpunkt

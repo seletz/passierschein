@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 4
 headless: true
 status: aktiv
-umsetzung: teilweise
+umsetzung: vorhanden
 beweist: [F40, D119]
 ---
 # T81 — Das Audit-Log nennt Ort, Gerät und Bindung jeder Entscheidung in der Hash-Kette

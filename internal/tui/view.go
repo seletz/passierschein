@@ -893,6 +893,9 @@ func (m *Model) detailLines(w int) []string {
 			add(field("Node ID", dash(d.NodeID))...)
 			add(field("Fingerprint", dash(d.KeyFingerprint))...)
 		}
+		if d.NoticeSentAt != 0 {
+			add(field("Notice sent", time.Unix(0, d.NoticeSentAt).In(m.opts.Location).Format("2006-01-02 15:04:05 MST"))...)
+		}
 	}
 	add(m.commandLines(e.Command, m.hidden[e.Seq], full)...)
 	add("", m.th.Title.Render(" CLAIMS OF THE AGENT (NOT VERIFIED)"))

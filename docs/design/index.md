@@ -44,7 +44,7 @@ Teilstände:
   {{ ref("D98") }} bis {{ ref("D123") }},
   {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }}, Features {{ ref("F33") }} bis
   {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T90") }}, Gaps
-  {{ ref("G63") }} bis {{ ref("G73") }}, {{ ref("G76") }} und {{ ref("G77") }}, Risiken {{ ref("RI20") }} bis
+  {{ ref("G63") }} bis {{ ref("G73") }}, {{ ref("G76") }} bis {{ ref("G78") }}, Risiken {{ ref("RI20") }} bis
   {{ ref("RI29") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
@@ -87,7 +87,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | D | {{ ref("D1") }}–{{ ref("D134") }} |
 | F | {{ ref("F1") }}–{{ ref("F40") }} |
 | T | {{ ref("T1") }}–{{ ref("T90") }} |
-| G | {{ ref("G1") }}–{{ ref("G77") }} |
+| G | {{ ref("G1") }}–{{ ref("G78") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI29") }} |
 
 ## Bestätigt und angenommen

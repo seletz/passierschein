@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/device/devicetest"
+	"github.com/seletz/passierschein/internal/token"
 )
 
 // sleepyClock is the clock of a Mac that slept: the time of the day moves,
@@ -35,14 +37,18 @@ func devRequest(id string) approval.Request {
 		Credentials: []approval.Credential{{ID: "c1", Vault: "beispiel.app.k8s-dev", Title: "datenbank-dev", Field: "password", Environment: config.EnvDev}}}
 }
 
-func newDesk(t *testing.T, clk clock.Clock, phone *devicetest.Device) *device.Desk {
+func newDesk(t *testing.T, clk clock.Clock, phone *devicetest.Device, change ...func(*device.Options)) *device.Desk {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := device.New(device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-a")}, Environments: []config.Environment{config.EnvDev},
-		Store: config.NewFile("", nil), URL: func(context.Context) string { return "" }, Record: func(audit.Event) error { return nil }, Clock: clk})
+	o := device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-a")}, Environments: []config.Environment{config.EnvDev},
+		Store: config.NewFile("", nil), URL: func(context.Context) string { return "" }, Record: func(audit.Event) error { return nil }, Clock: clk}
+	for _, c := range change {
+		c(&o)
+	}
+	d, err := device.New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,4 +115,85 @@ func TestQueueWithoutDevices(t *testing.T) {
 	if d, err := q.Approve(context.Background(), devRequest("r1")); err != nil || d.Device != nil {
 		t.Errorf("Approve() = %+v, %v", d, err)
 	}
+}
+
+// notices is a faked push service.
+type notices chan time.Time
+
+func (n notices) Notify(_ context.Context, _ token.Token, expires time.Time) error {
+	n <- expires
+	return nil
+}
+
+// T74 (step 4), D112, D119: a bundle that waits behind another one sends no
+// notice before its turn. The decision on the Mac names the notice.
+func TestQueueNotice(t *testing.T) {
+	clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+	phone, sent := devicetest.New(t, "nA"), make(notices, 4)
+	path := filepath.Join(t.TempDir(), "push-tokens.json")
+	if err := device.SavePushTokens(path, map[string]string{phone.Fingerprint(): "a38a38a38a38"}); err != nil {
+		t.Fatal(err)
+	}
+	var ticket *device.Ticket
+	desk := newDesk(t, clk, phone, func(o *device.Options) {
+		o.Notifier, o.Locked, o.PushTokens = sent, func() bool { return true }, path
+	})
+	shown, answer := make(chan struct{}, 2), make(chan struct{}, 2)
+	reply := func(ctx context.Context, req approval.Request) (approval.Decision, error) {
+		shown <- struct{}{}
+		<-answer
+		for deadline := time.Now().Add(10 * time.Second); ticket.NoticeSentAt() == 0 && time.Now().Before(deadline); {
+			time.Sleep(time.Millisecond)
+		}
+		return fakeui.ReplyApprove(900, "c1")(ctx, req)
+	}
+	q := queue.New(fakeui.NewRecorder(reply, reply), clk, 0)
+	q.SetDevices(recordTicket{desk, &ticket})
+	done := make(chan approval.Decision, 2)
+	for _, id := range []string{"r1", "r2"} {
+		go func() {
+			d, err := q.Approve(context.Background(), devRequest(id))
+			if err != nil {
+				t.Error(err)
+			}
+			done <- d
+		}()
+	}
+	for range 2 {
+		recv(t, shown)
+		recv(t, (<-chan time.Time)(sent))
+		select {
+		case <-sent:
+			t.Fatal("the waiting bundle sends a notice")
+		case <-time.After(50 * time.Millisecond):
+		}
+		answer <- struct{}{}
+		if d := recv(t, done); d.Device == nil || d.Device.DecidedVia != audit.DecidedMac || d.Device.NoticeSentAt != clk.Now().UnixNano() {
+			t.Errorf("place = %+v", d.Device)
+		}
+		clk.Advance(time.Second)
+	}
+}
+
+// recv waits for a value, but not forever.
+func recv[T any](t *testing.T, ch <-chan T) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(10 * time.Second):
+		t.Fatal("no value arrived in time")
+		panic("unreachable")
+	}
+}
+
+// recordTicket keeps the last ticket for the test.
+type recordTicket struct {
+	*device.Desk
+	last **device.Ticket
+}
+
+func (r recordTicket) Open(req approval.Request, deadline time.Time) *device.Ticket {
+	*r.last = r.Desk.Open(req, deadline)
+	return *r.last
 }

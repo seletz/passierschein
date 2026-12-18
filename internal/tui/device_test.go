@@ -12,14 +12,14 @@ import (
 // device, and the search finds the device.
 func TestDeviceInDetail(t *testing.T) {
 	e := execEntries()[0]
-	e.Device = &audit.Device{DecidedVia: audit.DecidedDevice, Name: "geraet-beispiel", NodeID: "nBeispiel1CNTRL", KeyFingerprint: "00ff", Binding: "{}", Signature: []byte{1}}
+	e.Device = &audit.Device{DecidedVia: audit.DecidedDevice, Name: "geraet-beispiel", NodeID: "nBeispiel1CNTRL", KeyFingerprint: "00ff", Binding: "{}", Signature: []byte{1}, NoticeSentAt: 1765962000e9}
 	mac := execEntries()[0]
 	mac.Device = &audit.Device{DecidedVia: audit.DecidedMac}
 	for _, tt := range []struct {
 		entry audit.Entry
 		want  []string
 	}{
-		{e, []string{"Decided on   a device", "Device       geraet-beispiel", "Node ID      nBeispiel1CNTRL", "Fingerprint  00ff"}},
+		{e, []string{"Decided on   a device", "Device       geraet-beispiel", "Node ID      nBeispiel1CNTRL", "Fingerprint  00ff", "Notice sent  2025-12-17"}},
 		{mac, []string{"Decided on   the Mac"}},
 	} {
 		entries := []audit.Entry{tt.entry}

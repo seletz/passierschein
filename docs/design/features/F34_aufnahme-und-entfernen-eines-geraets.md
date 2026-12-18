@@ -9,7 +9,7 @@ order: 8
 headless: true
 status: aktiv
 stufe: 6
-umsetzung: zu-bauen
+umsetzung: teilweise
 implementiert: [D108, D128, D121, D120, D109]
 use_cases: [UC21, UC24]
 ---
