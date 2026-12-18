@@ -405,6 +405,47 @@ func TestDecideAfterDeadline(t *testing.T) {
 	}
 }
 
+// T72, D113: an offer is issued before it expires, also in whole seconds. In
+// the last second the daemon has no offer, but a decision on an earlier one
+// counts until the deadline.
+func TestOfferBeforeItsExpiry(t *testing.T) {
+	const ms = time.Millisecond
+	for name, tt := range map[string]struct {
+		start, left time.Duration // the fraction of the first second, the time to the deadline
+		offered     bool
+	}{
+		"deadline at a full second, 1 s left":  {0, time.Second, true},
+		"deadline at a full second, 1 ms left": {0, ms, true},
+		"same second as the deadline":          {700 * ms, 600 * ms, false},
+		"start of that second":                 {700 * ms, 700 * ms, false},
+		"last moment of the second before":     {700 * ms, 701 * ms, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dev := newDevice(t, deviceNode)
+			h := newDesk(t, dev)
+			h.clk.Advance(tt.start)
+			tk := h.open(request("req-1"))
+			_, b := h.view(dev)
+			h.clk.Advance(approval.DefaultTimeout - tt.left)
+			s, err := h.desk.Pending(dev.node.ID, h.fetch(dev))
+			if !tt.offered {
+				if !errors.Is(err, ErrNothing) {
+					t.Errorf("Pending() = %v, want no request", err)
+				}
+			} else {
+				var o Offer
+				if err != nil || strictJSON(s.Payload, &o) != nil || o.IssuedAt >= o.ExpiresAt {
+					t.Errorf("Pending() = %v, issued_at %d, expires_at %d", err, o.IssuedAt, o.ExpiresAt)
+				}
+			}
+			h.waits(tk)
+			if err := h.approve(dev, b); err != nil {
+				t.Errorf("a decision before the deadline: %v", err)
+			}
+		})
+	}
+}
+
 // T79, UC23, D123: a rejection needs no biometry and no minimum time, but a
 // signature for exactly this use.
 func TestDecideDeny(t *testing.T) {

@@ -63,13 +63,21 @@ Die App vergleicht den Fingerabdruck von `daemon_key` mit dem QR-Code. Danach pr
 | `v`, `device`, `request_id` | Version, Gerät und Anfrage |
 | `facts` | geprüfte Fakten: `world`, `vm_name`, `node_id`, `tags`, `process`, `cwd`, `project`, `environment`, `session_id`, `credentials`, `command`, `lifetimes`, `existing_grant` |
 | `claims` | Angaben des Agents: `session_name`, `agent`, `task`, `reason` |
-| `issued_at`, `expires_at` | Sekunden seit 1970 |
+| `issued_at`, `expires_at` | Zeit des Abrufs und Frist, in ganzen Sekunden seit 1970, beide abgerundet |
 | `nonce` | gilt für eine Entscheidung |
 
 Ein Eintrag in `credentials` hat `id`, `account`, `vault`, `title`, `field`, `environment`, `variables` und `deviation`.
 `command` hat `program`, `args`, `directory` und `binding`.
 `lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando. Bei prod ist sie immer leer. Der Daemon lehnt dann jede andere Laufzeit als `0` ab.
 Ein leeres Feld fehlt in der Nachricht, außer `world`, `vm_name` und den Feldern von `claims`.
+
+### Frist
+
+- `issued_at` ist immer kleiner als `expires_at`.
+- In der Sekunde der Frist antwortet der Daemon auf das Abholen mit `204`. Das ist weniger als eine Sekunde vor der Frist.
+- `expires_at - issued_at` weicht um weniger als eine Sekunde von der echten Restzeit ab. Beim Wert 1 kann die Restzeit fast null sein.
+- Eine Mindestrestzeit gibt es nicht. Bei weniger als 1,5 Sekunden Restzeit nimmt der Daemon zu diesem `nonce` nur noch eine Ablehnung an ({{ ref("D106") }}).
+- Eine Entscheidung zu einem früheren Abruf gilt bis zur genauen Frist. Es zählt die Uhr des Daemons.
 
 ## Entscheidung
 
