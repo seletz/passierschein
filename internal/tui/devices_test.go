@@ -32,9 +32,17 @@ func decisions() []audit.Entry {
 	a := audit.Device{DecidedVia: audit.DecidedDevice, Name: "geraet-beispiel", KeyFingerprint: fingerprintA, Binding: "{}", Signature: []byte{1}}
 	return []audit.Entry{
 		entry(1, audit.EventDenial, "r1", a), entry(2, audit.EventDecision, "r2", a), entry(3, audit.EventDenial, "r2", a),
-		entry(4, audit.EventDeviceConfirmed, "", audit.Device{Name: "geraet-beispiel", KeyFingerprint: fingerprintA}),
+		confirmedEntry(4),
 		entry(5, audit.EventDecision, "r3", audit.Device{DecidedVia: audit.DecidedMac}),
 	}
+}
+
+// confirmedEntry is the confirmation of the device A.
+func confirmedEntry(seq uint64) audit.Entry {
+	e := execEntries()[0]
+	e.Seq, e.Type, e.Time = seq, audit.EventDeviceConfirmed, now.Add(time.Duration(seq)*time.Minute-time.Hour)
+	e.Result, e.Device = audit.Result{Detail: "confirmed with touch_id"}, &audit.Device{Name: "geraet-beispiel", KeyFingerprint: fingerprintA}
+	return e
 }
 
 type devicesModel struct {
@@ -123,6 +131,21 @@ func TestDevicesTab(t *testing.T) {
 	dm.want(t, "[5 devices]")
 	dm.typed("shift+tab")
 	dm.want(t, "[4 worlds")
+}
+
+// RI24: the configuration says "touch_id", but the audit log holds no
+// confirmation. The tab does not claim Touch ID.
+func TestDeviceWithoutConfirmation(t *testing.T) {
+	for _, size := range [][2]int{{120, 36}, {80, 24}} {
+		dm := newDevicesModel(t, size[0], size[1], false)
+		dm.Update(loadedMsg{entries: decisions()[:3]})
+		dm.typed("4")
+		dm.want(t, "NOT PROVEN", "no confirmation in this audit log")
+		if strings.Contains(screen(dm.Model), "Touch ID on the Mac") {
+			t.Error("the tab claims Touch ID")
+		}
+		checkSize(t, screen(dm.Model), size[0], size[1])
+	}
 }
 
 // F34: the last decision is that of the device, not one on the Mac, and an

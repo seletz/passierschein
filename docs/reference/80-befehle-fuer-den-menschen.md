@@ -535,6 +535,7 @@ Eine wartende VM ist ein Hinweis (`NOTE`). Eine Welt ohne Beitritt oder mit eine
 
 Enthält die Konfiguration `device_approval`, gibt es eine Zeile `device approval` mit Zustand und Adresse des Knotens und der Zahl der Geräte.
 Sie nennt bis zu drei Geräte mit Namen. Ohne Gerät nennt sie `a38 device enrol`.
+Nennt die Konfiguration ein Gerät mit `confirmed_with: touch_id` und das Audit-Log keine Bestätigung dazu, ist das ein Befund ({{ ref("RI24") }}).
 
 ## a38 audit
 
@@ -641,6 +642,7 @@ Er steht nach `worlds`. Ohne Welt hat er die Nummer 4, sonst 5.
 Oben stehen Zustand und Adresse des Knotens. Darunter steht je Gerät der Name, der Fingerabdruck und die letzte Entscheidung.
 Die letzte Entscheidung kommt aus dem Audit-Log der Ansicht. Eine Entscheidung am Mac zählt nicht.
 Zum gewählten Gerät zeigt der Reiter auch Knoten-ID, Art der Bestätigung und Projekt der letzten Entscheidung.
+Steht die Bestätigung nicht im Audit-Log, nennt der Reiter sie `NOT PROVEN`: Der Eintrag der Konfiguration allein belegt kein Touch ID ({{ ref("RI24") }}).
 
 | Taste | Wirkung |
 |---|---|

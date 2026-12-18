@@ -108,7 +108,8 @@ func (e *fakeEnv) WorldVMs(context.Context, string) ([]protocol.WorldVMs, error)
 func (e *fakeEnv) VerifyAudit(context.Context, string) (audit.Verification, error) {
 	return e.verify, e.verifyErr
 }
-func (e *fakeEnv) Backend(*protocol.StatusResult) doctor.Component { return e.backend }
+func (e *fakeEnv) DeviceEvents(context.Context, string) ([]audit.Entry, error) { return nil, nil }
+func (e *fakeEnv) Backend(*protocol.StatusResult) doctor.Component             { return e.backend }
 func (e *fakeEnv) TokenStore(account string) doctor.TokenStore {
 	if account != "privat" {
 		// Each other item, also the item of the configuration with one

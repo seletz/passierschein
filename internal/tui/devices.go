@@ -158,8 +158,12 @@ func (m *Model) deviceLines(w, h int) []string {
 		return " " + m.th.Label.Render(pad(label, 14)) + " " + cut(value, max(w-17, 10))
 	}
 	confirmed := "Touch ID on the Mac"
-	if d.ConfirmedWith != "touch_id" {
+	switch {
+	case d.ConfirmedWith != "touch_id":
 		confirmed = "nothing: valid only with the fake backend"
+	case !auditstats.DeviceConfirmed(m.entries, d.Fingerprint, d.ConfirmedWith):
+		// The text of the configuration alone proves nothing (RI24).
+		confirmed = "NOT PROVEN: no confirmation in this audit log"
 	}
 	last := "none in this audit log"
 	if e := m.lastDecision(d.Fingerprint); e != nil {
