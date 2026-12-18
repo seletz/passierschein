@@ -1,0 +1,6 @@
+17:45:40.707 server start pid=48574
+17:45:43.343 call start delay=180s progress=true token=2
+17:46:13.345 progress 1 sent after 30s err=<nil>
+17:46:43.345 progress 2 sent after 1m0s err=<nil>
+17:47:13.346 progress 3 sent after 1m30s err=<nil>
+17:47:13.365 context ended after 1m30s: request cancelled by the peer: SdkError: Request timed out

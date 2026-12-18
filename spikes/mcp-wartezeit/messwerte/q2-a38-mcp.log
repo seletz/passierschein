@@ -1,0 +1,7 @@
+time=2026-12-18T18:46:26.992+01:00 level=INFO msg="server run start"
+time=2026-12-18T18:46:26.993+01:00 level=INFO msg="server connecting"
+time=2026-12-18T18:46:26.993+01:00 level=INFO msg="server session connected" session_id=""
+time=2026-12-18T18:47:00.174+01:00 level=WARN msg="the connection to the daemon failed" error="context canceled"
+time=2026-12-18T18:47:01.547+01:00 level=WARN msg="failed to write response" method=subscriptions/listen id=listen:0 error="connection is closing: EOF"
+time=2026-12-18T18:47:01.547+01:00 level=INFO msg="server session disconnected" session_id=""
+time=2026-12-18T18:47:01.547+01:00 level=INFO msg="server session ended"
