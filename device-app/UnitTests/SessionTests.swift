@@ -217,6 +217,36 @@ struct SessionTests {
         #expect(name(s) == "idle")
     }
 
+    // T72 (part of the app). Times have whole seconds, so an answer in the
+    // last second before the deadline has the same time two times.
+    @Test func theLastSecondIsNoFalseAlarm() async throws {
+        let (s, _) = try await withRequest { $0.offer(seconds: 1) }
+        // The same deadline, one second later.
+        let first = daemon.offer(seconds: 1)
+        daemon.waiting = Offer(v: 1, device: first.device, requestId: first.requestId, facts: first.facts, claims: first.claims,
+                               issuedAt: first.expiresAt, expiresAt: first.expiresAt, nonce: "n-2")
+        await s.step()
+        #expect(name(s) == "request req-1")
+        daemon.waiting = nil
+        await s.step()
+        #expect(name(s) == "ended gone")
+    }
+
+    @Test func aRequestInItsLastSecondCannotBeApproved() async throws {
+        let (s, model) = try await withRequest { $0.offer(seconds: 0) }
+        #expect(!model.canApprove)
+        s.tick()
+        #expect(name(s) == "ended expired")
+        #expect(daemon.decisions.isEmpty)
+    }
+
+    @Test func aDeadlineBeforeTheStartIsNotTrusted() async throws {
+        let s = try await enrolled()
+        daemon.waiting = daemon.offer(seconds: -1)
+        await s.step()
+        #expect(name(s) == "trouble badOffer")
+    }
+
     /// The next questions do not change the card under the finger.
     @Test func theCardStaysWhileTheRequestWaits() async throws {
         let (s, model) = try await withRequest()

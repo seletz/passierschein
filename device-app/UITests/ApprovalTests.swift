@@ -53,6 +53,24 @@ class AppTestCase: XCTestCase {
         return target
     }
 
+    /// Waits for one of the pages. Returns each page on the way, so that a
+    /// failure on a slow runner tells what the app did.
+    func pages(_ app: XCUIApplication, until ends: [String], _ seconds: TimeInterval) -> [String] {
+        let known = ends + ["hold", "connecting", "idle", "unreachable", "no-connection", "removed", "unavailable", "incompatible",
+                            "bad-offer", "compare", "enrol-page", "decided", "unknown"]
+        let page = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", known))
+        let limit = Date(timeIntervalSinceNow: seconds)
+        var seen: [String] = []
+        while Date() < limit {
+            // One snapshot: the page can change between two queries.
+            let found = (try? page.firstMatch.snapshot().identifier) ?? "(none)"
+            if seen.last != found { seen.append(found) }
+            if ends.contains(found) { break }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return seen
+    }
+
     func assertNothingSent(_ stub: Stub, _ text: String) throws {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(try stub.decisions, [], text)
@@ -205,8 +223,8 @@ final class ApprovalTests: AppTestCase {
         wait(app, "hold")
         // The daemon can answer "no request" before the clock of the app ends.
         // It does not tell the reason, so the app has another page for that.
-        let end = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'expired', 'gone'}")).firstMatch
-        XCTAssertTrue(end.waitForExistence(timeout: 20))
+        let seen = pages(app, until: ["expired", "gone"], 20)
+        XCTAssertTrue(["expired", "gone"].contains(seen.last), "the app showed \(seen)")
         XCTAssertFalse(element(app, "hold").exists)
         XCTAssertEqual(try stub.decisions, [])
     }

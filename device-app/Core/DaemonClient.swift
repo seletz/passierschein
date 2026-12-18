@@ -87,7 +87,9 @@ extension Offer {
     /// The rules that the card depends on. The signature is checked before.
     func isValid(for device: String) -> Bool {
         let ids = facts.credentials.map(\.id)
-        return v == 1 && self.device == device && issuedAt < expiresAt
+        // Both times are whole seconds: they are equal in the last second.
+        // Such a request is genuine, and the card treats it as expired.
+        return v == 1 && self.device == device && issuedAt <= expiresAt
             && !ids.isEmpty && Set(ids).count == ids.count
             && facts.lifetimes.allSatisfy { $0 > 0 }
             // The ID is a part of the path.
