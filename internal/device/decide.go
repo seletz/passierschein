@@ -9,6 +9,7 @@ import (
 
 	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/audit"
+	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
 )
 
@@ -167,11 +168,11 @@ func (d *Desk) Pending(nodeID string, s Signed) (Signed, error) {
 	}
 	issued := d.challenges[i].issued
 	d.challenges = slices.Delete(d.challenges, i, i+1)
-	if f.Version != formatVersion || f.Device != fp || passed(now, issued.Add(challengeLifetime)) {
+	if f.Version != formatVersion || f.Device != fp || clock.Passed(now, issued.Add(challengeLifetime)) {
 		return Signed{}, errChallenge
 	}
 	t := d.ticket
-	if t == nil || t.state != nil || passed(now, t.deadline) {
+	if t == nil || t.state != nil || clock.Passed(now, t.deadline) {
 		return Signed{}, ErrNothing
 	}
 	o := offerOf(t.req, t.deadline)
@@ -248,6 +249,7 @@ func (d *Desk) decide(nodeID, requestID string, s Signed) (config.Device, Result
 		Outcome: approval.OutcomeDenied, ApprovedCredentialIDs: []string{}, ElapsedMS: now.Sub(t.opened).Milliseconds()}
 	if kind == Approve {
 		dec.Outcome, dec.ApprovedCredentialIDs, dec.TTLSeconds = approval.OutcomeApproved, slices.Clone(b.Scope), b.Lifetime
+		dec.Auth = &approval.AuthResult{Policy: approval.PolicyDevice, OK: true}
 	}
 	t.decided <- Decided{Decision: dec, Device: audit.Device{DecidedVia: audit.DecidedDevice, Name: dev.Name, NodeID: dev.NodeID,
 		KeyFingerprint: fp, Binding: string(s.Payload), Signature: slices.Clone(s.Signature)}}
@@ -266,7 +268,7 @@ func (d *Desk) checkBinding(t *Ticket, o openOffer, b Binding, requestID string,
 		return errExpiry
 	case t.state != nil:
 		return t.state
-	case passed(now, t.deadline):
+	case clock.Passed(now, t.deadline):
 		return ErrExpired
 	}
 	if b.Decision == Deny {
@@ -329,7 +331,7 @@ func (d *Desk) recordRejected(nodeID string, dev config.Device, reason error) {
 	d.mu.Lock()
 	key, now := nodeID+"\x00"+reason.Error(), d.clock.Now()
 	r := d.rejections[key]
-	if r.count == 0 || passed(now, r.since.Add(rejectionWindow)) {
+	if r.count == 0 || clock.Passed(now, r.since.Add(rejectionWindow)) {
 		r = rejection{since: now}
 	}
 	r.count++
@@ -356,4 +358,12 @@ func powerOfTen(n int) bool {
 		n /= 10
 	}
 	return n == 1
+}
+
+// HasDevice reports whether the device with the fingerprint is in the list.
+// The broker asks it before it creates a grant (D120).
+func (d *Desk) HasDevice(fingerprint string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.ContainsFunc(d.devices, func(c config.Device) bool { return DeviceFingerprint(c.Key, c.PlainKey) == fingerprint })
 }

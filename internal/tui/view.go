@@ -882,6 +882,18 @@ func (m *Model) detailLines(w int) []string {
 		add(field("Program", dash(e.Verified.Process))...)
 		add(field("Directory", dash(e.Verified.Cwd))...)
 	}
+	if d := e.Device; d != nil {
+		// D119: the place of the decision and the device.
+		add("", m.th.Title.Render(" APPROVAL ON A DEVICE"))
+		if d.DecidedVia != "" {
+			add(field("Decided on", placeText(d.DecidedVia))...)
+		}
+		if d.Name != "" || d.NodeID != "" {
+			add(field("Device", dash(d.Name))...)
+			add(field("Node ID", dash(d.NodeID))...)
+			add(field("Fingerprint", dash(d.KeyFingerprint))...)
+		}
+	}
 	add(m.commandLines(e.Command, m.hidden[e.Seq], full)...)
 	add("", m.th.Title.Render(" CLAIMS OF THE AGENT (NOT VERIFIED)"))
 	add(field("Session name", dash(e.Claims.SessionName))...)
@@ -904,6 +916,17 @@ func (m *Model) detailLines(w int) []string {
 	add("  " + m.th.Label.Render(pad("Prev hash", 13)) + cut(e.PrevHash, vw))
 	add("  " + m.th.Label.Render(pad("Hash", 13)) + cut(e.Hash, vw))
 	return lines
+}
+
+// placeText names the place of a decision.
+func placeText(v audit.DecidedVia) string {
+	switch v {
+	case audit.DecidedMac:
+		return "the Mac"
+	case audit.DecidedDevice:
+		return "a device"
+	}
+	return string(v)
 }
 
 // commandLines renders the command of the exec way (D65). The daemon

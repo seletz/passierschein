@@ -31,6 +31,9 @@ type pendingBundle struct {
 	requests []*pendingRequest
 	// claims is set when the window closes.
 	claims session.Claims
+	// decided says where the human decided the bundle (D119). It is nil
+	// before the decision and without the approval on a device.
+	decided *audit.Device
 }
 
 // pendingRequest is one request that waits for its bundle.
@@ -165,6 +168,7 @@ func (b *Broker) acquireSlot(ctx context.Context) (release func(), err error) {
 // apply validates the decision and acts on it.
 func (b *Broker) apply(st *sessionState, pb *pendingBundle, req approval.Request, open []protocol.Reference, d approval.Decision) bundleResult {
 	v := checkDecision(req, d, b.authRequired)
+	pb.decided = d.Device
 	switch v.outcome {
 	case approval.OutcomeDenied:
 		return b.fail(pb, open, audit.EventDenial, protocol.CodeDenied, "the human denied the request")
@@ -223,9 +227,15 @@ func (b *Broker) createGrant(st *sessionState, pb *pendingBundle, refs []protoco
 	if e := b.faults.Check(); e != nil {
 		return e
 	}
+	dev, e := b.deviceLocked(pb.decided)
+	if e != nil {
+		_ = b.record(pb.event(audit.EventDenial, refs, audit.Result{Code: e.Code, RequestID: pb.requestID, Detail: e.Message}))
+		return e
+	}
 	now := b.clock.Now()
 	g := grant.Grant{
 		ID:        newID("grant"),
+		Device:    dev,
 		Facts:     pb.session.Facts,
 		Claims:    pb.session.Claims("", ""),
 		Refs:      refs,
@@ -315,7 +325,16 @@ func deviation(ref protocol.Reference, existing []grant.Grant) approval.Deviatio
 
 // event returns an audit event of the bundle.
 func (pb *pendingBundle) event(t audit.EventType, refs []protocol.Reference, r audit.Result) audit.Event {
-	return audit.Event{Type: t, Verified: pb.session.Facts, Claims: pb.claims, References: refs, Result: r}
+	ev := audit.Event{Type: t, Verified: pb.session.Facts, Claims: pb.claims, References: refs, Result: r}
+	return withPlace(ev, pb.decided)
+}
+
+// withPlace adds the place of the decision to the event of a decision.
+func withPlace(ev audit.Event, d *audit.Device) audit.Event {
+	if ev.Type == audit.EventDecision || ev.Type == audit.EventDenial {
+		ev.Device = d
+	}
+	return ev
 }
 
 // joinClaims returns the claims of the bundle: the session name and the

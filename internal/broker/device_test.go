@@ -1,0 +1,494 @@
+package broker
+
+import (
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/seletz/passierschein/internal/approval"
+	"github.com/seletz/passierschein/internal/approval/fakeui"
+	"github.com/seletz/passierschein/internal/approval/queue"
+	"github.com/seletz/passierschein/internal/audit"
+	"github.com/seletz/passierschein/internal/clock"
+	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/device"
+	"github.com/seletz/passierschein/internal/device/devicetest"
+	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
+)
+
+// deviceHarness is a broker with the queue, the desk and devices in
+// software.
+type deviceHarness struct {
+	*harness
+	desk *device.Desk
+}
+
+func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOption) *deviceHarness {
+	t.Helper()
+	h := &deviceHarness{}
+	var q *queue.Queue
+	opts = append(opts, withMode(approval.ModeApp), withUI(func(rec *fakeui.Recorder, clk *clock.Fake) approval.UI {
+		q = queue.New(rec, clk, 0)
+		return q
+	}))
+	h.harness = newHarness(t, opts...)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := device.Options{Key: key, Store: config.NewFile("", nil), Environments: []config.Environment{config.EnvDev}, Clock: h.clk,
+		URL: func(context.Context) string { return "" }, Record: h.b.RecordDevice, EndGrants: h.b.EndDeviceGrants}
+	for i, d := range devices {
+		o.Devices = append(o.Devices, d.Entry("geraet-"+string(rune('a'+i))))
+	}
+	if h.desk, err = device.New(o); err != nil {
+		t.Fatal(err)
+	}
+	q.SetDevices(h.desk)
+	h.b.SetDevices(h.desk.HasDevice)
+	return h
+}
+
+// ask starts a request and waits until the Mac shows it.
+func (h *deviceHarness) ask(s session.Session, texts ...string) <-chan result {
+	h.t.Helper()
+	n := len(h.rec.Requests())
+	ch := h.async(context.Background(), s, newRequest(h.t, texts...))
+	h.waitTimers(1)
+	h.clk.Advance(h.cfg.Bundle.Window)
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) > n })
+	return ch
+}
+
+// fetch returns the waiting request for the device.
+func (h *deviceHarness) fetch(d *devicetest.Device) (device.Signed, error) {
+	h.t.Helper()
+	c, err := h.desk.Challenge(d.NodeID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return h.desk.Pending(d.NodeID, d.Fetch(c))
+}
+
+func (h *deviceHarness) view(d *devicetest.Device) device.Signed {
+	h.t.Helper()
+	s, err := h.fetch(d)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return s
+}
+
+func (h *deviceHarness) decide(d *devicetest.Device, view, decision device.Signed) error {
+	_, err := h.desk.Decide(d.NodeID, d.Offer(view).RequestID, decision)
+	return err
+}
+
+// macApproval is the answer of the human on the Mac.
+func macApproval(req approval.Request) approval.Decision {
+	d := approval.Decision{Version: approval.Version, Type: approval.TypeDecision, RequestID: req.RequestID, Outcome: approval.OutcomeApproved,
+		TTLSeconds: req.Grant.TTLSeconds, Auth: &approval.AuthResult{Policy: "biometrics", OK: true}}
+	for _, c := range req.Credentials {
+		d.ApprovedCredentialIDs = append(d.ApprovedCredentialIDs, c.ID)
+	}
+	return d
+}
+
+func grantSeconds(gs []protocol.Grant) []int64 {
+	var out []int64
+	for _, g := range gs {
+		out = append(out, g.RemainingSeconds)
+	}
+	return out
+}
+
+// T67 (steps 1 to 4), T78 (step 1), T81 (steps 1, 4 and 6), UC22: the device
+// approves one of two entries with a shorter lifetime. The popup closes, the
+// agent gets one value, and the audit log names the device.
+func TestDeviceApproval(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	ch := h.ask(sess("s-1", "beispielprojekt"), refUser, refPass)
+	view := h.view(phone)
+	h.clk.Advance(device.MinDelay)
+	o := phone.Offer(view)
+	if len(o.Facts.Credentials) != 2 {
+		t.Fatalf("offer = %+v", o.Facts)
+	}
+	id := ""
+	for _, c := range o.Facts.Credentials {
+		if c.Field == "password" {
+			id = c.ID
+		}
+	}
+	if err := h.decide(phone, view, phone.Approve(view, 900, id)); err != nil {
+		t.Fatal(err)
+	}
+	r := h.wait(ch)
+	if r.err != nil {
+		t.Fatal(r.err)
+	}
+	if v := values(r.creds); len(v) != 1 || v[refPass] == "" {
+		t.Errorf("%d values", len(v))
+	}
+	if c := entryCodes(r.creds); c[refUser] != protocol.CodeDenied {
+		t.Errorf("codes = %v", c)
+	}
+	if g := h.grants(); len(g) != 1 || len(g[0].References) != 1 || grantSeconds(g)[0] > 900 {
+		t.Errorf("grants = %+v", g)
+	}
+	ev := h.eventsOf(audit.EventDecision)
+	if len(ev) != 1 || ev[0].Device == nil || ev[0].Device.DecidedVia != audit.DecidedDevice || ev[0].Device.Name != "geraet-a" || ev[0].Device.KeyFingerprint != phone.Fingerprint() {
+		t.Fatalf("decision in the audit log = %+v", ev)
+	}
+	if err := device.Verify(phone.Key, device.DomainApproval, device.Signed{Payload: []byte(ev[0].Device.Binding), Signature: ev[0].Device.Signature}); err != nil {
+		t.Errorf("the stored signature: %v", err)
+	}
+	for _, value := range values(r.creds) {
+		if strings.Contains(string(view.Payload), value) || strings.Contains(h.logs.String(), value) || strings.Contains(mustJSON(t, h.events()), value) {
+			t.Error("a value left the delivery")
+		}
+	}
+	if v, err := h.inner.Verify(context.Background()); err != nil || !v.OK {
+		t.Errorf("Verify() = %+v, %v", v, err)
+	}
+}
+
+// T79 (steps 1 and 3), UC23: a rejection on the device ends the request with
+// denied. A fetch alone is no decision.
+func TestDeviceDeny(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock(), fakeui.ReplyBlock())
+	ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+	view := h.view(phone)
+	if err := h.decide(phone, view, phone.Deny(view)); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.wait(ch); r.code() != protocol.CodeDenied {
+		t.Errorf("answer = %s", r.code())
+	}
+	ev := h.eventsOf(audit.EventDenial)
+	if len(ev) != 1 || ev[0].Device == nil || ev[0].Device.Name != "geraet-a" || len(h.eventsOf(audit.EventDelivery)) != 0 {
+		t.Errorf("events = %+v", ev)
+	}
+
+	ch = h.ask(sess("s-2", "beispielprojekt"), refPass)
+	h.view(phone)
+	h.clk.Advance(approval.DeviceTimeout)
+	if r := h.wait(ch); r.code() != protocol.CodeTimeout {
+		t.Errorf("answer = %s", r.code())
+	}
+	if len(h.grants()) != 0 {
+		t.Error("a grant exists")
+	}
+}
+
+// T78 (step 2), T81 (step 1): the Mac decides first. The device gets "already
+// decided", and the audit log names the Mac.
+func TestMacDecidesFirst(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	viewed := make(chan struct{})
+	h.rec.Enqueue(fakeui.ReplyFunc(func(req approval.Request) approval.Decision {
+		<-viewed
+		return approval.Decision{Version: approval.Version, Type: approval.TypeDecision, RequestID: req.RequestID, Outcome: approval.OutcomeDenied}
+	}))
+	ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+	view := h.view(phone)
+	h.clk.Advance(device.MinDelay)
+	close(viewed)
+	if r := h.wait(ch); r.code() != protocol.CodeDenied {
+		t.Errorf("answer = %s", r.code())
+	}
+	if err := h.decide(phone, view, phone.Approve(view, 900, "c1")); !errors.Is(err, device.ErrDecided) {
+		t.Errorf("late approval: %v", err)
+	}
+	ev := h.eventsOf(audit.EventDenial)
+	if len(ev) != 1 || ev[0].Device == nil || ev[0].Device.DecidedVia != audit.DecidedMac || len(h.grants()) != 0 {
+		t.Errorf("events = %+v, %d grants", ev, len(h.grants()))
+	}
+}
+
+// T78 (step 3), D114: Mac and device decide at the same time. There is
+// exactly one decision, and the device learns the truth about its own one.
+func TestMacAndDeviceDecideTogether(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	for range 20 {
+		h := withDevices(t, []*devicetest.Device{phone})
+		both := make(chan struct{})
+		h.rec.Enqueue(fakeui.ReplyFunc(func(req approval.Request) approval.Decision {
+			<-both
+			return approval.Decision{Version: approval.Version, Type: approval.TypeDecision, RequestID: req.RequestID, Outcome: approval.OutcomeDenied}
+		}))
+		ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+		view := h.view(phone)
+		h.clk.Advance(device.MinDelay)
+		yes := phone.Approve(view, 900, "c1")
+		close(both)
+		err := h.decide(phone, view, yes)
+		r := h.wait(ch)
+		approved := r.err == nil
+		if approved != (err == nil) {
+			t.Fatalf("the device gets %v, the agent %s", err, r.code())
+		}
+		if n := len(h.eventsOf(audit.EventDecision)) + len(h.eventsOf(audit.EventDenial)); n != 1 {
+			t.Fatalf("%d decisions in the audit log", n)
+		}
+		if approved != (len(h.grants()) == 1) {
+			t.Fatalf("approved = %v, %d grants", approved, len(h.grants()))
+		}
+	}
+}
+
+// T72 (steps 2, 4 and 5), D113: the deadline ends the request for the Mac and
+// the device, also if the Mac answers after a sleep.
+func TestDeviceDeadline(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+	view := h.view(phone)
+	h.clk.Advance(approval.DeviceTimeout + time.Second)
+	if r := h.wait(ch); r.code() != protocol.CodeTimeout {
+		t.Errorf("answer = %s", r.code())
+	}
+	if err := h.decide(phone, view, phone.Approve(view, 900, "c1")); !errors.Is(err, device.ErrExpired) {
+		t.Errorf("late approval: %v", err)
+	}
+
+	h.rec.Enqueue(fakeui.ReplyFunc(func(req approval.Request) approval.Decision {
+		h.clk.Advance(approval.DeviceTimeout + time.Second)
+		return macApproval(req)
+	}))
+	if r := h.wait(h.ask(sess("s-2", "beispielprojekt"), refPass)); r.code() != protocol.CodeTimeout || len(h.grants()) != 0 {
+		t.Errorf("answer = %s, %d grants", r.code(), len(h.grants()))
+	}
+	if h.rec.Requests()[0].TimeoutSeconds != int(approval.DeviceTimeout/time.Second) {
+		t.Errorf("TimeoutSeconds = %d", h.rec.Requests()[0].TimeoutSeconds)
+	}
+}
+
+// T76 (steps 1 to 4), D115: a bundle with an entry of test appears on the
+// Mac only.
+func TestDeviceEnvironment(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	s := sess("s-1", "beispielprojekt")
+	done := make(chan execResult, 1)
+	go func() { done <- h.exec(s, execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refTest)) }()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) {
+		t.Errorf("the device gets a request of test: %v", err)
+	}
+	h.clk.Advance(approval.DefaultTimeout)
+	select {
+	case r := <-done:
+		if r.code() != protocol.CodeTimeout {
+			t.Errorf("answer = %s", r.code())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+}
+
+// UC22, D65: a device approves a command of dev. The grant belongs to the
+// device.
+func TestDeviceApprovesCommand(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", []string{"-h", "datenbank-dev"}, "PGPASSWORD", refPass))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	o := phone.Offer(view)
+	if o.Facts.Command == nil || o.Facts.Command.Program != "/usr/bin/psql" {
+		t.Errorf("offer = %+v", o.Facts)
+	}
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, o.Facts.Lifetimes[0], o.Facts.Credentials[0].ID)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-done:
+		if r.err != nil {
+			t.Error(r.err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if ev := h.eventsOf(audit.EventDecision); len(ev) != 1 || ev[0].Device == nil || ev[0].Device.Name != "geraet-a" {
+		t.Errorf("decisions = %+v", ev)
+	}
+	if n := h.b.EndDeviceGrants("other"); n != 0 {
+		t.Errorf("another device ends %d grants", n)
+	}
+	if n := h.b.EndDeviceGrants(phone.Fingerprint()); n != 1 {
+		t.Errorf("%d grants of the device", n)
+	}
+}
+
+// UC23, D119: a device rejects a command.
+func TestDeviceDeniesCommand(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refPass))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	if err := h.decide(phone, view, phone.Deny(view)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-done:
+		if r.code() != protocol.CodeDenied {
+			t.Errorf("answer = %s", r.code())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if ev := h.eventsOf(audit.EventDenial); len(ev) != 1 || ev[0].Device == nil || ev[0].Device.Name != "geraet-a" {
+		t.Errorf("denials = %+v", ev)
+	}
+}
+
+// T77 (step 5), D105: requests from two worlds wait one after the other. One
+// device decides both.
+func TestDeviceDecidesTwoWorlds(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone}, withConfig(worldsYAML("")+"  - name: welt-b\n    projects: [beispielprojekt]\n"))
+	h.rec.Enqueue(fakeui.ReplyBlock(), fakeui.ReplyBlock())
+	inWorld := func(id, world string) session.Session {
+		return session.Session{Name: "beispiel", Facts: session.Facts{SessionID: session.ID(id), Origin: session.OriginVM, Project: "beispielprojekt",
+			World: world, NodeID: "nVM" + id, VMName: "vm-beispiel", Tags: []string{"tag:agent"}}}
+	}
+	first := h.ask(inWorld("s-1", "welt-a"), refPass)
+	second := h.async(context.Background(), inWorld("s-2", "welt-b"), newRequest(t, refUser))
+	h.waitTimers(2)
+	h.clk.Advance(h.cfg.Bundle.Window)
+	for i, ch := range []<-chan result{first, second} {
+		h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == i+1 })
+		view := h.view(phone)
+		h.clk.Advance(device.MinDelay)
+		if err := h.decide(phone, view, phone.Approve(view, 900, "c1")); err != nil {
+			t.Fatal(err)
+		}
+		if r := h.wait(ch); r.err != nil {
+			t.Fatal(r.err)
+		}
+	}
+	ev := h.eventsOf(audit.EventDecision)
+	if len(ev) != 2 || ev[0].Verified.World != "welt-a" || ev[1].Verified.World != "welt-b" {
+		t.Fatalf("decisions = %+v", ev)
+	}
+	for _, e := range ev {
+		if e.Device == nil || e.Device.Name != "geraet-a" {
+			t.Errorf("device = %+v", e.Device)
+		}
+	}
+}
+
+// T80, UC24, D120: the removal of a device ends its grant only, its open view
+// is worthless, and the old entries still name it.
+func TestRemovedDeviceEndsGrants(t *testing.T) {
+	a, b := devicetest.New(t, "nA"), devicetest.New(t, "nB")
+	h := withDevices(t, []*devicetest.Device{a, b})
+	h.rec.Enqueue(fakeui.ReplyBlock(), fakeui.ReplyFunc(macApproval), fakeui.ReplyBlock())
+	ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+	view := h.view(a)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(a, view, a.Approve(view, 14400, "c1")); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.wait(ch); r.err != nil {
+		t.Fatal(r.err)
+	}
+	if r := h.wait(h.ask(sess("s-2", "beispielprojekt"), refUser)); r.err != nil {
+		t.Fatal(r.err)
+	}
+	ch = h.ask(sess("s-3", "beispielprojekt"), refObj)
+	view = h.view(a)
+	h.clk.Advance(device.MinDelay)
+
+	res, err := h.desk.Remove("geraet-a")
+	if err != nil || res.EndedGrants != 1 {
+		t.Errorf("Remove() = %+v, %v", res, err)
+	}
+	if g := h.grants(); len(g) != 1 || g[0].References[0].String() != refUser {
+		t.Errorf("grants = %+v", g)
+	}
+	if err := h.decide(a, view, a.Approve(view, 900, "c1")); !errors.Is(err, device.ErrRejected) {
+		t.Errorf("decision of the removed device: %v", err)
+	}
+	view = h.view(b)
+	if err := h.decide(b, view, b.Deny(view)); err != nil {
+		t.Errorf("device B: %v", err)
+	}
+	h.wait(ch)
+	if ev := h.eventsOf(audit.EventDecision); len(ev) != 2 || ev[0].Device.Name != "geraet-a" || ev[1].Device.DecidedVia != audit.DecidedMac {
+		t.Errorf("decisions = %+v", ev)
+	}
+	if len(h.eventsOf(audit.EventRevocation)) != 1 || len(h.eventsOf(audit.EventDeviceRemoved)) != 1 {
+		t.Error("the removal is not in the audit log")
+	}
+}
+
+// D120: a device that is removed between its decision and the grant gets no
+// grant.
+func TestNoGrantForRemovedDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.b.SetDevices(func(string) bool { return false })
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	ch := h.ask(sess("s-1", "beispielprojekt"), refPass)
+	view := h.view(phone)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, 900, "c1")); err != nil {
+		t.Fatal(err)
+	}
+	if r := h.wait(ch); r.code() != protocol.CodeDenied || len(h.grants()) != 0 || len(h.eventsOf(audit.EventDelivery)) != 0 {
+		t.Errorf("answer = %s, %d grants", r.code(), len(h.grants()))
+	}
+}
+
+// D109: a UI cannot claim the decision of a device.
+func TestUICannotClaimDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyFunc(func(req approval.Request) approval.Decision {
+		return approval.Decision{Version: approval.Version, Type: approval.TypeDecision, RequestID: req.RequestID, Outcome: approval.OutcomeApproved,
+			ApprovedCredentialIDs: []string{"c1"}, TTLSeconds: 900, Auth: &approval.AuthResult{Policy: approval.PolicyDevice, OK: true},
+			Device: &audit.Device{DecidedVia: audit.DecidedDevice, Name: "geraet-a", KeyFingerprint: phone.Fingerprint()}}
+	}))
+	if r := h.wait(h.ask(sess("s-1", "beispielprojekt"), refPass)); r.code() != protocol.CodeUIFailed || len(h.grants()) != 0 {
+		t.Errorf("answer = %s", r.code())
+	}
+}
+
+// D114: without a usable UI on the Mac the request ends, also if a device
+// waits.
+func TestUIFailureEndsDeviceRequest(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyFail(errors.New("test")))
+	if r := h.wait(h.ask(sess("s-1", "beispielprojekt"), refPass)); r.code() != protocol.CodeUIFailed {
+		t.Errorf("answer = %s", r.code())
+	}
+	if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) {
+		t.Errorf("Pending() = %v", err)
+	}
+}

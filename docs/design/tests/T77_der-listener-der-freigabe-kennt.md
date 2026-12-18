@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 11
 headless: true
 status: aktiv
-umsetzung: teilweise
+umsetzung: vorhanden
 beweist: [F33, D105, D99]
 ---
 # T77 — Der Listener der Freigabe kennt weder Admin-Befehle noch das Agent-Protokoll

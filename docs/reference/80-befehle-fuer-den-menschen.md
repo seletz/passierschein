@@ -350,8 +350,8 @@ Dieses Tailnet ist keine Welt. Es hat keine VM.
 Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D131") }}).
 
 !!! warning "Im Aufbau"
-    Aufnahme, Entfernen, Abholen und die Prüfung einer Entscheidung arbeiten im Daemon ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
-    Der Daemon gibt noch keine Anfrage eines Agents an ein Gerät. Das folgt.
+    Der Daemon kann eine Anfrage an ein Gerät geben und dessen Entscheidung annehmen ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
+    Die Mitteilung an das Gerät folgt.
     Die Freigabe-App am Mac hat noch keine Ansicht für die Aufnahme. Mit `--ui app` lehnt der Daemon die Aufnahme deshalb ab und nennt diesen Grund.
 
 | Aufruf | Wirkung |
@@ -373,6 +373,15 @@ Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 | `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
 | `device_approval.environments` | `[dev]` | Umgebungen, die ein Gerät freigibt. Nur `dev` ist möglich ({{ ref("D115") }}). |
 | `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
+
+### Freigabe am Mac und auf dem Gerät
+
+Der Daemon zeigt eine Anfrage am Mac und auf jedem aufgenommenen Gerät ({{ ref("D114") }}).
+Die erste gültige Entscheidung gilt. Danach schließt der Daemon das Popup, und ein spätes Gerät erhält `decided`.
+Ein Gerät sieht nur Anfragen, deren Zugangsdaten alle in `dev` liegen ({{ ref("D115") }}). Jede andere Anfrage erscheint nur am Mac.
+Die Frist beträgt in jedem Fall zwei Minuten ({{ ref("G76") }}).
+Scheitert das Popup am Mac, endet die Anfrage mit `ui_failed`, auch wenn ein Gerät sie zeigt ({{ ref("G77") }}).
+`a38 device remove` beendet die Grants, die das Gerät freigegeben hat. Grants vom Mac bleiben.
 
 ### Aufnahme
 
@@ -579,6 +588,15 @@ Der Eintrag behält diese Werte, auch wenn der Mensch die VM später ändert ode
 - Die Ausgabe mit `--json` nennt den Weg im Feld `way`: `tailnet` oder `unix`. Die Felder `world`, `node_id`, `vm_name` und `tags` stehen in `verified`. Ein lokaler Eintrag hat sie nicht.
 - `a38 tui` zeigt Weg, Welt, VM, Knoten-ID und Tags in der Detailansicht. Die Suche findet Welt, Namen und Knoten-ID.
 - `a38 audit verify` prüft die Felder. Ein Eintrag aus einer VM nutzt die kanonische Form `a38-audit-v4` ({{ ref("D126") }}). Ein lokaler Eintrag behält seine Form.
+
+### Gerät im Audit-Log
+
+Ist `device_approval` eingeschaltet, nennt jede Entscheidung ihren Ort ({{ ref("D119") }}).
+
+- Die Ausgabe mit `--json` hat dafür das Feld `device`: `decided_via` (`mac` oder `device`), Name, Knoten-ID, Fingerabdruck, Bindung und Signatur.
+- `a38 tui` zeigt Ort, Name, Knoten-ID und Fingerabdruck in der Detailansicht. Die Suche findet das Gerät.
+- Eine abgelehnte Nachricht eines Geräts ergibt das Ereignis `decision_rejected` mit dem Grund. Von vielen gleichen Versuchen schreibt der Daemon den 1., 10., 100. und so weiter.
+- Ohne `device_approval` ändert sich kein Eintrag.
 
 ## a38 tui
 

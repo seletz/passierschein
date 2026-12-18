@@ -151,13 +151,18 @@ func TestWorldJoinRejects(t *testing.T) {
 // It returns the log.
 func serveInTest(t *testing.T, config, fakeFile string) *syncBuffer {
 	t.Helper()
+	return serveInTestWith(t, config, fakeFile, "--ui", "auto-approve")
+}
+
+func serveInTestWith(t *testing.T, config, fakeFile string, ui ...string) *syncBuffer {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &syncBuffer{}
 	exited := make(chan struct{})
 	code := -1
 	go func() {
 		defer close(exited)
-		code = serve(ctx, []string{"--config", config, "--backend", "fake", "--fake-file", fakeFile, "--ui", "auto-approve"}, log, log)
+		code = serve(ctx, append([]string{"--config", config, "--backend", "fake", "--fake-file", fakeFile}, ui...), log, log)
 	}()
 	t.Cleanup(func() {
 		cancel()
