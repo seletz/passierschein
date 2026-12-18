@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font: 17px/1.4 system-ui, sans-serif; }
+body { margin: 0 auto; max-width: 34rem; padding: 1rem; }
+h1 { font-size: 1.4rem; }
+section { border: 1px solid #8886; border-radius: .6rem; margin: 1rem 0; padding: .2rem 1rem 1rem; }
+h2 { font-size: 1rem; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem 1rem; }
+dd { margin: 0; overflow-wrap: anywhere; }
+label { display: block; padding: .4rem 0; overflow-wrap: anywhere; }
+.claims { opacity: .75; }
+button { font: inherit; min-height: 2.75rem; padding: 0 1rem; }
