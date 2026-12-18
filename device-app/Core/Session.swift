@@ -1,0 +1,338 @@
+// What the app shows as a whole: enrolment, waiting, one request, its end.
+import Foundation
+import Observation
+
+/// What the app keeps. It has no request and no key to join the tailnet.
+struct Enrolment: Codable, Sendable {
+    let route: Route
+    let daemonKey: Data
+    let keys: PlatformKeys
+    /// The daemon answered a fetch at least one time, so the human confirmed
+    /// the device at the Mac.
+    var confirmed: Bool
+}
+
+/// The folder of the app. It holds the enrolment and the state of the own
+/// node. `forget` removes both.
+struct Store: Sendable {
+    let folder: URL
+
+    static let standard = Store(folder: .applicationSupportDirectory.appending(path: "Passierschein", directoryHint: .isDirectory))
+
+    private var file: URL { folder.appending(path: "enrolment.json") }
+    var nodeFolder: URL { folder.appending(path: "node", directoryHint: .isDirectory) }
+
+    func load() -> Enrolment? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Enrolment.self, from: $0) }
+    }
+
+    func save(_ enrolment: Enrolment) throws {
+        try Self.makePrivate(folder)
+        try JSONEncoder().encode(enrolment).write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    func forget() { try? FileManager.default.removeItem(at: folder) }
+
+    /// A folder that is closed while the device is locked, and that is in no
+    /// backup.
+    static func makePrivate(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                attributes: [.protectionKey: FileProtectionType.complete])
+        var folder = folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+    }
+}
+
+@MainActor @Observable
+final class Session {
+    enum Phase {
+        case notEnrolled
+        case waitingForMac
+        case connecting
+        case idle
+        case request(ApprovalModel)
+        case ended(Ending)
+        case trouble(Trouble)
+    }
+
+    enum Ending: Equatable {
+        case approved(credentials: Int, lifetime: Int64)
+        case denied, expired, decidedElsewhere
+        /// The connection ended after the app sent the decision.
+        case unknown
+    }
+
+    enum Trouble: Equatable {
+        /// The own node did not connect in time.
+        case noConnection
+        case macUnreachable
+        case badOffer
+        case removed
+    }
+
+    private(set) var phase: Phase
+    private(set) var enrolment: Enrolment?
+    private(set) var enrolling = false
+    private(set) var enrolError: String?
+
+    private let store: Store
+    private let makeTransport: TransportFactory
+    private let openLimit: Duration
+    private let clock: () -> TimeInterval
+    @ObservationIgnored private var transport: (any Transport)?
+    /// Changes when the human or the system changes the state. An answer to
+    /// an older question then has no effect.
+    @ObservationIgnored private var epoch = 0
+    /// Why the human sees the same request again.
+    @ObservationIgnored private var notice: String?
+
+    /// Seconds that also count while the device sleeps.
+    static func continuousSeconds() -> () -> TimeInterval {
+        let start = ContinuousClock.now
+        return { (ContinuousClock.now - start) / .seconds(1) }
+    }
+
+    init(store: Store = .standard, openLimit: Duration = .seconds(20),
+         clock: @escaping () -> TimeInterval = Session.continuousSeconds(),
+         makeTransport: @escaping TransportFactory) {
+        self.store = store
+        self.openLimit = openLimit
+        self.clock = clock
+        self.makeTransport = makeTransport
+        let stored = store.load()
+        enrolment = stored
+        phase = stored == nil ? .notEnrolled : .connecting
+    }
+
+    /// A session with a fixed state, for a picture.
+    init(showing phase: Phase, enrolment: Enrolment? = nil) {
+        store = Store(folder: .temporaryDirectory.appending(path: "a38-no-store"))
+        openLimit = .zero
+        clock = { 0 }
+        makeTransport = { _, _ in throw CancellationError() }
+        self.phase = phase
+        self.enrolment = enrolment
+    }
+
+    // MARK: Enrolment
+
+    /// - Parameter line: the content of the QR code. It can hold the key to
+    ///   join the tailnet, so it goes into no store and no message.
+    func enrol(_ line: String, deviceName: String) async {
+        guard !enrolling else { return }
+        enrolling = true
+        enrolError = nil
+        defer { enrolling = false }
+        guard let payload = try? Wire.decode(EnrolPayload.self, Data(line.utf8)),
+              let url = URL(string: payload.url), ["http", "https"].contains(url.scheme), url.host() != nil,
+              let code = Wire.base32(payload.code), code.count == 16
+        else {
+            enrolError = UIText.enrolBadLine
+            return
+        }
+        let ownNode = payload.authKey != nil || payload.controlUrl != nil
+        let route = Route(url: url, control: ownNode ? payload.controlUrl ?? "https://controlplane.tailscale.com" : nil)
+        guard let keys = try? PlatformKeys.create() else {
+            enrolError = UIText.enrolNoKey
+            return
+        }
+        store.forget()
+        do {
+            let transport = try makeTransport(route, payload.authKey)
+            self.transport = transport
+            try await limited(openLimit) { try await transport.open() }
+            let daemonKey = try await DaemonClient.enrol(payload, code: code, name: deviceName, keys: keys, over: transport)
+            let enrolment = Enrolment(route: route, daemonKey: daemonKey, keys: keys, confirmed: false)
+            try store.save(enrolment)
+            self.enrolment = enrolment
+            phase = .waitingForMac
+        } catch {
+            drop()
+            store.forget()
+            enrolError = switch error {
+            case ClientError.refused: UIText.enrolRefused
+            case ClientError.foreignDaemon, is DecodingError: UIText.enrolForeignDaemon
+            case TransportError.noNode: UIText.enrolNoNode
+            default: UIText.enrolNoConnection
+            }
+        }
+    }
+
+    func forget() {
+        drop()
+        store.forget()
+        enrolment = nil
+        enrolError = nil
+        phase = .notEnrolled
+    }
+
+    // MARK: Life of the connection
+
+    /// The app is in the background. The request and the connection go away;
+    /// the app never uses a connection from before the background again.
+    func suspend() {
+        drop()
+        if enrolment == nil { return }
+        switch phase {
+        case .ended, .notEnrolled, .waitingForMac: break
+        default: phase = .connecting
+        }
+    }
+
+    /// Asks the daemon until the task ends. It runs only in the foreground.
+    func run(every interval: Duration = .seconds(2)) async {
+        while !Task.isCancelled {
+            await step()
+            try? await Task.sleep(for: interval)
+        }
+    }
+
+    func retry() {
+        drop()
+        phase = .connecting
+    }
+
+    /// The human read the end of a request.
+    func closeEnding() {
+        guard case .ended = phase else { return }
+        epoch += 1
+        phase = .idle
+    }
+
+    /// The time goes on. An expired request leaves the screen.
+    func tick() {
+        guard case .request(let model) = phase else { return }
+        model.tick()
+        if model.expired, !model.busy { end(.expired) }
+    }
+
+    private func drop() {
+        epoch += 1
+        notice = nil
+        // A close that hangs must not stop the app.
+        if let old = transport { Task.detached { await old.close() } }
+        transport = nil
+    }
+
+    private var asks: Bool {
+        switch phase {
+        case .notEnrolled, .ended, .trouble(.noConnection): return false
+        case .request(let model): return !model.busy
+        default: return !enrolling
+        }
+    }
+
+    // MARK: One question to the daemon
+
+    /// Asks for the waiting request one time. While a request is visible, the
+    /// answer tells if it still waits.
+    func step() async {
+        guard asks, let enrolment else { return }
+        let asked = epoch
+        do {
+            let client = try await connect(enrolment)
+            guard asked == epoch else { return }
+            let found = try await client.pending()
+            guard asked == epoch else { return }
+            confirm()
+            show(found, client)
+        } catch {
+            guard asked == epoch, !(error is CancellationError) else { return }
+            switch error {
+            case ClientError.refused(.unknownDevice):
+                phase = enrolment.confirmed ? .trouble(.removed) : .waitingForMac
+            case ClientError.badOffer: phase = .trouble(.badOffer)
+            case is OpenFailed:
+                drop()
+                phase = .trouble(.noConnection)
+            default: phase = .trouble(.macUnreachable)
+            }
+        }
+    }
+
+    private struct OpenFailed: Error {}
+
+    private func connect(_ enrolment: Enrolment) async throws -> DaemonClient {
+        if let transport { return DaemonClient(transport: transport, keys: enrolment.keys, daemonKey: enrolment.daemonKey) }
+        do {
+            let new = try makeTransport(enrolment.route, nil)
+            transport = new
+            try await limited(openLimit) { try await new.open() }
+            return DaemonClient(transport: new, keys: enrolment.keys, daemonKey: enrolment.daemonKey)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw OpenFailed()
+        }
+    }
+
+    private func confirm() {
+        guard var enrolment, !enrolment.confirmed else { return }
+        enrolment.confirmed = true
+        self.enrolment = enrolment
+        try? store.save(enrolment)
+    }
+
+    private func show(_ found: (offer: Offer, hash: String)?, _ client: DaemonClient) {
+        if case .request(let model) = phase {
+            // The card stays as it is: a new card would move under the finger.
+            if found?.offer.requestId == model.offer.requestId { return }
+            model.tick()
+            // The clocks of the daemon and of the app differ by the way.
+            end(model.secondsLeft <= 2 ? .expired : .decidedElsewhere)
+            return
+        }
+        guard let found else {
+            phase = .idle
+            return
+        }
+        phase = .request(ApprovalModel(offer: found.offer, hash: found.hash, message: notice, clock: clock) { [weak self] decision, reason in
+            try await self?.decide(decision, reason: reason, client)
+        })
+        notice = nil
+    }
+
+    private func end(_ ending: Ending) {
+        epoch += 1
+        phase = .ended(ending)
+    }
+
+    private func decide(_ decision: Decision, reason: String, _ client: DaemonClient) async throws {
+        epoch += 1
+        let signed = try await client.sign(decision, reason: reason)
+        do {
+            let reply = try await client.send(signed, requestID: decision.requestId)
+            switch reply.decision {
+            case _ where reply.decision != decision.decision: end(.unknown)
+            case .approve: end(.approved(credentials: reply.credentials, lifetime: reply.lifetimeSeconds))
+            case .deny: end(.denied)
+            }
+        } catch ClientError.refused(let refusal) {
+            switch refusal {
+            case .expired: end(.expired)
+            case .decided: end(.decidedElsewhere)
+            case .unknownDevice:
+                epoch += 1
+                phase = .trouble(.removed)
+            case .other(let text):
+                // The one-time value is used. The next question brings the
+                // same request with a new one.
+                epoch += 1
+                notice = UIText.refused(text)
+                phase = .connecting
+            }
+        } catch {
+            end(.unknown)
+        }
+    }
+}
+
+enum TransportError: Error, Equatable {
+    /// The build has no own node, but the route needs it.
+    case noNode
+    /// The simulator joins only the test tailnet on this Mac.
+    case realTailnet
+    case closed
+}

@@ -139,6 +139,34 @@ description = "macOS only: run a38 serve --ui app with the real debug app over r
 tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-e2e.sh"
 
+# The device app (device-app/, Swift, iPhone and iPad). macOS with Xcode only,
+# simulator only: no task signs, installs on a device or uses an Apple
+# account. Not part of `check` and not in the CI. The tasks use the Swift of
+# Xcode, so they have no swift pin (the pin is for the app on the Mac).
+[tasks."device-app:build"]
+description = "macOS only: build the device app and its tests for the simulator (no signing identity); device-app:build -- node adds the own tailnet node"
+run = "bash device-app/scripts/build.sh"
+
+[tasks."device-app:check"]
+description = "macOS only: check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
+run = "bash device-app/scripts/check.sh"
+
+[tasks."device-app:test"]
+description = "macOS only: unit tests, then UI tests on iPhone and iPad in own simulators against the Go stub on 127.0.0.1; one part: device-app:test -- unit|iphone|ipad"
+run = "bash device-app/scripts/test.sh"
+
+[tasks."device-app:tailscalekit"]
+description = "macOS only: build TailscaleKit for the simulator from a fixed commit of libtailscale, without the upload of logs; needs github.com and the Go module proxy"
+run = "bash device-app/scripts/tailscalekit.sh"
+
+[tasks."device-app:test:node"]
+description = "macOS only: one UI test over the own node of the app in a test tailnet on 127.0.0.1 (after device-app:tailscalekit)"
+run = "bash device-app/scripts/node-test.sh"
+
+[tasks."device-app:shots"]
+description = "macOS only: pictures of each state with invented data: device-app:shots -- iphone|ipad light|dark <folder> [text size]"
+run = "bash device-app/scripts/shots.sh"
+
 [tasks."pr:screenshot"]
 description = "Render the output of a command as a PNG for a pull request: mise run pr:screenshot -- out.png -- <command>"
 # renovate: datasource=pypi depName=playwright
