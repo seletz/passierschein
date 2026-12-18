@@ -171,3 +171,43 @@ func TestHandlerHidesWindow(t *testing.T) {
 		t.Errorf("RunEnrolment() = %v", res.err)
 	}
 }
+
+// T80, D134: "rejected" has two reasons for a confirmed device. The call for a
+// challenge has no signature, so it tells them apart: it works after a wrong
+// signature and fails after the removal.
+func TestHandlerTellsRemovalFromSignature(t *testing.T) {
+	dev := newDevice(t, deviceNode)
+	h := newDesk(t, dev)
+	h.open(request("req-1"))
+	handler := Handler(h.desk, func(*http.Request) (Node, bool) { return dev.node, true }, nil)
+	call := func(path string, in any) (int, string) {
+		t.Helper()
+		body, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("POST", path, bytes.NewReader(body)))
+		var e errorBody
+		_ = json.Unmarshal(w.Body.Bytes(), &e)
+		return w.Code, e.Error
+	}
+	wrong := h.fetch(dev)
+	wrong.Signature = sign(t, dev.key, DomainFetch, "other").Signature
+	for _, tt := range []struct {
+		name      string
+		challenge int
+	}{{"confirmed", http.StatusOK}, {"removed", http.StatusForbidden}} {
+		if tt.name == "removed" {
+			if _, err := h.desk.Remove("geraet-a"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if status, code := call("/v1/pending", wrong); status != http.StatusForbidden || code != codeRejected {
+			t.Errorf("%s: wrong signature = %d %q", tt.name, status, code)
+		}
+		if status, _ := call("/v1/challenge", nil); status != tt.challenge {
+			t.Errorf("%s: challenge = %d, want %d", tt.name, status, tt.challenge)
+		}
+	}
+}
