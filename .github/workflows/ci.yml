@@ -15,10 +15,14 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Three jobs side by side. Each one compiles the dependencies for itself, but
+# with all cores: together in one job they needed up to 20 minutes with an
+# empty cache. `mise run check` is the same set of checks in one command.
 jobs:
+  # All checks without the tests, the build and the docs.
   check:
     runs-on: ubuntu-latest
-    # Warm about 2 minutes, cold about 6; the limit stops a hanging job.
+    # The limit stops a hanging job.
     timeout-minutes: 20
     # Fixed cache locations, so that the cache steps below and the tools
     # agree on the paths. No cache holds a secret, dist/ or $RUNNER_TEMP.
@@ -42,18 +46,19 @@ jobs:
 
       # mise-action caches the tools of mise.toml itself (cache: true).
 
-      # Go modules and the Go build cache. The build cache serves the tests,
-      # the build and the goreleaser snapshot. The key changes with the
-      # modules and the Go version (go.mod, mise.toml).
-      - name: Cache Go
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Go modules and the Go build cache of this job. The key changes with the
+      # modules and the Go version (go.mod, mise.toml). Only develop saves it,
+      # see docs/reference/55-ci.md.
+      - name: Restore the Go cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             /home/runner/go/pkg/mod
             /home/runner/.cache/go-build
-          key: go-linux-ci-${{ hashFiles('go.sum', 'go.mod', 'mise.toml') }}
+          key: go-linux-check-${{ hashFiles('go.sum', 'go.mod', 'mise.toml') }}
           restore-keys: |
-            go-linux-ci-
+            go-linux-check-
 
       - name: Cache golangci-lint
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -72,8 +77,8 @@ jobs:
             .venv
           key: uv-linux-${{ hashFiles('uv.lock', 'pyproject.toml', 'mise.toml') }}
 
-      - name: Check (fmt, vet, lint, test, vuln, secrets, tools:check)
-        run: mise run check
+      - name: Check without the tests (fmt, vet, lint, vuln, secrets, tools:check)
+        run: mise run check:static
 
       - name: Build
         run: mise run build
@@ -81,10 +86,98 @@ jobs:
       - name: Docs
         run: mise run docs:build
 
-      # Archives, SBOMs and checksums as the release would build them; nothing
-      # is published.
+      - name: Save the Go cache
+        if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOMODCACHE: /home/runner/go/pkg/mod
+      GOCACHE: /home/runner/.cache/go-build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      # Go modules and the Go build cache of this job. The key changes with the
+      # modules and the Go version (go.mod, mise.toml). Only develop saves it,
+      # see docs/reference/55-ci.md.
+      - name: Restore the Go cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: go-linux-test-${{ hashFiles('go.sum', 'go.mod', 'mise.toml') }}
+          restore-keys: |
+            go-linux-test-
+
+      - name: Test
+        run: mise run test
+
+      - name: Save the Go cache
+        if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  # Archives, SBOMs and checksums as the release would build them; nothing
+  # is published.
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOMODCACHE: /home/runner/go/pkg/mod
+      GOCACHE: /home/runner/.cache/go-build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      # Go modules and the Go build cache of this job. The key changes with the
+      # modules and the Go version (go.mod, mise.toml). Only develop saves it,
+      # see docs/reference/55-ci.md.
+      - name: Restore the Go cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: go-linux-snapshot-${{ hashFiles('go.sum', 'go.mod', 'mise.toml') }}
+          restore-keys: |
+            go-linux-snapshot-
+
       - name: Release snapshot
         run: mise run release:snapshot
 
       - name: Check the SBOMs
         run: mise run release:sbom:check
+
+      - name: Save the Go cache
+        if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/go/pkg/mod
+            /home/runner/.cache/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
