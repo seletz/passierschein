@@ -17,6 +17,16 @@ import (
 // attempts do not replace the first ones.
 const maxWaiting = 16
 
+// maxVMConns is the maximum number of connections of one VM. Each agent in
+// the VM needs one.
+const maxVMConns = 32
+
+// Reasons why a VM cannot enter.
+var (
+	errNotAdmitted = errors.New("the VM is not admitted in this world")
+	errVMBusy      = errors.New("the VM has too many connections")
+)
+
 // endTimeout limits the time that a change waits for the end of the
 // sessions of a VM.
 const endTimeout = 5 * time.Second
@@ -53,13 +63,16 @@ func newAdmission(worlds []config.World, file *config.File) *admission {
 
 // enter returns the assignment of a VM and registers its connection in one
 // step, so that a removal at the same time finds the connection. leave must
-// run at the end of the session.
-func (a *admission) enter(key vmKey, conn net.Conn) (vm config.VM, leave func(), ok bool) {
+// run at the end of the session. The error is errNotAdmitted or errVMBusy.
+func (a *admission) enter(key vmKey, conn net.Conn) (vm config.VM, leave func(), err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	vm, ok = a.vmLocked(key)
+	vm, ok := a.vmLocked(key)
 	if !ok {
-		return config.VM{}, nil, false
+		return config.VM{}, nil, errNotAdmitted
+	}
+	if len(a.conns[key]) >= maxVMConns {
+		return config.VM{}, nil, errVMBusy
 	}
 	c := &vmConn{conn: conn, done: make(chan struct{})}
 	a.conns[key] = append(a.conns[key], c)
@@ -71,7 +84,7 @@ func (a *admission) enter(key vmKey, conn net.Conn) (vm config.VM, leave func(),
 			delete(a.conns, key)
 		}
 		close(c.done)
-	}, true
+	}, nil
 }
 
 func (a *admission) vmLocked(key vmKey) (config.VM, bool) {
