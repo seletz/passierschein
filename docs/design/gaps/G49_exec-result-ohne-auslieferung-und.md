@@ -3,13 +3,21 @@ render_macros: true
 id: 'G49'
 titel: 'exec_result ohne Auslieferung und verworfene offene Auslieferungen haben keine Grenze'
 bereich: 'Grants und Auslieferung'
-lauf: '2.0'
-stand: '2026-11-16'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 11
 headless: true
 type: Gap
 kind: design
-status: offen
+status: geschlossen
+beleg:
+  wer: Koordinator
+  fuer: Stefan
+  datum: '2026-12-18'
+  durch: [D96, D97]
+  quelle: ['#158']
+  notiz: 'zu bestätigen durch Stefan: Schließung stützt sich auf die Annahmen D96 und D97'
+  annahme: true
 register:
   owner: Stefan
 ---

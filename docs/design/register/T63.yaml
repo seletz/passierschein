@@ -1,0 +1,9 @@
+id: T63
+zustand: eingeloest
+titel: Nach 10 Fehlern je Sitzung schreibt der Daemon einen Eintrag für das Erreichen der Grenze und danach keinen mehr
+bezug: '#158'
+schluessel: '#158/grenze-ohne-auslieferung'
+lauf: '2.2'
+branch: feat/158-grenzen-exec-result
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

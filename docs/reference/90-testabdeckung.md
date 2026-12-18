@@ -7,7 +7,7 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }} und {{ ref("T62") }}) den Tests zu.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }} und {{ ref("T61") }} bis {{ ref("T65") }}) den Tests zu.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -27,7 +27,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 54 Testfällen sind 49 umgesetzt, 3 teilweise und 2 zu bauen.
+Von 57 Testfällen sind 52 umgesetzt, 3 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -109,6 +109,9 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
+| {{ ref("T63") }} | umgesetzt | `broker`: `TestExecResultWithoutDeliveryLimit`, `TestExecResultLimitIgnoresDeliveries` | Issue 158; {{ ref("D96") }} ist eine Annahme |
+| {{ ref("T64") }} | umgesetzt | `broker`: `TestExecRejectsWhenSixtyFourWait` | Issue 158; {{ ref("D97") }} ist eine Annahme. Die zweite Prüfung vor der Auslieferung (parallele Anfragen während der Freigabe) hat keinen eigenen Test. |
+| {{ ref("T65") }} | umgesetzt | `broker`: `TestExecSessionEndClosesWaitingDeliveries`; `cmd/a38`: `TestAuditListNoResult` | Issue 158; {{ ref("D97") }} ist eine Annahme |
 
 ## Was die Lücken bedeuten
 

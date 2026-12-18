@@ -1,0 +1,9 @@
+id: D97
+zustand: eingeloest
+titel: Der Daemon lehnt ein request_exec ab, wenn 64 Auslieferungen warten, und schließt jede wartende Auslieferung beim Ende der Sitzung ab
+bezug: '#158'
+schluessel: '#158/wartende-auslieferungen'
+lauf: '2.2'
+branch: feat/158-grenzen-exec-result
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
