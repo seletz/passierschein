@@ -109,6 +109,7 @@ func (n *Node) listen() (net.Listener, error) {
 	if err := checkDir(n.opts.Dir); err != nil {
 		return nil, err
 	}
+	setKeepalive()
 	srv := &tsnet.Server{
 		Dir:           n.opts.Dir,
 		Hostname:      hostname(n.opts.Approval),
@@ -208,7 +209,10 @@ func peerNode(who *apitype.WhoIsResponse) daemon.PeerNode {
 		NodeID: string(who.Node.StableID),
 		Name:   strings.TrimSuffix(who.Node.Name, "."),
 		Tags:   slices.Clone(who.Node.Tags),
-		Shared: who.Node.Sharer != 0,
+		// Sharer marks a node that another tailnet shares with this one.
+		// ShareeNode marks a node of a tailnet with which a node of this
+		// one is shared.
+		Shared: who.Node.Sharer != 0 || (who.Node.Hostinfo.Valid() && who.Node.Hostinfo.ShareeNode()),
 	}
 }
 
