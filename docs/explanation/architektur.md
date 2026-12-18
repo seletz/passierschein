@@ -83,7 +83,7 @@ Die Abhängigkeitsregel gilt in jedem Fall.
 | `internal/token` | Typ `Token` mit der Ausgabe `[redacted]`; Schnittstellen `Source` und `Store`; Prüfung der Form eines Tokens | 50, 59 |
 | `internal/tokenfile` | Token-Datei als Quelle (Ausweichweg für Entwicklung und CI): Prüfung von Besitzer und Rechten, Lesen | 50 |
 | `internal/auditstats` | Kennzahlen aus den Einträgen des Audit-Logs (Popups, Ablehnungen, Abweichungen, Auslieferungen, Größe der Bündel, Rangfolgen), Sitzungen und Grants; reine Funktionen ohne Terminal und ohne Uhr; `Clean` entfernt Steuer- und Bidi-Zeichen für jede Ausgabe im Terminal ({{ ref("D57") }}) | 71 |
-| `internal/tui` | Bubble-Tea-Modell von `a38 tui`: Übersicht, Ereignisse mit Filtern und Detail, Sitzungen mit Zeitleiste; liest über eine `Source` und schreibt nie; `cmd/a38/tui_darwin.go` startet es nur im macOS-Build | 71 |
+| `internal/tui` | Bubble-Tea-Modell von `a38 tui`: Übersicht, Ereignisse mit Filtern und Detail, Sitzungen mit Zeitleiste, Welten mit Aufnahme einer VM; liest über eine `Source` und schreibt nie in das Audit-Log; `cmd/a38/tui_darwin.go` startet es nur im macOS-Build | 71 |
 | `internal/auditdemo` | synthetisches Audit-Log über den echten Store für Tests, Demo und Screenshots; das Programm `internal/auditdemo/gen` ist ein Werkzeug der Entwicklung und nicht Teil des Release | 71 |
 | `internal/service` | LaunchAgent des Daemons: plist erzeugen und lesen, Vorprüfung, `launchctl` hinter einer Schnittstelle, Zustand; nur der macOS-Build von `a38` nutzt das Paket ([LaunchAgent](#launchagent)) | 70 |
 | `internal/keychain` | ein Eintrag im Schlüsselbund von macOS über Security.framework mit `purego`, ohne cgo: anlegen, lesen, löschen, beschreiben; Signatur von `a38`; nur im macOS-Build | 59 |

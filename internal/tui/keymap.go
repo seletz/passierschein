@@ -16,6 +16,9 @@ type keyMap struct {
 	Search, Filter, Clear, Range                    key.Binding
 
 	Apply, Cancel key.Binding
+
+	// The view "worlds" and its dialogs (F29).
+	Worlds, WorldViews, NextWorld, PrevWorld, SwitchWorld, OpenVM, Save, Remove key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -53,6 +56,15 @@ func newKeyMap() keyMap {
 
 		Apply:  b([]string{"enter"}, "enter", "apply"),
 		Cancel: b([]string{"esc"}, "esc", "cancel"),
+
+		Worlds:      b([]string{"4"}, "4", "worlds"),
+		WorldViews:  b([]string{"1", "2", "3", "4"}, "1/2/3/4", "view"),
+		NextWorld:   b([]string{"right", "l"}, "→/l", "next world"),
+		PrevWorld:   b([]string{"left", "h"}, "←/h", "previous world"),
+		SwitchWorld: b([]string{"left", "right"}, "←/→", "world"),
+		OpenVM:      b([]string{"enter"}, "enter", "admit or change the VM"),
+		Save:        b([]string{"ctrl+s"}, "^s", "confirm"),
+		Remove:      b([]string{"ctrl+d"}, "^d", "remove the VM"),
 	}
 }
 

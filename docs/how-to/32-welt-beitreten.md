@@ -54,6 +54,8 @@ Gib den Schlüssel nie als Argument an. Er steht sonst in der Prozessliste und i
 
 5. Wiederhole die Anfrage in der VM.
 
+Unter macOS geht die Aufnahme auch in `a38 tui`: Öffne den Reiter `4 worlds`, wähle die VM und drücke `enter`. Tippe den Namen, wähle das Projekt und bestätige mit `ctrl+s`.
+
 `a38 world remove` entfernt eine VM. Entferne den Knoten danach auch in der Verwaltung des Tailnets.
 
 ## Beitritt wiederholen
