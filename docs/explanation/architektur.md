@@ -788,6 +788,7 @@ Ein Konto ohne Token hat keinen Client; jede Anfrage an seine Vaults endet mit `
 Die Clients teilen einen Kern des SDK, und der Kern führt einen Aufruf nach dem anderen aus.
 Ein hängendes Konto hält deshalb die anderen Konten auf ({{ ref("G62") }}).
 Das Backend gibt je Client höchstens einen Aufruf an das SDK; die weiteren Aufrufe des Clients warten davor.
+Nach einem Fehler folgt der nächste Aufruf 10 ms später, damit ein wartendes Konto zuerst an die Reihe kommt.
 Ein gesundes Konto wartet so auf einen hängenden Aufruf und nicht auf alle.
 
 **Token ({{ ref("D72") }}):** Jedes Konto hat sein Token im Schlüsselbund von macOS, im Eintrag mit dem Dienst `a38.onepassword` und dem Konto `<name>` des Anmelde-Schlüsselbunds.

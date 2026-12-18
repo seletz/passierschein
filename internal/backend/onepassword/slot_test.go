@@ -148,3 +148,30 @@ func TestWaitingCallEndsOutsideTheSDK(t *testing.T) {
 		t.Errorf("ListVaults after the end of the first call = %v", err)
 	}
 }
+
+func TestNextCallAfterFailureComesLater(t *testing.T) {
+	// T66: the lock of the SDK is not in order of arrival. After a failed
+	// call the next call of the same client enters the SDK a moment later,
+	// so that a waiting account gets the core first. The caller of the
+	// failed call does not wait for that.
+	fake := newFakeAPI()
+	fake.setErr("vaults", errors.New(sdkNoNetwork))
+	a := newSlotAPI(fake)
+	start := time.Now()
+	if _, err := a.ListVaults(context.Background()); err == nil {
+		t.Fatal("ListVaults gave no error")
+	}
+	if len(a.slot) != 1 {
+		t.Error("the slot is free at once after a failed call")
+	}
+	if _, err := a.ListItems(context.Background(), "v-dev"); err != nil {
+		t.Fatalf("ListItems = %v", err)
+	}
+	if d := time.Since(start); d < handover {
+		t.Errorf("the next call came after %s, want at least %s", d, handover)
+	}
+	// A call after a success does not wait.
+	if len(a.slot) != 0 {
+		t.Error("the slot is not free after a call without error")
+	}
+}

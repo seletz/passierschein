@@ -160,11 +160,13 @@ func accounts(mode string) {
 		beside(h, a, b, limit, time.Second)
 		err := list(b, 10*time.Second)
 		fmt.Printf("next call of the healthy client: %s\n", verdict(err))
-	case "queue", "slot":
+	case "queue", "slot", "handover":
 		// Three requests for the hanging account, one second apart, each
 		// with its own limit. How long does the healthy account wait? With
 		// "slot" only one call of the hanging client is in the SDK; the
-		// others wait outside.
+		// others wait outside. With "handover" the next call gets the slot
+		// 10 ms later: the lock of the SDK is not in order of arrival, and
+		// a call that arrives at once can overtake the healthy account.
 		slot := make(chan struct{}, 1)
 		a, b := mustClient("konto-a"), mustClient("konto-b")
 		h.of("konto-a").hangAll.Store(true)
@@ -173,10 +175,15 @@ func accounts(mode string) {
 			wg.Go(func() {
 				time.Sleep(time.Duration(i) * time.Second)
 				end := time.Now().Add(limit)
-				if mode == "slot" {
+				if mode != "queue" {
 					select {
 					case slot <- struct{}{}:
-						defer func() { <-slot }()
+						defer func() {
+							if mode == "handover" {
+								time.Sleep(10 * time.Millisecond)
+							}
+							<-slot
+						}()
 					case <-time.After(limit):
 						return
 					}

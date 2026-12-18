@@ -71,12 +71,15 @@ Drei Aufrufe an das hängende Konto starten im Abstand von einer Sekunde, jeder 
 
 | | Gesundes Konto wartet |
 |---|---|
-| vorher: alle Aufrufe warten im SDK | 2500 ms |
-| nachher: ein Aufruf je Client im SDK | 500 ms |
+| vorher: alle Aufrufe warten im SDK | 2500 ms (4 von 4 Läufen) |
+| ein Aufruf je Client im SDK, der nächste folgt sofort | 500 ms in 4 von 6 Läufen, 1500 ms in 2 von 6 |
+| **gebaut:** ein Aufruf je Client im SDK, nach einem Fehler folgt der nächste 10 ms später | 500 ms (6 von 6 Läufen) |
+
+Die Sperre des SDK hält die Reihenfolge der Ankunft nicht streng ein. Ohne die Pause von 10 ms überholt der nächste Aufruf des hängenden Kontos manchmal das gesunde Konto.
 
 Die Wartezeit endet mit dem ersten hängenden Aufruf statt mit dem letzten. Der Spike bildet die Regel nach. Im Produkt liegt sie in `internal/backend/onepassword/slot.go`, belegt durch {{ ref("T66") }}.
 
-- Die Regel kostet keine Zeit, denn der Kern führt die Aufrufe eines Clients ohnehin nacheinander aus.
+- Außer der Pause nach einem Fehler kostet die Regel keine Zeit, denn der Kern führt die Aufrufe eines Clients ohnehin nacheinander aus.
 - Sie ändert keine Frist, keine Anmeldung und keine Regel aus {{ ref("D94") }}.
 - Sie gilt je Client. Ein Aufruf, der nie endet, blockiert den nächsten Client nicht.
 
@@ -116,7 +119,8 @@ go build -o /tmp/sdk-sitzung .
 /tmp/sdk-sitzung accounts memory    # Speicher und Startzeit je Kern
 /tmp/sdk-sitzung accounts parallel  # gleichzeitige erste Anmeldung
 /tmp/sdk-sitzung accounts queue     # drei hängende Aufrufe, vorher
-/tmp/sdk-sitzung accounts slot      # drei hängende Aufrufe, nachher
+/tmp/sdk-sitzung accounts slot      # drei hängende Aufrufe, einer im SDK
+/tmp/sdk-sitzung accounts handover  # wie slot, mit der Pause von 10 ms
 /tmp/sdk-sitzung accounts signin    # die Anmeldung hängt
 /tmp/sdk-sitzung accounts expired   # die Frist endet beim Warten
 /tmp/sdk-sitzung accounts alone     # Kontrolle und Zahl der Anfragen

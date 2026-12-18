@@ -1,6 +1,16 @@
 package onepassword
 
-import "context"
+import (
+	"context"
+	"time"
+)
+
+// handover is the time between a failed call and the next call of the same
+// client. The lock of the SDK is not in order of arrival: without the pause
+// the next call of a hanging account can overtake the call of another
+// account that waits for the core (measured in 2 of 6 runs, with the pause
+// in 0 of 6).
+const handover = 10 * time.Millisecond
 
 // slotAPI lets one call of a client into the SDK at a time (G62).
 //
@@ -32,12 +42,20 @@ func inSlot[T any](ctx context.Context, s *slotAPI, f func() (T, error)) (T, err
 	case <-ctx.Done():
 		return zero, ctx.Err()
 	}
-	defer func() { <-s.slot }()
+	release := func() { <-s.slot }
 	// Both cases can be ready at the same time.
 	if err := ctx.Err(); err != nil {
+		release()
 		return zero, err
 	}
-	return f()
+	v, err := f()
+	if err != nil {
+		// The caller gets its error now; only the next call waits.
+		time.AfterFunc(handover, release)
+		return zero, err
+	}
+	release()
+	return v, nil
 }
 
 func (s *slotAPI) ListVaults(ctx context.Context) ([]vaultInfo, error) {

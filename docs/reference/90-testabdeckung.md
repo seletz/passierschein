@@ -109,7 +109,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
-| {{ ref("T66") }} | umgesetzt | `onepassword`: `TestHangingAccountDoesNotQueueInSharedCore`, `TestWaitingCallEndsOutsideTheSDK` | Issue 206; gefälschtes SDK mit gemeinsamem Kern; {{ ref("G62") }} bleibt offen |
+| {{ ref("T66") }} | umgesetzt | `onepassword`: `TestHangingAccountDoesNotQueueInSharedCore`, `TestWaitingCallEndsOutsideTheSDK`, `TestNextCallAfterFailureComesLater` | Issue 206; gefälschtes SDK mit gemeinsamem Kern; {{ ref("G62") }} bleibt offen |
 
 ## Was die Lücken bedeuten
 

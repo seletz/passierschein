@@ -19,7 +19,7 @@ beweist: [F25]
 
 | Test | Paket |
 |---|---|
-| `TestHangingAccountDoesNotQueueInSharedCore`, `TestWaitingCallEndsOutsideTheSDK` | `internal/backend/onepassword` |
+| `TestHangingAccountDoesNotQueueInSharedCore`, `TestWaitingCallEndsOutsideTheSDK`, `TestNextCallAfterFailureComesLater` | `internal/backend/onepassword` |
 
 **Schritte:**
 
@@ -27,8 +27,9 @@ beweist: [F25]
 2. Das gesunde Konto `privat` startet einen Aufruf.
 3. Der erste hängende Aufruf endet.
 4. Die Zeit eines Aufrufs endet, während er auf einen früheren Aufruf desselben Clients wartet.
+5. Ein Aufruf scheitert, und der nächste Aufruf desselben Clients folgt.
 
-**Erwartung:** Vom Konto `firma` ist höchstens ein Aufruf im SDK. Nach 3 antwortet `privat`, obwohl zwei Aufrufe von `firma` noch warten. Der Aufruf aus 4 endet mit dem Fehler seiner Frist und erreicht das SDK nicht.
+**Erwartung:** Vom Konto `firma` ist höchstens ein Aufruf im SDK. Nach 3 antwortet `privat`, obwohl zwei Aufrufe von `firma` noch warten. Der Aufruf aus 4 endet mit dem Fehler seiner Frist und erreicht das SDK nicht. In 5 erreicht der nächste Aufruf das SDK erst nach einer Pause von 10 ms.
 
 **Scheitert, wenn:** ein gesundes Konto auf alle wartenden Aufrufe eines hängenden Kontos wartet.
 
