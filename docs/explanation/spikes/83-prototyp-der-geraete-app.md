@@ -13,7 +13,7 @@ Stand: 2026-12-18. Bezug: [Issue 208](https://github.com/seletz/passierschein/is
 
 Der Spike entscheidet nichts. Er zeigt Varianten und empfiehlt je Wahl genau eine. Die Wahl trifft der Eigentümer. Der Spike ändert kein Artefakt des Designs.
 
-Der Spike hat auf keinem echten Gerät etwas installiert. Er hat den Zustand eines iPads nur gelesen. keine echte Secure Enclave, kein Entwicklerkonto, kein APNs und kein echtes Tailnet benutzt. Der Code liegt unter `spikes/geraete-app/`.
+Der Spike hat auf keinem echten Gerät etwas installiert. Er hat den Zustand eines iPads nur gelesen. Er hat keine echte Secure Enclave, kein Entwicklerkonto, kein APNs und kein echtes Tailnet benutzt. Der Code liegt unter `spikes/geraete-app/`.
 
 ## Frage
 
