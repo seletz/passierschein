@@ -1,0 +1,9 @@
+id: D110
+zustand: eingeloest
+titel: Der Daemon sendet die Mitteilung selbst über den Push-Dienst von Apple, und Apple sieht Zeitpunkt und Häufigkeit
+bezug: '#207'
+schluessel: '#207/apns-direkt'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

@@ -22,10 +22,13 @@ import (
 // statusTimeout limits the question for the state of a node.
 const statusTimeout = 2 * time.Second
 
-// Options describes the node of one world.
+// Options describes one node of the daemon.
 type Options struct {
-	// World is the name of the world.
+	// World is the name of the world. It is empty for the node of the
+	// approval.
 	World string
+	// Approval marks the node of the approval (D105). It is no world.
+	Approval bool
 	// Dir is the directory of the state of the node, made by [Join].
 	Dir string
 	// Port is the port of the node in the tailnet.
@@ -49,8 +52,30 @@ type Node struct {
 // New returns a node. It does not start the node.
 func New(opts Options) *Node { return &Node{opts: opts} }
 
-// World returns the name of the world.
-func (n *Node) World() string { return n.opts.World }
+// World returns the name of the world, or the name of the node of the
+// approval.
+func (n *Node) World() string {
+	if n.opts.Approval {
+		return ApprovalHostname
+	}
+	return n.opts.World
+}
+
+// title names the node in a message.
+func (n *Node) title() string {
+	if n.opts.Approval {
+		return "node of the approval"
+	}
+	return "world"
+}
+
+// joinCommand is the command that joins the node.
+func (n *Node) joinCommand() string {
+	if n.opts.Approval {
+		return "a38 device join"
+	}
+	return "a38 world join " + n.opts.World
+}
 
 // Listen starts the node from its state and returns the listener on the
 // port of the world. Only nodes of the tailnet reach the listener; the
@@ -65,7 +90,7 @@ func (n *Node) Listen() (net.Listener, error) {
 	ln, err := n.listen()
 	if err != nil {
 		n.err = err
-		return nil, fmt.Errorf("tailnet: world %q: %w", n.opts.World, err)
+		return nil, fmt.Errorf("tailnet: %s %q: %w", n.title(), n.World(), err)
 	}
 	return ln, nil
 }
@@ -79,7 +104,7 @@ func (n *Node) listen() (net.Listener, error) {
 		return nil, err
 	}
 	if !found {
-		return nil, notJoined(n.opts.World)
+		return nil, n.notJoined()
 	}
 	if err := checkDir(n.opts.Dir); err != nil {
 		return nil, err
@@ -87,7 +112,7 @@ func (n *Node) listen() (net.Listener, error) {
 	setKeepalive()
 	srv := &tsnet.Server{
 		Dir:           n.opts.Dir,
-		Hostname:      nodeHostname,
+		Hostname:      hostname(n.opts.Approval),
 		AdvertiseTags: hostTags(),
 		ControlURL:    n.opts.ControlURL,
 		Logf:          discard,
@@ -103,14 +128,14 @@ func (n *Node) listen() (net.Listener, error) {
 	return ln, nil
 }
 
-// notJoined is the finding for a world without a state.
-func notJoined(world string) error {
-	return fmt.Errorf("the world is not joined; run \"a38 world join %s\", then restart the daemon", world)
+// notJoined is the finding for a node without a state.
+func (n *Node) notJoined() error {
+	return fmt.Errorf("the %s is not joined; run \"%s\", then restart the daemon", n.title(), n.joinCommand())
 }
 
 // Status returns the state of the node. It never holds a key or a URL.
 func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
-	st := protocol.WorldStatus{Name: n.opts.World, Port: n.opts.Port, State: protocol.WorldStarting}
+	st := protocol.WorldStatus{Name: n.World(), Port: n.opts.Port, State: protocol.WorldStarting}
 	fail := func(reason string) protocol.WorldStatus {
 		st.State, st.Reason = protocol.WorldError, reason
 		return st
@@ -120,7 +145,7 @@ func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
 	n.mu.Unlock()
 	if srv == nil {
 		if found, err := hasState(n.opts.Dir); err == nil && !found {
-			st.State, st.Reason = protocol.WorldNotJoined, "The world is not joined. Run \"a38 world join "+n.opts.World+"\", then restart the daemon."
+			st.State, st.Reason = protocol.WorldNotJoined, "The "+n.title()+" is not joined. Run \""+n.joinCommand()+"\", then restart the daemon."
 			return st
 		}
 		if startErr != nil {
@@ -147,7 +172,7 @@ func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
 		}
 		st.State = protocol.WorldJoined
 	case ipn.NeedsLogin.String():
-		return fail("The tailnet does not accept the node any more. Remove the directory " + n.opts.Dir + ", then join the world again.")
+		return fail("The tailnet does not accept the node any more. Remove the directory " + n.opts.Dir + ", then join the " + n.title() + " again.")
 	case ipn.NeedsMachineAuth.String():
 		return fail("The tailnet waits for the approval of the node. Approve the node in the admin console of the tailnet.")
 	}

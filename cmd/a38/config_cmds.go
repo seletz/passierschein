@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/doctor"
 )
 
@@ -219,6 +220,8 @@ type showDoc struct {
 	Deprecated []string          `json:"deprecated"`
 	Accounts   []showAccount     `json:"accounts"`
 	Worlds     []showWorld       `json:"worlds"`
+	// DeviceApproval is nil if the file has no such section.
+	DeviceApproval *showDevices `json:"device_approval,omitempty"`
 }
 
 // showWorld is one world in the output of "a38 config show" (D81).
@@ -314,6 +317,7 @@ func buildShow(loc config.Location, cfg *config.Config, in config.Inspection) sh
 			val("paths.socket_dir", cfg.Paths.SocketDir),
 			val("paths.audit_file", cfg.Paths.AuditFile),
 			val("paths.worlds_dir", cfg.Paths.WorldsDir),
+			val("paths.device_dir", cfg.Paths.DeviceDir),
 			val("paths.ui_app", uiApp),
 		},
 		Resolved: map[string]string{
@@ -328,6 +332,8 @@ func buildShow(loc config.Location, cfg *config.Config, in config.Inspection) sh
 		Deprecated: []string{},
 		Accounts:   []showAccount{},
 		Worlds:     showWorlds(cfg),
+
+		DeviceApproval: showDeviceApproval(cfg),
 	}
 	for _, a := range cfg.Backend.OnePassword.Accounts {
 		vaults := cfg.VaultsOf(a.Name)
@@ -406,6 +412,39 @@ func showWorlds(cfg *config.Config) []showWorld {
 	return worlds
 }
 
+// showDevices is the approval on a device in "config show". A public key
+// shows as the fingerprint of the device.
+type showDevices struct {
+	Port         int          `json:"port"`
+	Environments []string     `json:"environments"`
+	State        string       `json:"state"`
+	Devices      []showDevice `json:"devices"`
+}
+
+type showDevice struct {
+	Name          string `json:"name"`
+	NodeID        string `json:"node_id"`
+	Fingerprint   string `json:"fingerprint"`
+	ConfirmedWith string `json:"confirmed_with"`
+}
+
+// showDeviceApproval returns the section device_approval, or nil.
+func showDeviceApproval(cfg *config.Config) *showDevices {
+	a := cfg.DeviceApproval
+	if a == nil {
+		return nil
+	}
+	out := &showDevices{Port: a.Port, Environments: []string{}, State: cfg.DeviceNodeDir(), Devices: []showDevice{}}
+	for _, e := range a.Environments {
+		out.Environments = append(out.Environments, string(e))
+	}
+	for _, d := range a.Devices {
+		out.Devices = append(out.Devices, showDevice{Name: d.Name, NodeID: d.NodeID,
+			Fingerprint: device.DeviceFingerprint(d.Key, d.PlainKey), ConfirmedWith: string(d.ConfirmedWith)})
+	}
+	return out
+}
+
 func renderShow(w io.Writer, d showDoc, loc config.Location) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Configuration file: %s\n  (%s)\n\nValues\n", d.Path, d.Why)
@@ -457,6 +496,12 @@ func renderShow(w io.Writer, d showDoc, loc config.Location) {
 			strings.Join(sw.Environments, ", "), dash(strings.Join(sw.Projects, ", ")), sw.State)
 		for _, vm := range sw.VMs {
 			p("    vm       %s (%s), project %s\n", vm.Name, vm.NodeID, vm.Project)
+		}
+	}
+	if a := d.DeviceApproval; a != nil {
+		p("\nApproval on a device\n  port     %d\n  environments %s\n  state    %s\n", a.Port, strings.Join(a.Environments, ", "), a.State)
+		for _, dev := range a.Devices {
+			p("  device   %s (%s), fingerprint %s, confirmed with %s\n", dev.Name, dev.NodeID, dev.Fingerprint, dev.ConfirmedWith)
 		}
 	}
 	for _, text := range d.Deprecated {

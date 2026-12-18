@@ -1,0 +1,9 @@
+id: G63
+zustand: eingeloest
+titel: Ob die MCP-Clients eine Freigabe von fünf Minuten abwarten, ist nicht geprüft
+bezug: '#207'
+schluessel: '#207/frist-mcp-client'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

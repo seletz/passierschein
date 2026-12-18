@@ -211,6 +211,11 @@ func (m *StatusResult) Validate() error {
 			return err
 		}
 	}
+	if m.DeviceNode != nil {
+		if err := m.DeviceNode.validate(); err != nil {
+			return err
+		}
+	}
 	if m.Backend != nil {
 		switch m.Backend.State {
 		case BackendOK, BackendLocked, BackendUnreachable:

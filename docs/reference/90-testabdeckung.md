@@ -8,6 +8,7 @@ render_macros: true
 # Testabdeckung
 
 Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T62") }}) den Tests zu.
+Dazu kommen die Testfälle der Freigabe auf dem Gerät, die schon ein Test belegt.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -117,6 +118,9 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
+| {{ ref("T71") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`; `daemon`: `TestDeviceNodeRejectsPeer`; `device`: `TestHandlerRejects` | Issue 223; die Prüfung des Knotens. Das unbestätigte Gerät und die Entscheidung eines anderen Geräts fehlen. |
+| {{ ref("T76") }} | teilweise | `config`: `TestDeviceApprovalRejects` | Issue 223; nur Schritt 5 |
+| {{ ref("T77") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`, `TestServeWithoutDeviceNode`; `daemon`: `TestDeviceNodeHasNoOtherProtocol`; `device`: `TestHandlerRejects`; `config`: `TestDeviceApprovalAbsent` | Issue 223; Schritt 5 fehlt |
 
 ## Was die Lücken bedeuten
 

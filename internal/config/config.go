@@ -46,6 +46,7 @@
 //	  socket_dir: ~/.local/state/a38/run
 //	  audit_file: ~/.local/state/a38/audit.db
 //	  worlds_dir: ~/.local/state/a38/worlds
+//	  device_dir: ~/.local/state/a38/device-approval
 //	worlds:
 //	  - name: welt-a
 //	    port: 8438
@@ -56,6 +57,15 @@
 //	      - node_id: nBeispiel1CNTRL
 //	        name: vm-beispiel
 //	        project: beispielprojekt
+//	device_approval:
+//	  port: 8439
+//	  environments: [dev]
+//	  devices:
+//	    - name: geraet-beispiel
+//	      node_id: nGeraet1CNTRL
+//	      key: <public key, base64>
+//	      plain_key: <public key, base64>
+//	      confirmed_with: touch_id
 //	backend:
 //	  onepassword:
 //	    accounts:
@@ -160,6 +170,10 @@ type Config struct {
 	// Worlds lists the tailnets in which the daemon has a node (D81). It is
 	// empty if the daemon has no way over a tailnet.
 	Worlds []World
+	// DeviceApproval is the approval on an own device of the human (D98).
+	// It is nil if the file has no section device_approval; the daemon then
+	// starts no node for it.
+	DeviceApproval *DeviceApproval
 	// Grant holds the settings for grants. Grant.Lifetime is the grant
 	// lifetime of dev: the deprecated key grant.lifetime or
 	// environments.dev.grant_lifetime sets it.
@@ -293,6 +307,9 @@ type Paths struct {
 	// WorldsDir is the directory of the states of the nodes, with one
 	// directory for each world (G57). See [Config.WorldDir].
 	WorldsDir string
+	// DeviceDir is the directory of the state of the approval on a device.
+	// See [Config.DeviceNodeDir].
+	DeviceDir string
 	// UIApp is the path of the approval app. It is empty if the
 	// configuration does not name one; the daemon then searches next to
 	// its own binary. The flag --ui-app of "a38 serve" has priority.
