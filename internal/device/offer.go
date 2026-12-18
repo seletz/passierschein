@@ -82,6 +82,8 @@ type OfferCredential struct {
 	Vault   string `json:"vault"`
 	Title   string `json:"title"`
 	Field   string `json:"field"`
+	// Environment is the environment of the vault (D47).
+	Environment config.Environment `json:"environment"`
 	// Variables lists the variables of the command that get the value.
 	Variables []string `json:"variables,omitempty"`
 	// Deviation says how the entry goes beyond the existing grant.
@@ -150,7 +152,7 @@ func offerOf(req approval.Request, deadline time.Time) Offer {
 	o := Offer{Version: formatVersion, RequestID: req.RequestID, ExpiresAt: deadline.Unix(),
 		Claims: OfferClaims{SessionName: c.SessionName, Agent: c.Agent, Task: c.Task, Reason: c.Reason},
 		Facts: OfferFacts{World: f.World, VMName: f.VMName, NodeID: f.NodeID, Tags: f.Tags, Process: f.Process, Cwd: f.Cwd,
-			Project: f.Project, Environment: config.EnvDev, SessionID: string(f.SessionID),
+			Project: f.Project, Environment: strictest(req.Credentials), SessionID: string(f.SessionID),
 			Credentials: []OfferCredential{}, Lifetimes: approval.ExecLifetimeChoices(req.Grant.TTLSeconds)}}
 	variables := map[string][]string{}
 	if e := req.Exec; e != nil {
@@ -166,7 +168,7 @@ func offerOf(req approval.Request, deadline time.Time) Offer {
 	}
 	for _, e := range req.Credentials {
 		o.Facts.Credentials = append(o.Facts.Credentials, OfferCredential{ID: e.ID, Account: e.Account, Vault: e.Vault,
-			Title: e.Title, Field: e.Field, Variables: variables[e.ID], Deviation: e.Deviation})
+			Title: e.Title, Field: e.Field, Environment: e.Environment, Variables: variables[e.ID], Deviation: e.Deviation})
 	}
 	if g := req.ExistingGrant; g != nil {
 		o.Facts.ExistingGrant = &OfferGrant{ItemCount: g.ItemCount, Vaults: append([]string{}, g.Scope.Vaults...), ExpiresAt: g.ExpiresAt.Unix()}
@@ -174,12 +176,30 @@ func offerOf(req approval.Request, deadline time.Time) Offer {
 	return o
 }
 
-// Allowed reports whether a device may approve the request: each entry is in
-// one of the environments of the configuration (D115).
+// Allowed reports whether an enrolled device may approve the request (D113).
 func (d *Desk) Allowed(req approval.Request) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return len(d.devices) > 0 && d.inEnvironments(req)
+}
+
+// inEnvironments reports whether each entry is in one of the environments of
+// the configuration (D115).
+func (d *Desk) inEnvironments(req approval.Request) bool {
 	return len(req.Credentials) > 0 && !slices.ContainsFunc(req.Credentials, func(c approval.Credential) bool {
 		return !slices.Contains(d.environments, c.Environment)
 	})
+}
+
+// strictest returns the strictest environment of the entries: prod before
+// test before dev.
+func strictest(entries []approval.Credential) config.Environment {
+	for _, env := range []config.Environment{config.EnvProd, config.EnvTest} {
+		if slices.ContainsFunc(entries, func(c approval.Credential) bool { return c.Environment == env }) {
+			return env
+		}
+	}
+	return config.EnvDev
 }
 
 // randomText returns 256 random bits as text.

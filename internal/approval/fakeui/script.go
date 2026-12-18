@@ -32,18 +32,26 @@ type Script struct {
 }
 
 // NewScript returns a Script. A zero timeout means
-// [approval.DefaultTimeout]. A nil clock means the system clock.
+// the time of each request, or [approval.DefaultTimeout] without one. A nil clock means the system clock.
 func NewScript(command []string, timeout time.Duration, clk clock.Clock) (*Script, error) {
 	if len(command) == 0 || command[0] == "" {
 		return nil, errors.New("approval mode script needs a command")
-	}
-	if timeout <= 0 {
-		timeout = approval.DefaultTimeout
 	}
 	if clk == nil {
 		clk = clock.System{}
 	}
 	return &Script{command: append([]string(nil), command...), timeout: timeout, clock: clk}, nil
+}
+
+// limit returns the time for one run. The request names its own deadline.
+func (s *Script) limit(seconds int) time.Duration {
+	switch {
+	case s.timeout > 0:
+		return s.timeout
+	case seconds > 0:
+		return time.Duration(seconds) * time.Second
+	}
+	return approval.DefaultTimeout
 }
 
 // Approve runs the program with the request. If the program does not
@@ -53,11 +61,12 @@ func (s *Script) Approve(ctx context.Context, req approval.Request) (approval.De
 	if err != nil {
 		return approval.Decision{}, fmt.Errorf("script: encode request: %w", err)
 	}
-	out, timedOut, err := s.run(ctx, in)
+	limit := s.limit(req.TimeoutSeconds)
+	out, timedOut, err := s.run(ctx, in, limit)
 	if timedOut {
 		d := decision(req, approval.OutcomeTimeout)
 		d.Auth = nil
-		d.ElapsedMS = s.timeout.Milliseconds()
+		d.ElapsedMS = limit.Milliseconds()
 		return d, nil
 	}
 	if err != nil {
@@ -85,7 +94,7 @@ func (s *Script) Notify(ctx context.Context, n approval.Notice) error {
 	if err != nil {
 		return fmt.Errorf("script: encode notice: %w", err)
 	}
-	_, timedOut, err := s.run(ctx, in)
+	_, timedOut, err := s.run(ctx, in, s.limit(0))
 	if timedOut {
 		return errors.New("script: the notice timed out")
 	}
@@ -95,8 +104,8 @@ func (s *Script) Notify(ctx context.Context, n approval.Notice) error {
 // run starts the program with stdin as input. It returns the standard
 // output. timedOut is true if the timer fired first; the program is then
 // killed.
-func (s *Script) run(ctx context.Context, stdin []byte) (out []byte, timedOut bool, err error) {
-	timer := s.clock.NewTimer(s.timeout)
+func (s *Script) run(ctx context.Context, stdin []byte, limit time.Duration) (out []byte, timedOut bool, err error) {
+	timer := s.clock.NewTimer(limit)
 	defer timer.Stop()
 
 	runCtx, cancel := context.WithCancel(ctx)

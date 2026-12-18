@@ -111,6 +111,40 @@ func TestScriptTimeout(t *testing.T) {
 	}
 }
 
+// D113: without a time of its own, the script has the time of the request.
+func TestScriptTakesTimeOfRequest(t *testing.T) {
+	clk := clock.NewFake(time.Unix(0, 0))
+	s, err := fakeui.NewScript([]string{helperPath, "-hang"}, 0, clk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := sampleRequest()
+	req.TimeoutSeconds = 300
+	ch := make(chan approval.Decision, 1)
+	go func() {
+		d, _ := s.Approve(context.Background(), req)
+		ch <- d
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := clk.BlockUntil(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	clk.Advance(299 * time.Second)
+	if clk.Pending() != 1 {
+		t.Fatal("the script ends before the time of the request")
+	}
+	clk.Advance(time.Second)
+	select {
+	case d := <-ch:
+		if d.Outcome != approval.OutcomeTimeout || d.ElapsedMS != 300_000 {
+			t.Errorf("decision = %+v", d)
+		}
+	case <-ctx.Done():
+		t.Fatal("Approve did not return")
+	}
+}
+
 func TestScriptContextEnds(t *testing.T) {
 	s := newScript(t, clock.NewFake(time.Unix(0, 0)), "-hang")
 	ctx, cancel := context.WithCancel(context.Background())

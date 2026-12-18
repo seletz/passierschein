@@ -371,15 +371,17 @@ Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 | `paths.device_dir` | `$XDG_STATE_HOME/a38/device-approval`, ohne die Variable `~/.local/state/a38/device-approval` | Zustand der Freigabe auf dem Gerät. Er enthält den privaten Schlüssel des Knotens. |
 | `device_approval` | fehlt | Schaltet den Knoten ein. `{}` nimmt die Standardwerte. |
 | `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
-| `device_approval.environments` | `[dev]` | Umgebungen, die ein Gerät freigibt. Nur `dev` ist möglich ({{ ref("D115") }}). |
+| `device_approval.environments` | `[dev, test, prod]` | Umgebungen, die ein Gerät freigibt. Eine kürzere Liste schränkt das ein. |
 | `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
 
 ### Freigabe am Mac und auf dem Gerät
 
 Der Daemon zeigt eine Anfrage am Mac und auf jedem aufgenommenen Gerät ({{ ref("D114") }}).
 Die erste gültige Entscheidung gilt. Danach schließt der Daemon das Popup, und ein spätes Gerät erhält `decided`.
-Ein Gerät sieht nur Anfragen, deren Zugangsdaten alle in `dev` liegen ({{ ref("D115") }}). Jede andere Anfrage erscheint nur am Mac.
-Die Frist beträgt in jedem Fall zwei Minuten ({{ ref("G76") }}).
+Ein Gerät gibt Anfragen aus allen Umgebungen frei (Antwort von Stefan auf Frage A12, 2026-12-18; {{ ref("D115") }} sagt noch das Gegenteil).
+Nennt `device_approval.environments` weniger Umgebungen, sieht das Gerät nur Anfragen, deren Zugangsdaten alle darin liegen. Jede andere Anfrage erscheint nur am Mac.
+Die Regeln des exec-Wegs gelten weiter: Eine Freigabe für prod gilt für genau ein Kommando.
+Die Frist beträgt fünf Minuten, wenn ein Gerät die Anfrage freigeben darf, sonst zwei Minuten ({{ ref("D113") }}, {{ ref("G76") }}).
 Scheitert das Popup am Mac, endet die Anfrage mit `ui_failed`, auch wenn ein Gerät sie zeigt ({{ ref("G77") }}).
 `a38 device remove` beendet die Grants, die das Gerät freigegeben hat. Grants vom Mac bleiben.
 

@@ -88,7 +88,7 @@ type challenge struct {
 func (d *Desk) Open(req approval.Request, deadline time.Time) *Ticket {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(d.devices) == 0 || !d.Allowed(req) {
+	if len(d.devices) == 0 || !d.inEnvironments(req) {
 		return nil
 	}
 	if d.ticket != nil {
@@ -296,7 +296,7 @@ func (d *Desk) checkBinding(t *Ticket, o openOffer, b Binding, requestID string,
 	switch {
 	case now.Sub(o.issued) < MinDelay:
 		return errTooEarly
-	case !d.Allowed(t.req):
+	case !d.inEnvironments(t.req):
 		return errEnvironment
 	case !validScope(b.Scope, o.Facts):
 		return errScope

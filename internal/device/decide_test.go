@@ -140,8 +140,8 @@ func TestDecideApproval(t *testing.T) {
 	o, b := h.view(dev)
 	want := OfferFacts{World: "welt-a", VMName: "vm-beispiel", NodeID: "nVM1CNTRL", Tags: []string{"tag:agent"}, Project: "beispielprojekt",
 		Environment: config.EnvDev, SessionID: "s-1", Lifetimes: []int64{14400, 7200, 900, 300},
-		Credentials: []OfferCredential{{ID: "username", Vault: "beispiel.app.k8s-dev", Title: "datenbank-dev", Field: "username"},
-			{ID: "password", Vault: "beispiel.app.k8s-dev", Title: "datenbank-dev", Field: "password"}}}
+		Credentials: []OfferCredential{{ID: "username", Vault: "beispiel.app.k8s-dev", Title: "datenbank-dev", Field: "username", Environment: config.EnvDev},
+			{ID: "password", Vault: "beispiel.app.k8s-dev", Title: "datenbank-dev", Field: "password", Environment: config.EnvDev}}}
 	if !reflect.DeepEqual(o.Facts, want) || o.Claims != (OfferClaims{"beispiel", "coding-agent", "Migration", "Test"}) {
 		t.Errorf("offer = %+v", o)
 	}
@@ -503,6 +503,32 @@ func TestOpenEnvironments(t *testing.T) {
 	tk.req.Credentials[0].Environment = config.EnvTest
 	if err := h.approve(dev, b); !errors.Is(err, errEnvironment) {
 		t.Errorf("Decide() = %v", err)
+	}
+}
+
+// D114: the offer names the environment of each entry, and the strictest one
+// for the request. Without a device nothing is allowed (D113).
+func TestOfferEnvironments(t *testing.T) {
+	dev := newDevice(t, deviceNode)
+	h := newHarness(t, func(o *Options) {
+		o.Environments = []config.Environment{config.EnvDev, config.EnvTest, config.EnvProd}
+		o.Devices = []config.Device{dev.entry("geraet-a")}
+	})
+	for want, envs := range map[config.Environment][2]config.Environment{
+		config.EnvDev:  {config.EnvDev, config.EnvDev},
+		config.EnvTest: {config.EnvTest, config.EnvDev},
+		config.EnvProd: {config.EnvTest, config.EnvProd},
+	} {
+		r := request("req-" + string(want))
+		r.Credentials[0].Environment, r.Credentials[1].Environment = envs[0], envs[1]
+		h.open(r)
+		o, _ := h.view(dev)
+		if c := o.Facts.Credentials; o.Facts.Environment != want || c[0].Environment != envs[0] || c[1].Environment != envs[1] {
+			t.Errorf("environments = %s, %+v; want %s, %v", o.Facts.Environment, c, want, envs)
+		}
+	}
+	if !h.desk.Allowed(request("r")) || newDesk(t).desk.Allowed(request("r")) {
+		t.Error("Allowed() does not look at the list of the devices")
 	}
 }
 

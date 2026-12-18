@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -16,10 +15,10 @@ import (
 // DefaultDevicePort is the port of the node of the approval (D105).
 const DefaultDevicePort = 8439
 
-// deviceEnvironments are the environments that a device can ever approve
-// (D115, assumption: dev only). A wider list needs a new decision; this is
-// the one place to change.
-var deviceEnvironments = []Environment{EnvDev}
+// deviceEnvironments are the environments that a device can approve without a
+// limit in the configuration: all (answer A12 of the owner of 2026-12-18; it
+// turns D115 around).
+var deviceEnvironments = []Environment{EnvDev, EnvTest, EnvProd}
 
 // DeviceApproval is the approval on an own device of the human (D98). The
 // daemon has a node for it in a tailnet of its own, apart from the worlds
@@ -95,12 +94,7 @@ func parseDeviceApproval(present bool, raw *rawDeviceApproval, fail func(string,
 	} else if a.Port < 1 || a.Port > 65535 {
 		failKey("port: the value must be 1 to 65535")
 	}
-	a.Environments = parseWorldEnvironments(raw.Environments, failKey)
-	for _, env := range a.Environments {
-		if !slices.Contains(deviceEnvironments, env) {
-			failKey("environments: a device cannot approve %q; only dev is possible (D115)", env)
-		}
-	}
+	a.Environments = environmentList(raw.Environments, deviceEnvironments, failKey)
 	a.Devices = parseDevices(raw.Devices, failKey)
 	return a
 }

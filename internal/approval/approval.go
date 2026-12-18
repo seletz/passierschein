@@ -31,10 +31,10 @@ const Version = 1
 // decision expires. The expiry counts as a denial with the code timeout.
 const DefaultTimeout = 2 * time.Minute
 
-// DeviceTimeout is the same time for a request that a device may approve.
-// D113 plans five minutes, but only after the time limit of the MCP clients
-// is known (G63, G36). Until then it is the same time.
-const DeviceTimeout = DefaultTimeout
+// DeviceTimeout is the same time for a request that an enrolled device may
+// approve (D113, answer A5 of the owner of 2026-12-18). If an MCP client waits
+// that long is not measured (G63, G36).
+const DeviceTimeout = 5 * time.Minute
 
 // The range of Request.TimeoutSeconds that the approval app accepts. The app
 // has the same limits in Swift (app/Sources/A38ApprovalCore, the check of

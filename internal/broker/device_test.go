@@ -27,11 +27,17 @@ import (
 type deviceHarness struct {
 	*harness
 	desk *device.Desk
+	envs []config.Environment
 }
 
 func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOption) *deviceHarness {
 	t.Helper()
-	h := &deviceHarness{}
+	return withDevicesFor(t, []config.Environment{config.EnvDev}, devices, opts...)
+}
+
+func withDevicesFor(t *testing.T, envs []config.Environment, devices []*devicetest.Device, opts ...harnessOption) *deviceHarness {
+	t.Helper()
+	h := &deviceHarness{envs: envs}
 	var q *queue.Queue
 	opts = append(opts, withMode(approval.ModeApp), withUI(func(rec *fakeui.Recorder, clk *clock.Fake) approval.UI {
 		q = queue.New(rec, clk, 0)
@@ -42,7 +48,7 @@ func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOpti
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := device.Options{Key: key, Store: config.NewFile("", nil), Environments: []config.Environment{config.EnvDev}, Clock: h.clk,
+	o := device.Options{Key: key, Store: config.NewFile("", nil), Environments: h.envs, Clock: h.clk,
 		URL: func(context.Context) string { return "" }, Record: h.b.RecordDevice, EndGrants: h.b.EndDeviceGrants}
 	for i, d := range devices {
 		o.Devices = append(o.Devices, d.Entry("geraet-"+string(rune('a'+i))))
@@ -399,6 +405,60 @@ func TestDeviceDecidesTwoWorlds(t *testing.T) {
 		if e.Device == nil || e.Device.Name != "geraet-a" {
 			t.Errorf("device = %+v", e.Device)
 		}
+	}
+}
+
+// A12, D115: a device approves a command of prod. The approval is valid for
+// this one command.
+func TestDeviceApprovesProd(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevicesFor(t, []config.Environment{config.EnvDev, config.EnvTest, config.EnvProd}, []*devicetest.Device{phone}, withConfig(prodOn))
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refProd))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	o := phone.Offer(view)
+	if o.Facts.Environment != config.EnvProd || o.Facts.Credentials[0].Environment != config.EnvProd {
+		t.Errorf("offer = %+v", o.Facts)
+	}
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, 3600, o.Facts.Credentials[0].ID)); err == nil {
+		t.Error("a device gives a lifetime for prod")
+	}
+	view = h.view(phone)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, 0, o.Facts.Credentials[0].ID)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-done:
+		if r.err != nil {
+			t.Error(r.err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if len(h.grants()) != 0 {
+		t.Error("a grant for prod stays")
+	}
+}
+
+// T72 (step 5), T80, A5, D113: five minutes with a device, two minutes
+// without one, also after the removal of the last device.
+func TestDeadlineNeedsDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyDeny(), fakeui.ReplyDeny())
+	h.wait(h.ask(sess("s-1", "beispielprojekt"), refPass))
+	if _, err := h.desk.Remove("geraet-a"); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(h.ask(sess("s-2", "beispielprojekt"), refPass))
+	if r := h.rec.Requests(); r[0].TimeoutSeconds != 300 || r[1].TimeoutSeconds != 120 {
+		t.Errorf("deadlines = %d, %d", r[0].TimeoutSeconds, r[1].TimeoutSeconds)
 	}
 }
 
