@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,6 +78,10 @@ func (m *Model) View() tea.View {
 	w, bh, ph := m.width, m.bodyHeight(), m.paneHeight()
 	var pane []string
 	switch {
+	case m.form != nil:
+		pane = m.formLines(w)
+	case m.view == viewWorlds:
+		pane = m.worldLines(w, ph)
 	case !m.loaded:
 		pane = []string{"", m.th.Muted.Render(" Reading the audit log …")}
 	case m.loadErr != nil:
@@ -164,8 +169,11 @@ func (m *Model) header(w int) string {
 // tabs renders the tabs of the header: the number of an inactive tab in
 // the accent colour, the active tab in brackets on the accent colour.
 func (m *Model) tabs() []string {
-	tabs := make([]string, len(viewNames))
-	for i, name := range viewNames {
+	tabs := make([]string, len(m.views()))
+	for i, name := range m.views() {
+		if n := m.waitingVMs(); view(i) == viewWorlds && n > 0 {
+			name += fmt.Sprintf(" (%d waiting)", n)
+		}
 		n := strconv.Itoa(i + 1)
 		if view(i) != m.view {
 			tabs[i] = " " + m.th.Mark.Render(n) + " " + name + " "
@@ -178,6 +186,9 @@ func (m *Model) tabs() []string {
 			crumbs = append(crumbs, "entry "+strconv.FormatUint(m.detail.Seq, 10))
 		case overlayTimeline:
 			crumbs = append(crumbs, "session "+cut(dash(m.timeline.Name), 24))
+		}
+		if m.form != nil {
+			crumbs = append(crumbs, "VM")
 		}
 		if m.help {
 			crumbs = append(crumbs, "help")
@@ -247,16 +258,37 @@ func (m *Model) shortHelp() []key.Binding {
 	switch {
 	case m.input != inputNone:
 		return []key.Binding{k.Apply, k.Cancel, k.ForceQuit}
+	case m.form != nil:
+		if m.form.action == VMUpdate {
+			return []key.Binding{k.Save, k.Cancel, k.Remove, k.ForceQuit}
+		}
+		if m.form.canDiscard() {
+			return []key.Binding{k.Save, k.Cancel, k.Discard, k.ForceQuit}
+		}
+		return []key.Binding{k.Save, k.Cancel, k.ForceQuit}
 	case m.help:
 		return []key.Binding{k.Back, k.Quit}
 	case m.overlay != overlayNone:
-		return append([]key.Binding{k.Scroll, k.Back}, k.global()...)
+		return append([]key.Binding{k.Scroll, k.Back}, m.globalHints()...)
 	case m.view == viewOverview:
-		return append([]key.Binding{k.Range, k.Filter, k.Scroll}, k.global()...)
+		return append([]key.Binding{k.Range, k.Filter, k.Scroll}, m.globalHints()...)
 	case m.view == viewEvents:
-		return append([]key.Binding{k.Detail, k.Search, k.Filter, k.Range}, k.global()...)
+		return append([]key.Binding{k.Detail, k.Search, k.Filter, k.Range}, m.globalHints()...)
 	}
-	return append([]key.Binding{k.Timeline, k.Filter, k.Range}, k.global()...)
+	if m.view == viewWorlds {
+		return append([]key.Binding{k.OpenVM, k.SwitchWorld}, m.globalHints()...)
+	}
+	return append([]key.Binding{k.Timeline, k.Filter, k.Range}, m.globalHints()...)
+}
+
+// globalHints returns the global hints of the footer. The number of the view
+// "worlds" is only there if the view is.
+func (m *Model) globalHints() []key.Binding {
+	out := m.keys.global()
+	if m.opts.Source.Worlds != nil {
+		out[0] = m.keys.WorldViews
+	}
+	return out
 }
 
 // fullHelp returns the keys of the help: those of the current view in two
@@ -272,10 +304,16 @@ func (m *Model) fullHelp() [][]key.Binding {
 		view = [][]key.Binding{{k.Up, k.Down, k.PageUp, k.PageDown, k.Top}, {k.Range, k.Filter, k.Clear, k.Search}}
 	case m.view == viewEvents:
 		view = [][]key.Binding{nav, {k.Detail, k.Search, k.Filter, k.Clear, k.Range}}
+	case m.view == viewWorlds:
+		view = [][]key.Binding{nav, {k.OpenVM, k.NextWorld, k.PrevWorld, k.Save, k.Remove, k.Discard}}
 	default:
 		view = [][]key.Binding{nav, {k.Timeline, k.Filter, k.Clear, k.Range}}
 	}
-	return append(view, k.fullGlobal())
+	global := k.fullGlobal()
+	if m.opts.Source.Worlds != nil {
+		global = slices.Insert(global, 3, k.Worlds)
+	}
+	return append(view, global)
 }
 
 // footer renders the key hints as one line: key, space, description, the
@@ -327,6 +365,9 @@ func (m *Model) helpPanel(w, h int) string {
 		"The filter for project and session also selects the figures. The filter for ref, type and code and the search select only the events.",
 		"Session name, agent, task and reason are claims of the agent and not verified.",
 		"The how-to \"Freigaben auswerten\" explains each figure.",
+	}
+	if m.opts.Source.Worlds != nil {
+		notes[0] = "The view only reads the audit log. In the view worlds, the daemon writes a confirmed change of a VM into the configuration."
 	}
 	var noteLines []string
 	for _, n := range notes {

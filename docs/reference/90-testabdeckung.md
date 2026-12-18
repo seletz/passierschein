@@ -27,7 +27,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 62 Testfällen sind 55 umgesetzt, 5 teilweise und 2 zu bauen.
+Von 62 Testfällen sind 56 umgesetzt, 4 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -111,7 +111,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T54") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`, `TestWorldAdmission`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts`; `tailnet`: `TestPeerNode`. Grenzen einer Verbindung: `daemon`: `TestWorldHelloTimeout`, `TestWorldRejectedLog`, `TestWorldSessionLog`, `TestLogLimit`, `TestVMConnectionLimit`, `TestWorldTooManyConnections`; `tailnet`: `TestNodeFindsVanishedPeer`. Namen je Herkunft ({{ ref("D132") }}, {{ ref("D138") }}): `daemon`: `TestWorldSessionNameOfOtherOrigin`, `TestWorldSessionReplacesOwnOldSession`, `TestRegistryConflict`; `tailnet`: `TestNodeEndsConnectionOfVanishedPeer` | Issue 205; den geteilten Knoten prüft ein Test der Prüffunktion |
 | {{ ref("T55") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts` | Issue 205; zwei Tailnets im Testprozess mit gleicher Knoten-ID |
 | {{ ref("T56") }} | umgesetzt | `daemon`: `TestWorldRejectsAdmin`; `tailnet`: `TestNodeListens` | Issue 205 |
-| {{ ref("T57") }} | teilweise | `cmd/a38`: `TestWorldAdmission`; `config`: `TestEditVMs`, `TestEditVMsRejects`; `daemon`: `TestWaitingVMs`, `TestWaitingVMExpires`, `TestDiscardVM` | Issue 205; Schritt 7 fehlt: die Ansicht in `a38 tui` |
+| {{ ref("T57") }} | umgesetzt | `cmd/a38`: `TestWorldAdmission`, `TestTUIWorlds`; `tui`: `TestWorldsTab`, `TestNoWorldsTab`, `TestAdmitDialog`, `TestAdmitDialogCancel`, `TestUpdateForm`, `TestRemoveForm`, `TestDiscardForm`, `TestAdmitRejectedVM`, `TestWorldsError`; `config`: `TestEditVMs`, `TestEditVMsRejects`; `daemon`: `TestWaitingVMs`, `TestWaitingVMExpires`, `TestDiscardVM` | Issue 205 |
 | {{ ref("T58") }} | umgesetzt | `broker`: `TestWorldEnvironments`, `TestWorldBinding` | Issue 205 |
 | {{ ref("T59") }} | umgesetzt | `cmd/a38`: `TestWorldAudit`; `broker`: `TestWorldAuditFacts`; `sqlite`: `TestCanonicalVersionOfVM`, `TestCanonicalOfVMUnambiguous`, `TestVMRoundTrip`, `TestVerifyFindsTailnetObjectOnLocalEntry`, `TestAppendRejectsIncompleteVM`, `TestOpenFileWithoutTailnet`; `tui`: `TestVMInDetail`, `TestSearchFindsVM`. Freigabeanfrage: `TestWorldExecPaths`, Swift `vmRows` | Die kanonische Form `a38-audit-v4` legt {{ ref("D126") }} fest. |
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |

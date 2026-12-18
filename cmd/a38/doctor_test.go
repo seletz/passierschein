@@ -102,6 +102,9 @@ func (e *fakeEnv) FreeBytes(string) (uint64, error) { return e.free, nil }
 func (e *fakeEnv) Status(context.Context, string) (*protocol.StatusResult, error) {
 	return e.status, e.statusErr
 }
+func (e *fakeEnv) WorldVMs(context.Context, string) ([]protocol.WorldVMs, error) {
+	return nil, nil
+}
 func (e *fakeEnv) VerifyAudit(context.Context, string) (audit.Verification, error) {
 	return e.verify, e.verifyErr
 }

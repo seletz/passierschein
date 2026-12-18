@@ -9,7 +9,7 @@ order: 7
 headless: true
 status: aktiv
 stufe: 5
-umsetzung: teilweise
+umsetzung: vorhanden
 implementiert: [D87, D91, D92]
 use_cases: [UC19]
 redaktion:
