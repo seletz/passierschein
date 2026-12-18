@@ -429,6 +429,19 @@ func TestDecideDeny(t *testing.T) {
 		}
 		h.waits(tk)
 	}
+	// A rejection names no entry and no lifetime.
+	for name, change := range map[string]func(*Binding){
+		"scope":    func(b *Binding) { b.Scope = []string{"username"} },
+		"lifetime": func(b *Binding) { b.Lifetime = 900 },
+	} {
+		_, b := h.view(dev)
+		b = deny(b)
+		change(&b)
+		if _, err := h.desk.Decide(dev.node.ID, "req-1", sign(t, dev.plain, DomainReject, b)); !errors.Is(err, errBinding) {
+			t.Errorf("rejection with a %s: %v", name, err)
+		}
+		h.waits(tk)
+	}
 	if _, err := h.desk.Decide(dev.node.ID, "req-1", sign(t, dev.plain, DomainReject, no)); err != nil {
 		t.Fatal(err)
 	}
@@ -464,18 +477,35 @@ func TestPendingNeedsSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]Signed{
-		"replay":                       good,
-		"old challenge":                old,
-		"no signature":                 {Payload: good.Payload},
-		"other key":                    sign(t, other.plain, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: "x"}),
-		"key of the approval":          sign(t, dev.key, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: "x"}),
-		"invented challenge":           sign(t, dev.plain, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: "x"}),
-		"challenge of another device":  sign(t, dev.plain, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: c.Challenge}),
-		"signature for another domain": sign(t, dev.plain, DomainReject, Fetch{Version: 1, Device: fp, Challenge: "x"}),
+		"replay":                      good,
+		"old challenge":               old,
+		"no signature":                {Payload: good.Payload},
+		"invented challenge":          sign(t, dev.plain, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: "x"}),
+		"challenge of another device": sign(t, dev.plain, DomainFetch, Fetch{Version: 1, Device: fp, Challenge: c.Challenge}),
 	} {
 		out, err := h.desk.Pending(dev.node.ID, s)
 		if err == nil || len(out.Payload) != 0 || strings.Contains(err.Error(), "datenbank") {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Only the signature is wrong: the challenge is fresh and belongs to the
+	// device. Without the check of the signature, each of them gets the request.
+	for name, change := range map[string]func(f Fetch) Signed{
+		"no signature": func(f Fetch) Signed { return Signed{Payload: sign(t, dev.plain, DomainFetch, f).Payload} },
+		"no valid signature": func(f Fetch) Signed {
+			return Signed{Payload: sign(t, dev.plain, DomainFetch, f).Payload, Signature: []byte{0x30}}
+		},
+		"other key":                    func(f Fetch) Signed { return sign(t, other.plain, DomainFetch, f) },
+		"key of the approval":          func(f Fetch) Signed { return sign(t, dev.key, DomainFetch, f) },
+		"signature for another domain": func(f Fetch) Signed { return sign(t, dev.plain, DomainReject, f) },
+	} {
+		c, err := h.desk.Challenge(dev.node.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := h.desk.Pending(dev.node.ID, change(Fetch{Version: 1, Device: fp, Challenge: c.Challenge}))
+		if !errors.Is(err, ErrSignature) || len(out.Payload) != 0 {
+			t.Errorf("fresh challenge, %s: %v, want %v", name, err, ErrSignature)
 		}
 	}
 }
@@ -599,5 +629,32 @@ func TestOpenValuesLimit(t *testing.T) {
 	h.clk.Advance(MinDelay)
 	if err := h.approve(a, last); err != nil {
 		t.Error(err)
+	}
+}
+
+// D107, D136: the lifetime 0 is an approval of one command. Without a command
+// it is never valid, also if the offer names no lifetime.
+func TestValidLifetime(t *testing.T) {
+	for _, tt := range []struct {
+		name     string
+		offered  []int64
+		command  bool
+		lifetime int64
+		want     bool
+	}{
+		{"one command", nil, true, 0, true},
+		{"one command with a lifetime", nil, true, 900, false},
+		{"no command and no offer", nil, false, 0, false},
+		{"offered", []int64{900, 3600}, true, 3600, true},
+		{"not offered", []int64{900, 3600}, false, 1800, false},
+		{"0 not offered", []int64{900}, true, 0, false},
+	} {
+		f := OfferFacts{Lifetimes: tt.offered}
+		if tt.command {
+			f.Command = &OfferCommand{Program: "/usr/bin/psql"}
+		}
+		if got := validLifetime(tt.lifetime, f); got != tt.want {
+			t.Errorf("%s: validLifetime(%d) = %v", tt.name, tt.lifetime, got)
+		}
 	}
 }
