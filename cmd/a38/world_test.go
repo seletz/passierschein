@@ -12,6 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"tailscale.com/tsnet"
+
+	"github.com/seletz/passierschein/internal/client"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/tailnet/tailnettest"
 )
@@ -171,7 +174,7 @@ func serveInTest(t *testing.T, config, fakeFile string) *syncBuffer {
 
 // F27, D81, D84: the daemon starts the node of a joined world from its
 // state without a key, and "a38 world status" shows it. The node rejects
-// each connection as long as the daemon cannot identify a VM.
+// the connection of a VM that the human did not admit.
 func TestServeWorld(t *testing.T) {
 	s := newWorldSetup(t, "")
 	if code, _, errOut := s.join(worldKey+"\n", "welt-a"); code != exitOK {
@@ -243,5 +246,160 @@ func TestConfigShowWorlds(t *testing.T) {
 				t.Errorf("output does not hold %q:\n%s", want, out.String())
 			}
 		}
+	}
+}
+
+// twoWorlds is a running daemon in welt-a and welt-b, each with its own
+// tailnet. The first VM of each tailnet connects before the daemon starts,
+// so that the test can admit the VM of welt-a in the configuration.
+type twoWorlds struct {
+	nets    map[string]*tailnettest.Tailnet
+	vms     map[string]*tsnet.Server
+	ids     map[string]string // node ID of the VM
+	address map[string]string // address of the node of the daemon
+	config  string
+}
+
+// nodeID returns the stable ID of a node.
+func nodeID(t *testing.T, s *tsnet.Server) string {
+	t.Helper()
+	lc, err := s.LocalClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := lc.Status(tailnettest.Context(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(st.Self.ID)
+}
+
+func newTwoWorlds(t *testing.T) *twoWorlds {
+	t.Helper()
+	path, _, fakeFile := writeConfig(t)
+	w := &twoWorlds{nets: map[string]*tailnettest.Tailnet{}, vms: map[string]*tsnet.Server{}, ids: map[string]string{}, address: map[string]string{}, config: path}
+	for _, name := range []string{"welt-a", "welt-b"} {
+		w.nets[name] = tailnettest.Start(t, "")
+	}
+	old := worldControlURL
+	worldControlURL = func(name string) string { return w.nets[name].URL }
+	t.Cleanup(func() { worldControlURL = old })
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worlds := filepath.Join(filepath.Dir(path), "worlds")
+	base := bytes.Replace(data, []byte("paths:\n"), fmt.Appendf(nil, "paths:\n  worlds_dir: %s\n", worlds), 1)
+	write := func(text string) {
+		if err := os.WriteFile(path, append(bytes.Clone(base), text...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("worlds:\n  - name: welt-a\n  - name: welt-b\n")
+	for name, net := range w.nets {
+		var out, errOut bytes.Buffer
+		if code := runWorldWith([]string{"join", name, "--config", path}, &out, &errOut, worldDeps{stdin: strings.NewReader(worldKey)}); code != exitOK {
+			t.Fatalf("join %s: %s", name, errOut.String())
+		}
+		w.vms[name] = net.Node(t, "vm-beispiel", "tag:agent")
+		w.ids[name] = nodeID(t, w.vms[name])
+	}
+	write("worlds:\n  - name: welt-a\n    projects: [beispielprojekt]\n    vms:\n      - {node_id: " + w.ids["welt-a"] +
+		", name: vm-beispiel, project: beispielprojekt}\n  - name: welt-b\n")
+	serveInTest(t, path, fakeFile)
+
+	ctx := tailnettest.Context(t)
+	for len(w.address) < 2 {
+		s, err := dialAdmin(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st, err := s.conn.Status(ctx)
+		s.close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ws := range st.Worlds {
+			if ws.State == protocol.WorldJoined {
+				w.address[ws.Name] = ws.Address
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return w
+}
+
+// request asks for a credential from a node over the tailnet. It returns
+// the value or the error.
+func (w *twoWorlds) request(t *testing.T, from *tsnet.Server, address, sessionName string) (string, error) {
+	t.Helper()
+	c := client.NewAgent(tailnettest.Dial(t, from, address, 8438))
+	t.Cleanup(func() { _ = c.Close() })
+	ctx := tailnettest.Context(t)
+	if _, err := c.Hello(ctx, sessionName, "coding-agent"); err != nil {
+		return "", err
+	}
+	ref, err := protocol.ParseReference("op://beispiel.app.k8s-dev/datenbank-dev/password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	creds, err := c.RequestCredentials(ctx, &protocol.RequestCredentials{References: []protocol.Reference{ref}, Task: "Test", Reason: "Test"})
+	if err != nil {
+		return "", err
+	}
+	return creds.Entries[0].Value.Reveal(), nil
+}
+
+// events returns the number of events in the audit log.
+func (w *twoWorlds) events(t *testing.T) int {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	if code := runAudit([]string{"list", "--config", w.config, "--type", "request", "--json"}, &out, &errOut); code != exitOK {
+		t.Fatalf("audit list: %s", errOut.String())
+	}
+	return strings.Count(out.String(), `"session_id"`)
+}
+
+// T54, T55: only the admitted VM in its own world gets a credential. Each
+// other node is rejected without a request in the audit log.
+func TestServeWorldIdentity(t *testing.T) {
+	w := newTwoWorlds(t)
+	if w.ids["welt-a"] != w.ids["welt-b"] {
+		t.Fatalf("the VMs have the node IDs %v; the test needs the same ID in both worlds", w.ids)
+	}
+	a := w.nets["welt-a"]
+	for _, tt := range []struct {
+		name  string
+		from  *tsnet.Server
+		world string
+	}{
+		{"T54 step 1: node without a tag", a.Node(t, "geraet"), "welt-a"},
+		{"T54 step 2: node of the assistant", a.Node(t, "assistent", "tag:pa"), "welt-a"},
+		{"T54 step 3: VM that is not admitted", a.Node(t, "vm-neu", "tag:agent"), "welt-a"},
+		{"T55 step 2: same node ID in the other world", w.vms["welt-b"], "welt-b"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := w.request(t, tt.from, w.address[tt.world], "beispiel")
+			if code := protocol.CodeOf(err); code != protocol.CodePeerRejected {
+				t.Errorf("error = %v, want peer_rejected", err)
+			}
+		})
+	}
+	if n := w.events(t); n != 0 {
+		t.Errorf("the audit log has %d requests of rejected nodes", n)
+	}
+	// T54 step 5; T55 step 3: both daemon nodes can have the same address,
+	// but the VM reaches only the node of its own tailnet. Step 4: the
+	// session name does not change the world.
+	if w.address["welt-a"] != w.address["welt-b"] {
+		t.Logf("the nodes of the daemon have different addresses: %v", w.address)
+	}
+	got, err := w.request(t, w.vms["welt-a"], w.address["welt-b"], "welt-b")
+	if err != nil || got != "beispiel-wert-serve" {
+		t.Errorf("the admitted VM got %d bytes, %v", len(got), err)
+	}
+	if n := w.events(t); n != 1 {
+		t.Errorf("the audit log has %d requests, want 1", n)
 	}
 }

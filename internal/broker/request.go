@@ -70,7 +70,10 @@ func (b *Broker) admit(c *call) *protocol.Error {
 	if e := b.record(b.event(c, audit.EventRequest, c.req.References, audit.Result{})); e != nil {
 		return e
 	}
-	e := policy.Check(b.cfg, c.s.Facts.Project, c.req.References)
+	e := policy.CheckOrigin(b.cfg, c.s.Facts, c.req.References)
+	if e == nil {
+		e = policy.Check(b.cfg, c.s.Facts.Project, c.req.References)
+	}
 	if e == nil {
 		return nil
 	}

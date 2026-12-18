@@ -7,7 +7,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"sync"
+	"time"
 
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
@@ -170,27 +172,82 @@ func (s *Server) safeCall(ctx context.Context, id string, msg protocol.Message, 
 	return handle(ctx, msg)
 }
 
+// localFacts returns the verified facts of a peer on the agent socket,
+// without a session ID. The project follows from the working directory.
+func (s *Server) localFacts(peer Peer) session.Facts {
+	facts := session.Facts{
+		Origin:  session.OriginLocal,
+		PeerPID: peer.PID,
+		PeerUID: peer.UID,
+		Process: peer.Process,
+		Cwd:     peer.Cwd,
+	}
+	if peer.Cwd != "" {
+		if p, ok := s.cfg.ProjectFor(peer.Cwd); ok {
+			facts.Project = p.Name
+		}
+	}
+	return facts
+}
+
 // serveAgent serves one connection of the agent socket: the hello
-// handshake, then the requests of the session.
-func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, peer Peer) {
+// handshake, then the requests of the session. facts are the verified facts
+// without a session ID.
+func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, facts session.Facts) {
 	w := &wire{r: bufio.NewReader(rwc), w: rwc, log: s.log}
-	sess, ok := s.handshake(w, peer)
+	if sess, ok := s.handshake(w, facts); ok {
+		s.serveSession(ctx, w, sess, nil)
+	}
+}
+
+// serveVM serves one connection of an admitted VM like serveAgent. The VM
+// has a limited time for hello.
+func (s *Server) serveVM(ctx context.Context, c net.Conn, facts session.Facts) {
+	if err := c.SetReadDeadline(time.Now().Add(s.helloTimeout)); err != nil {
+		return
+	}
+	w := &wire{r: bufio.NewReader(c), w: c, log: s.log}
+	sess, ok := s.handshake(w, facts)
 	if !ok {
 		return
 	}
+	if err := c.SetReadDeadline(time.Time{}); err != nil {
+		return
+	}
+	s.serveSession(ctx, w, sess, func() { _ = c.Close() })
+}
+
+// serveSession serves the requests of a session until its connection ends.
+// end ends the connection of a VM; it is nil for a local session.
+func (s *Server) serveSession(ctx context.Context, w *wire, sess session.Session, end func()) {
+	facts := sess.Facts
 	id := sess.Facts.SessionID
-	s.reg.add(id, sess.Name)
-	s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "peer_pid", peer.PID)
+	old := s.reg.add(id, sessionName{world: facts.World, nodeID: facts.NodeID, name: sess.Name}, end)
+	// A VM can connect in a loop. The audit log does not depend on these
+	// lines.
+	write, skipped := true, 0
+	if facts.Origin == session.OriginVM {
+		write, skipped = s.sessions.note(logKey{facts.World, facts.NodeID, "session"}, s.clock.Now())
+	}
+	if write {
+		s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "origin", facts.Origin,
+			"peer_pid", facts.PeerPID, "world", facts.World, "node_id", facts.NodeID, "vm_name", facts.VMName,
+			"replaced_sessions", len(old), "skipped", skipped)
+	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer func() {
-		s.reg.remove(id)
 		cancel()
 		s.agent.SessionEnded(sess)
+		s.reg.remove(id)
 		wg.Wait()
-		s.log.Info("session ended", "session_id", id)
+		if write {
+			s.log.Info("session ended", "session_id", id)
+		}
 	}()
+	// The grants of the old session end before the new one starts (D138).
+	endAll(old)
 	w.send("", &protocol.Welcome{SessionID: string(id), Project: sess.Facts.Project})
 	s.serveRequests(ctx, w, protocol.AgentRequests, &wg, func(ctx context.Context, msg protocol.Message) protocol.Message {
 		return s.agentRequest(ctx, sess, msg)
@@ -198,10 +255,10 @@ func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, peer Peer) {
 }
 
 // handshake reads the hello message and makes the session. The verified
-// facts come from the peer data and the configuration only; the session
+// facts come from the caller, never from the agent; the session
 // name and the agent name from hello are claims (D4, D25). On a failure
 // handshake writes the error, and the caller ends the connection.
-func (s *Server) handshake(w *wire, peer Peer) (session.Session, bool) {
+func (s *Server) handshake(w *wire, facts session.Facts) (session.Session, bool) {
 	line, err := protocol.ReadLine(w.r)
 	if err != nil {
 		if protocol.CodeOf(err) != "" {
@@ -231,19 +288,7 @@ func (s *Server) handshake(w *wire, peer Peer) (session.Session, bool) {
 		w.send("", faulted(""))
 		return session.Session{}, false
 	}
-	facts := session.Facts{
-		SessionID: id,
-		Origin:    session.OriginLocal,
-		PeerPID:   peer.PID,
-		PeerUID:   peer.UID,
-		Process:   peer.Process,
-		Cwd:       peer.Cwd,
-	}
-	if peer.Cwd != "" {
-		if p, ok := s.cfg.ProjectFor(peer.Cwd); ok {
-			facts.Project = p.Name
-		}
-	}
+	facts.SessionID = id
 	return session.Session{Facts: facts, Name: hello.SessionName, Agent: hello.Agent}, true
 }
 

@@ -6,13 +6,16 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"tailscale.com/client/tailscale/apitype"
 	"tailscale.com/ipn"
 	"tailscale.com/tsnet"
 
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/daemon"
 	"github.com/seletz/passierschein/internal/protocol"
 )
 
@@ -81,6 +84,7 @@ func (n *Node) listen() (net.Listener, error) {
 	if err := checkDir(n.opts.Dir); err != nil {
 		return nil, err
 	}
+	setKeepalive()
 	srv := &tsnet.Server{
 		Dir:           n.opts.Dir,
 		Hostname:      nodeHostname,
@@ -148,6 +152,43 @@ func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
 		return fail("The tailnet waits for the approval of the node. Approve the node in the admin console of the tailnet.")
 	}
 	return st
+}
+
+// WhoIs returns the node of the tailnet with the source address of a
+// connection that the listener of this node accepted (D84).
+func (n *Node) WhoIs(ctx context.Context, remoteAddr string) (daemon.PeerNode, error) {
+	n.mu.Lock()
+	srv := n.srv
+	n.mu.Unlock()
+	if srv == nil {
+		return daemon.PeerNode{}, net.ErrClosed
+	}
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return daemon.PeerNode{}, err
+	}
+	who, err := lc.WhoIs(ctx, remoteAddr)
+	if err != nil {
+		return daemon.PeerNode{}, err
+	}
+	return peerNode(who), nil
+}
+
+// peerNode reads the node from an answer of WhoIs. Without a node, the
+// result has no ID, and the daemon rejects it.
+func peerNode(who *apitype.WhoIsResponse) daemon.PeerNode {
+	if who == nil || who.Node == nil {
+		return daemon.PeerNode{}
+	}
+	return daemon.PeerNode{
+		NodeID: string(who.Node.StableID),
+		Name:   strings.TrimSuffix(who.Node.Name, "."),
+		Tags:   slices.Clone(who.Node.Tags),
+		// Sharer marks a node that another tailnet shares with this one.
+		// ShareeNode marks a node of a tailnet with which a node of this
+		// one is shared.
+		Shared: who.Node.Sharer != 0 || (who.Node.Hostinfo.Valid() && who.Node.Hostinfo.ShareeNode()),
+	}
 }
 
 // Close stops the node. It can be called more than once and for a node that

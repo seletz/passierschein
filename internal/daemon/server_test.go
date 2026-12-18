@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -693,7 +694,7 @@ func TestFactsComeFromTheDaemon(t *testing.T) {
 		Process:   mustResolve(t, exe),
 		Cwd:       wd,
 	}
-	if got.Facts != want {
+	if !reflect.DeepEqual(got.Facts, want) {
 		t.Errorf("facts = %+v, want %+v", got.Facts, want)
 	}
 	if got.Name != "beispiel-koordinator" || got.Agent != "coding-agent" {

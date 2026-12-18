@@ -168,9 +168,29 @@ private func decodeFacts(_ r: Reader) throws(ProtocolError) -> Facts {
     }
     let facts = Facts(sessionID: sessionID, origin: origin, project: project,
                       peerPID: peerPID.map { Int($0) }, peerUID: Int(peerUID),
-                      process: try r.optionalText("process"), cwd: try r.optionalText("cwd"))
+                      process: try r.optionalText("process"), cwd: try r.optionalText("cwd"),
+                      world: try r.optionalText("world"), nodeID: try r.optionalText("node_id"),
+                      vmName: try r.optionalText("vm_name"), tags: try decodeTags(r))
+    // D84, D90: a VM always has its world, its node and its name; a local
+    // process has none of them.
+    for (key, value) in [("world", facts.world), ("node_id", facts.nodeID), ("vm_name", facts.vmName)] {
+        guard (origin == .vm) == !(value ?? "").isEmpty else {
+            throw .invalid("verified.\(key): the field does not fit the origin")
+        }
+    }
     try r.finish()
     return facts
+}
+
+private func decodeTags(_ r: Reader) throws(ProtocolError) -> [String] {
+    var tags: [String] = []
+    for tag in try r.optionalArray("tags") ?? [] {
+        guard let tag = tag as? String, !tag.isEmpty else {
+            throw .invalid("verified.tags: a tag is not a text")
+        }
+        tags.append(tag)
+    }
+    return tags
 }
 
 private func decodeClaims(_ r: Reader) throws(ProtocolError) -> Claims {

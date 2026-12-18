@@ -212,11 +212,17 @@ public final class ApprovalViewModel {
         ]
         switch facts.origin {
         case .local: rows.append(FactRow(label: UIText.factOrigin, value: UIText.originLocal))
-        case .vm: rows.append(FactRow(label: UIText.factOrigin, value: UIText.originVM))
+        case .vm:
+            rows.append(FactRow(label: UIText.factOrigin, value: UIText.originVM))
+            rows.append(FactRow(label: UIText.factWorld, value: DisplayText.clean(facts.world ?? "")))
+            rows.append(FactRow(label: UIText.factVM,
+                                value: DisplayText.clean("\(facts.vmName ?? "") (\(facts.nodeID ?? ""))")))
         }
-        rows.append(FactRow(label: UIText.factProcess,
-                            value: UIText.processLine(path: facts.process.map(DisplayText.clean),
-                                                      pid: facts.peerPID, uid: facts.peerUID)))
+        if facts.origin == .local {
+            rows.append(FactRow(label: UIText.factProcess,
+                                value: UIText.processLine(path: facts.process.map(DisplayText.clean),
+                                                          pid: facts.peerPID, uid: facts.peerUID)))
+        }
         if let cwd = facts.cwd {
             rows.append(FactRow(label: UIText.factDirectory, value: DisplayText.clean(cwd)))
         }

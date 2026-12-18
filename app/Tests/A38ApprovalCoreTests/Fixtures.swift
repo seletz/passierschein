@@ -55,6 +55,16 @@ enum Fixtures {
         ]
     }
 
+    /// A valid request from an admitted VM.
+    static func vmRequestTree() -> [String: Any] {
+        var tree = requestTree()
+        tree["verified"] = [
+            "session_id": "s-0001", "origin": "vm", "project": "beispielprojekt", "peer_uid": 0,
+            "world": "welt-a", "node_id": "nBeispiel1CNTRL", "vm_name": "vm-beispiel", "tags": ["tag:agent"],
+        ] as [String: Any]
+        return tree
+    }
+
     static func noticeTree() -> [String: Any] {
         [
             "version": 1, "type": "notice", "notice_id": "notice-0001", "kind": "daemon_fault",

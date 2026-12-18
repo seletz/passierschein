@@ -232,7 +232,7 @@ func FuzzAgentConn(f *testing.F) {
 			t.Fatal(err)
 		}
 		conn := &memConn{Reader: bytes.NewReader(input)}
-		srv.serveAgent(context.Background(), conn, Peer{PID: 1, UID: os.Getuid()})
+		srv.serveAgent(context.Background(), conn, srv.localFacts(Peer{PID: 1, UID: os.Getuid()}))
 
 		welcomes := 0
 		sc := bufio.NewScanner(bytes.NewReader(conn.out.Bytes()))

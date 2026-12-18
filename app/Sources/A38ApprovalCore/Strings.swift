@@ -43,6 +43,8 @@ public enum UIText {
     public static let factOrigin = "Origin"
     public static let originLocal = "Local process"
     public static let originVM = "VM"
+    public static let factWorld = "World"
+    public static let factVM = "VM name"
     public static let factProcess = "Process"
     public static let factDirectory = "Directory"
     public static let factActiveGrant = "Active grant"

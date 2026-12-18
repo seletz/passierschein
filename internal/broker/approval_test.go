@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -41,7 +42,7 @@ func TestApprovalRequestContent(t *testing.T) {
 		t.Fatal(r.err)
 	}
 	got := h.rec.Requests()[0]
-	if got.Verified != s.Facts {
+	if !reflect.DeepEqual(got.Verified, s.Facts) {
 		t.Errorf("verified = %+v, want %+v", got.Verified, s.Facts)
 	}
 	want := session.Claims{SessionName: "beispiel-koordinator", Agent: "beispiel-agent", Task: req.Task, Reason: req.Reason}

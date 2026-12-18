@@ -4,10 +4,27 @@ import (
 	"bufio"
 	"context"
 	"net"
+	"slices"
 	"sync"
+	"time"
 
+	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
 )
+
+// PeerNode describes the node that connects to a world, as the node of the
+// daemon in this world knows it (WhoIs).
+type PeerNode struct {
+	// NodeID is the stable ID of the node. It is valid only in its world.
+	NodeID string
+	// Name is the name that the node gives itself. It is no fact.
+	Name string
+	// Tags lists the tags of the node. A device of a human has none.
+	Tags []string
+	// Shared reports whether another tailnet shares the node.
+	Shared bool
+}
 
 // World is the node of the daemon in one world (D81). Package tailnet
 // implements it.
@@ -17,6 +34,9 @@ type World interface {
 	// Listen starts the node and returns its listener. The server calls it
 	// once.
 	Listen() (net.Listener, error)
+	// WhoIs returns the node with the source address of a connection that
+	// the listener accepted.
+	WhoIs(ctx context.Context, remoteAddr string) (PeerNode, error)
 	// Status returns the state of the node.
 	Status(ctx context.Context) protocol.WorldStatus
 	// Close stops the node.
@@ -42,16 +62,60 @@ func (s *Server) serveWorld(ctx context.Context, w World) {
 	s.acceptLoop(ctx, l, func(ctx context.Context, c net.Conn) { s.handleWorld(ctx, w, c) })
 }
 
-// handleWorld handles one connection over the tailnet of a world.
-//
-// The daemon cannot identify the peer yet, so it rejects each connection
-// before it reads a message (D84).
+// whoisTimeout limits the question for the node of a connection.
+const whoisTimeout = 5 * time.Second
+
+// handleWorld handles one connection over the tailnet of a world. It checks
+// the node before it reads a message (D84). The world is the node that
+// accepted the connection, never a text of the agent (D83).
 func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 	defer s.closeConn(ctx, c)
-	s.log.Warn("connection of a world rejected", "world", w.World(), "reason", "the peer is not identified")
-	out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
-	out.send("", &protocol.ErrorResponse{Error: *protocol.Errorf(protocol.CodePeerRejected,
-		"the daemon does not accept this node; the human must admit the VM first")})
+	facts, node, reason := s.identify(ctx, w, c.RemoteAddr().String())
+	if reason != "" {
+		if write, skipped := s.rejects.note(logKey{w.World(), node.NodeID, reason}, s.clock.Now()); write {
+			s.log.Warn("connection of a world rejected", "world", w.World(), "reason", reason, "node_id", node.NodeID, "tags", node.Tags, "skipped", skipped)
+		}
+		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
+		out.send("", &protocol.ErrorResponse{Error: *protocol.Errorf(protocol.CodePeerRejected,
+			"the daemon does not accept this node; the human must admit the VM first")})
+		return
+	}
+	s.serveVM(ctx, c, facts)
+}
+
+// identify asks the node of the world for the peer of a connection and
+// checks it. It returns the verified facts without a session ID, or the
+// reason of a rejection for the log. The node ID counts only together with
+// the world (D83). The project and the name of the VM come from the
+// configuration (D92).
+func (s *Server) identify(ctx context.Context, w World, remoteAddr string) (session.Facts, PeerNode, string) {
+	world, ok := s.cfg.World(w.World())
+	if !ok {
+		return session.Facts{}, PeerNode{}, "the world is not in the configuration"
+	}
+	ctx, cancel := context.WithTimeout(ctx, whoisTimeout)
+	defer cancel()
+	node, err := w.WhoIs(ctx, remoteAddr)
+	switch {
+	case err != nil || node.NodeID == "":
+		return session.Facts{}, PeerNode{}, "the node is unknown in the tailnet"
+	case len(node.Tags) == 0:
+		return session.Facts{}, node, "the node has no tag"
+	case !slices.Contains(node.Tags, world.VMTag):
+		return session.Facts{}, node, "the node does not have the tag of the VMs"
+	case slices.Contains(node.Tags, config.AssistantTag), slices.Contains(node.Tags, config.HostTag):
+		// A VM is never also the assistant or a daemon (D82).
+		return session.Facts{}, node, "the node has a tag that a VM must not have"
+	case node.Shared:
+		return session.Facts{}, node, "the node is shared from another tailnet"
+	}
+	for _, vm := range world.VMs {
+		if vm.NodeID == node.NodeID {
+			return session.Facts{Origin: session.OriginVM, Project: vm.Project, World: world.Name,
+				NodeID: vm.NodeID, VMName: vm.Name, Tags: slices.Clone(node.Tags)}, node, ""
+		}
+	}
+	return session.Facts{}, node, "the VM is not admitted in this world"
 }
 
 // closeWorlds stops the node of each world. It ends their listeners.
