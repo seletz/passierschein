@@ -53,7 +53,7 @@ Das Protokoll `Transport` trennt den Ablauf vom Netz.
 | `DirectTransport` | `URLSession` über das Netz des Geräts; Build `device-app:build` |
 
 Beide Wege haben eigene Tests.
-Der Standard ist heute der Build ohne eigenen Knoten. Die Wahl des Eigentümers ist offen.
+Der Standard ist heute der Build ohne eigenen Knoten. Das Design nennt den eigenen Knoten als Annahme ({{ ref("D104") }}). Die Wahl des Eigentümers ist offen.
 Der Build mit Knoten nutzt den Knoten, wenn die Zeile der Aufnahme `auth_key` enthält.
 Der Build ohne Knoten meldet bei so einer Zeile: „This build has no own node for the tailnet.“
 
@@ -91,6 +91,8 @@ Kontrollserver und Gegenstelle stammen aus `spikes/geraete-app/tailnet`.
 
 - Eine Karte zeigt zuerst die geprüften Fakten, dann die Angaben des Agents mit „NOT verified“.
 - Ein Gerät gibt jede Umgebung frei. Banner, Frage von VoiceOver und Systemdialog nennen die Umgebung. Bei „TEST“ und „PROD“ steht sie auch fest über den Knöpfen.
+- Ohne angebotene Laufzeit zeigt die Karte „Only this command, one time“ und keine Auswahl. Das gilt für prod. Der Daemon erzwingt die Regeln der Umgebung ({{ ref("D136") }}).
+- Die Frist kommt aus der Anfrage. Die App hat keine eigene Frist.
 - Jedes Zugangsdatum zeigt seine Umgebung, wenn der Daemon sie nennt. Bei mehreren Umgebungen bestimmt die kritischste die Farbe.
 - Geht die Anfrage über einen Grant hinaus, zeigt die Karte den aktiven Grant und „NEW ITEM“ oder „NEW VAULT“.
 - Kein Zugangsdatum ist vorausgewählt.
@@ -114,7 +116,8 @@ Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wi
 - `rejected` nennt keinen Grund. Scheitert schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung; ein bestätigtes Gerät gilt als entfernt.
 - Ein unbekanntes Feld der Anfrage ist ein Fehler. Die App zeigt dann keine Fakten.
 
-Die App sendet kein `push_token`. Mitteilungen fehlen.
+Die App sendet kein `push_token` und verarbeitet keine Mitteilung.
+Das Design verlangt Text, Zahl und Welt oder Projekt ({{ ref("D111") }}, {{ ref("D135") }}). Das Protokoll nennt dafür noch keine Felder.
 
 ## CI
 
@@ -131,6 +134,6 @@ Entschieden vom Eigentümer am 2026-12-18, noch nicht umgesetzt:
 1. Der erste Test auf dem Gerät läuft über Xcode.
 2. Danach folgt die Verteilung Ad-hoc. TestFlight folgt, wenn die App veröffentlicht wird.
 3. Das Apple-Konto ist das Konto der vorhandenen Developer ID.
-4. Die CI signiert die App.
+4. Die CI signiert die App ({{ ref("D117") }}). Nur ein geschützter Job erhält die Geheimnisse ({{ ref("D137") }}). Der Workflow für Pull Requests bleibt ohne Geheimnis.
 
 Offen ist die Bundle-ID. Der Platzhalter ist `invalid.example.passierschein.device`.
