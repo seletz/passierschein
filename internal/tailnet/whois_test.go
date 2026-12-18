@@ -16,6 +16,8 @@ func TestPeerNode(t *testing.T) {
 	node := &tailcfg.Node{StableID: "nBeispiel1CNTRL", Name: "vm-beispiel.beispiel.ts.net.", Tags: []string{"tag:agent"}}
 	shared := node.Clone()
 	shared.Sharer = 7
+	sharee := node.Clone()
+	sharee.Hostinfo = (&tailcfg.Hostinfo{ShareeNode: true}).View()
 	want := daemon.PeerNode{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel.beispiel.ts.net", Tags: []string{"tag:agent"}}
 	wantShared := want
 	wantShared.Shared = true
@@ -26,6 +28,7 @@ func TestPeerNode(t *testing.T) {
 	}{
 		{"own node", &apitype.WhoIsResponse{Node: node}, want},
 		{"shared node", &apitype.WhoIsResponse{Node: shared}, wantShared},
+		{"node of a tailnet that has a share of a node", &apitype.WhoIsResponse{Node: sharee}, wantShared},
 		{"no node", &apitype.WhoIsResponse{}, daemon.PeerNode{}},
 		{"no answer", nil, daemon.PeerNode{}},
 	} {
