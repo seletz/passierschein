@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/approval"
+	"github.com/seletz/passierschein/internal/approval/appui"
 	"github.com/seletz/passierschein/internal/backend"
 	"github.com/seletz/passierschein/internal/broker"
 	"github.com/seletz/passierschein/internal/config"
@@ -72,9 +73,9 @@ func newDeviceNode(cfg *config.Config) daemon.World {
 }
 
 // newDesk returns the state of the approval on a device. The app on the Mac
-// has no view for the enrolment yet; a faked UI enrols a device for a test
-// with the fake backend (D109).
-func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.World, b *broker.Broker, log *slog.Logger) (*device.Desk, error) {
+// shows the enrolment (UC21). A faked UI has no app: it enrols a device for a
+// test with the fake backend (D109).
+func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.World, b *broker.Broker, app *appui.UI, log *slog.Logger) (*device.Desk, error) {
 	keys, err := deviceKeyStore(f, cfg)
 	if err != nil {
 		return nil, err
@@ -96,6 +97,8 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 	}
 	if approval.Mode(f.ui).Faked() {
 		o.UI, o.Faked = device.FakeEnrolUI{Dir: cfg.Paths.DeviceDir}, true
+	} else if app != nil {
+		o.UI = app.Enrolment()
 	}
 	// No Notifier: where the APNs key lives is open (G68).
 	log.Info("the approval on a device sends no notice yet: the daemon has no key for the push service")

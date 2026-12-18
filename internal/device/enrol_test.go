@@ -40,8 +40,8 @@ func TestEnrolment(t *testing.T) {
 	if err := strictJSON(s.Payload, &r); err != nil || Fingerprint(r.DaemonKey) != qr.Fingerprint || Verify(r.DaemonKey, DomainEnrol, s) != nil {
 		t.Errorf("the receipt is not from the daemon of the QR code: %+v, %v", r, err)
 	}
-	want := Candidate{Fingerprint: r.Device, ClaimedName: dev.node.Name}
-	if c := recv(t, h.ui.asked); c != want || r.Device != DeviceFingerprint(dev.pub, dev.ppub) || r.Key != Fingerprint(dev.pub) || r.PlainKey != Fingerprint(dev.ppub) {
+	want := Candidate{Fingerprint: r.Device, ClaimedName: dev.node.Name, Left: EnrolLifetime}
+	if c := recv(t, h.ui.asked); !reflect.DeepEqual(c, want) || r.Device != DeviceFingerprint(dev.pub, dev.ppub) || r.Key != Fingerprint(dev.pub) || r.PlainKey != Fingerprint(dev.ppub) {
 		t.Errorf("candidate = %+v, receipt = %+v", c, r)
 	}
 	if h.desk.Listed(deviceNode) {

@@ -352,7 +352,6 @@ Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D
 !!! warning "Im Aufbau"
     Der Daemon kann eine Anfrage an ein Gerät geben und dessen Entscheidung annehmen ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
     Er sendet noch keine Mitteilung an das Gerät: Der Ort des APNs-Schlüssels ist offen ({{ ref("G68") }}). Der Mensch öffnet die App selbst.
-    Die Freigabe-App am Mac hat noch keine Ansicht für die Aufnahme. Mit `--ui app` lehnt der Daemon die Aufnahme deshalb ab und nennt diesen Grund.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -398,6 +397,7 @@ Der Code für die Mitteilung ist fertig und getestet. `a38 serve` schaltet ihn n
 
 Die Aufnahme braucht zweimal Touch ID am Mac ({{ ref("D108") }}).
 Der Befehl allein öffnet nichts.
+Mit `--ui app` zeigt die Freigabe-App jeden Schritt am Mac ([Aufnahme eines Geräts](85-freigabe-app.md#aufnahme-eines-gerats)).
 
 1. Der Mensch gibt den Auth-Key für das Gerät ein. Touch ID öffnet ein Fenster von fünf Minuten.
 2. Der Mac zeigt einen QR-Code mit Adresse, Einmalcode, Auth-Key und Fingerabdruck des Daemons.

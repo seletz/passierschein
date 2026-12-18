@@ -34,6 +34,9 @@ func main() {
 	sig := flag.Bool("signal", false, "kill the own process with SIGKILL")
 	exit := flag.Int("exit", 0, "exit code")
 	child := flag.Bool("child", false, "internal: hang as the child")
+	name := flag.String("name", "geraet-beispiel", "name for the device of an enrolment")
+	key := flag.String("key", "beispiel-auth-key", "auth key for an enrolment")
+	enrolAuth := flag.String("enrol-auth", "", "authentication of the steps open and confirm, instead of -auth: open=X or confirm=X")
 	flag.Parse()
 
 	if *child {
@@ -66,6 +69,17 @@ func main() {
 		} `json:"grant"`
 	}
 	_ = json.Unmarshal(in, &msg)
+	var enrolment struct {
+		ID   string `json:"enrolment_id"`
+		Step string `json:"step"`
+	}
+	_ = json.Unmarshal(in, &enrolment)
+	if msg.Type == "device_enrolment" && *outcome == "" {
+		if enrolment.Step == "show" {
+			time.Sleep(time.Hour) // the QR code stays until the daemon ends the app
+		}
+		*outcome = "approved"
+	}
 	if msg.Type == "notice" && !*hang {
 		os.Exit(*exit)
 	}
@@ -123,7 +137,20 @@ func main() {
 		"version": 1, "type": "approval_decision", "request_id": id,
 		"outcome": out, "approved_credential_ids": ids, "elapsed_ms": 1,
 	}
-	if out == "approved" {
+	if msg.Type == "device_enrolment" {
+		if *rid != "" {
+			enrolment.ID = *rid
+		}
+		d = map[string]any{"version": 1, "type": "device_enrolment_answer", "enrolment_id": enrolment.ID, "outcome": out}
+		if enrolment.Step == "open" {
+			d["auth_key"] = *key
+		} else {
+			d["name"] = *name
+		}
+		if step, value, ok := strings.Cut(*enrolAuth, "="); ok && step == enrolment.Step {
+			*auth = value
+		}
+	} else if out == "approved" {
 		d["ttl_seconds"] = life
 	}
 	switch *auth {
