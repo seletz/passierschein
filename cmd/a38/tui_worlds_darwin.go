@@ -82,6 +82,9 @@ func tuiWorlds(cfg *config.Config, states []protocol.WorldStatus, vms []protocol
 		for _, n := range v.Waiting {
 			w.Waiting = append(w.Waiting, tui.WaitingVM{NodeID: n.NodeID, Tags: n.Tags, ClaimedName: n.ClaimedName, FirstSeen: n.FirstSeen})
 		}
+		for _, n := range v.Rejected {
+			w.Rejected = append(w.Rejected, tui.RejectedVM{NodeID: n.NodeID, Tags: n.Tags, ClaimedName: n.ClaimedName, Until: n.Until})
+		}
 		for _, n := range v.Admitted {
 			w.Admitted = append(w.Admitted, tui.AdmittedVM(n))
 		}

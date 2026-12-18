@@ -262,6 +262,9 @@ func (m *Model) shortHelp() []key.Binding {
 		if m.form.action == VMUpdate {
 			return []key.Binding{k.Save, k.Cancel, k.Remove, k.ForceQuit}
 		}
+		if m.form.canDiscard() {
+			return []key.Binding{k.Save, k.Cancel, k.Discard, k.ForceQuit}
+		}
 		return []key.Binding{k.Save, k.Cancel, k.ForceQuit}
 	case m.help:
 		return []key.Binding{k.Back, k.Quit}
@@ -302,7 +305,7 @@ func (m *Model) fullHelp() [][]key.Binding {
 	case m.view == viewEvents:
 		view = [][]key.Binding{nav, {k.Detail, k.Search, k.Filter, k.Clear, k.Range}}
 	case m.view == viewWorlds:
-		view = [][]key.Binding{nav, {k.OpenVM, k.NextWorld, k.PrevWorld, k.Save, k.Remove}}
+		view = [][]key.Binding{nav, {k.OpenVM, k.NextWorld, k.PrevWorld, k.Save, k.Remove, k.Discard}}
 	default:
 		view = [][]key.Binding{nav, {k.Timeline, k.Filter, k.Clear, k.Range}}
 	}

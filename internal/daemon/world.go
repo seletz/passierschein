@@ -86,13 +86,13 @@ func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 			answer = "the VM has too many connections; end other sessions in the VM"
 		default:
 			reason = "the VM is not admitted in this world; it waits for the admission"
-			if !s.vms.wait(key.world, node, s.clock.Now()) {
-				reason = "the VM is not admitted in this world, and too many VMs wait"
+			if err := s.vms.wait(key.world, node); err != nil {
+				reason = err.Error()
 			}
 		}
 	}
 	if reason != "" {
-		if write, skipped := s.rejects.note(rejectKey{key.world, node.NodeID, reason}, s.clock.Now()); write {
+		if write, skipped := s.rejects.note(logKey{key.world, node.NodeID, reason}, s.clock.Now()); write {
 			s.log.Warn("connection of a world rejected", "world", key.world, "reason", reason, "node_id", node.NodeID, "tags", node.Tags, "skipped", skipped)
 		}
 		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
