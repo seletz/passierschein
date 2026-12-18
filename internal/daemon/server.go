@@ -76,10 +76,13 @@ type Server struct {
 	log   *slog.Logger
 	clock clock.Clock
 	reg   *registry
-	// rejects limits the log lines for rejected nodes.
+	// rejects limits the log lines for rejected nodes, also on the node of
+	// the approval.
 	rejects *rejectLog
 	// helloTimeout limits the time for hello of a VM. A test can change it.
 	helloTimeout time.Duration
+	// deviceTimeouts limits a connection of a device. A test can change it.
+	deviceTimeouts deviceTimeouts
 	// readPeer reads the peer data of a connection. A test can replace it.
 	readPeer func(*net.UnixConn) (Peer, error)
 
@@ -102,20 +105,21 @@ func New(opts Options) (*Server, error) {
 		return nil, errors.New("daemon: the node of the approval and its state are necessary together")
 	}
 	s := &Server{
-		deviceNode:   opts.DeviceNode,
-		devices:      opts.Devices,
-		cfg:          opts.Config,
-		agent:        opts.Agent,
-		admin:        opts.Admin,
-		worlds:       opts.Worlds,
-		vms:          newAdmission(opts.Config.Worlds, opts.ConfigFile),
-		log:          opts.Logger,
-		clock:        opts.Clock,
-		reg:          newRegistry(),
-		rejects:      newRejectLog(),
-		helloTimeout: defaultHelloTimeout,
-		readPeer:     readPeer,
-		conns:        map[net.Conn]struct{}{},
+		deviceNode:     opts.DeviceNode,
+		devices:        opts.Devices,
+		cfg:            opts.Config,
+		agent:          opts.Agent,
+		admin:          opts.Admin,
+		worlds:         opts.Worlds,
+		vms:            newAdmission(opts.Config.Worlds, opts.ConfigFile),
+		log:            opts.Logger,
+		clock:          opts.Clock,
+		reg:            newRegistry(),
+		rejects:        newRejectLog(),
+		helloTimeout:   defaultHelloTimeout,
+		deviceTimeouts: deviceTimeouts{read: deviceReadTimeout, idle: deviceIdleTimeout},
+		readPeer:       readPeer,
+		conns:          map[net.Conn]struct{}{},
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))

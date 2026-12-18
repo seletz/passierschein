@@ -88,7 +88,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | D | {{ ref("D1") }}–{{ ref("D137") }} |
 | F | {{ ref("F1") }}–{{ ref("F40") }} |
 | T | {{ ref("T1") }}–{{ ref("T90") }} |
-| G | {{ ref("G1") }}–{{ ref("G81") }} |
+| G | {{ ref("G1") }}–{{ ref("G82") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI30") }} |
 
 ## Bestätigt und angenommen
