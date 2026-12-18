@@ -23,7 +23,6 @@ import (
 func newDesk(t *testing.T, devices ...*softDevice) *harness {
 	t.Helper()
 	return newHarness(t, func(o *Options) {
-		o.Environments = []config.Environment{config.EnvDev}
 		for i, d := range devices {
 			o.Devices = append(o.Devices, d.entry("geraet-"+string(rune('a'+i))))
 		}
@@ -480,28 +479,79 @@ func TestPendingNeedsSignature(t *testing.T) {
 	}
 }
 
-// D115, T76 (steps 1 to 3): a request with an entry outside dev never reaches
-// a device.
-func TestOpenEnvironments(t *testing.T) {
+// execIn returns a command for one entry of the environment, as the broker
+// asks for it.
+func execIn(id string, env config.Environment) approval.Request {
+	r := execRequest(id)
+	r.Exec.Environment = env
+	for i := range r.Credentials {
+		r.Credentials[i].Environment = env
+	}
+	if env != config.EnvProd {
+		r.Exec.Approval = approval.ExecApproval{Kind: approval.ExecApprovalGrant, Binding: approval.BindingCommand, LifetimeChoicesSeconds: []int64{1800, 900}}
+		r.Grant.TTLSeconds = 1800
+	}
+	return r
+}
+
+// T76 (steps 4, 6 and 8), D136, D115: a device gets a request of each
+// environment, but no request that breaks a rule of its environment. The desk
+// checks this itself, before the offer and at the decision.
+func TestDeskKeepsRules(t *testing.T) {
 	dev := newDevice(t, deviceNode)
-	h := newDesk(t, dev)
-	mixed := request("req-1")
-	mixed.Credentials[1].Environment = config.EnvTest
-	if h.desk.Open(mixed, h.clk.Now().Add(time.Minute)) != nil {
-		t.Error("a device gets a request with test")
+	local := func(r approval.Request) approval.Request {
+		r.Verified = session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt"}
+		return r
 	}
-	if _, err := h.desk.Pending(dev.node.ID, h.fetch(dev)); !errors.Is(err, ErrNothing) {
-		t.Errorf("Pending() = %v", err)
+	for name, tt := range map[string]struct {
+		req  approval.Request
+		edit func(*approval.Request)
+		want bool
+	}{
+		"dev":                          {request("r"), nil, true},
+		"command, dev":                 {execIn("r", config.EnvDev), nil, true},
+		"command, test":                {execIn("r", config.EnvTest), nil, true},
+		"command, prod":                {execIn("r", config.EnvProd), nil, true},
+		"dev and prod":                 {execIn("r", config.EnvProd), func(r *approval.Request) { r.Credentials[0].Environment = config.EnvDev }, true},
+		"local, test, binding program": {local(execIn("r", config.EnvTest)), func(r *approval.Request) { r.Exec.Approval.Binding = approval.BindingProgram }, true},
+
+		"test without a command": {request("r"), func(r *approval.Request) { r.Credentials[1].Environment = config.EnvTest }, false},
+		"prod without a command": {request("r"), func(r *approval.Request) { r.Credentials[0].Environment = config.EnvProd }, false},
+		"prod with a lifetime": {execIn("r", config.EnvTest), func(r *approval.Request) {
+			r.Exec.Environment, r.Credentials[0].Environment = config.EnvProd, config.EnvProd
+		}, false},
+		"prod named as test":          {execIn("r", config.EnvTest), func(r *approval.Request) { r.Credentials[0].Environment = config.EnvProd }, false},
+		"prod, binding program":       {execIn("r", config.EnvProd), func(r *approval.Request) { r.Exec.Approval.Binding = approval.BindingProgram }, false},
+		"VM, test, binding program":   {execIn("r", config.EnvTest), func(r *approval.Request) { r.Exec.Approval.Binding = approval.BindingProgram }, false},
+		"an unknown environment":      {request("r"), func(r *approval.Request) { r.Credentials[0].Environment = "labor" }, false},
+		"a request without any entry": {request("r"), func(r *approval.Request) { r.Credentials = nil }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newDesk(t, dev)
+			if tt.edit != nil {
+				tt.edit(&tt.req)
+			}
+			if got := h.desk.Allowed(tt.req); got != tt.want {
+				t.Errorf("Allowed() = %v", got)
+			}
+			if got := h.desk.Open(tt.req, h.clk.Now().Add(time.Minute)) != nil; got != tt.want {
+				t.Errorf("Open() gives a ticket: %v", got)
+			}
+			if _, err := h.desk.Pending(dev.node.ID, h.fetch(dev)); (err == nil) != tt.want || (err != nil && !errors.Is(err, ErrNothing)) {
+				t.Errorf("Pending() = %v", err)
+			}
+		})
 	}
-	if newDesk(t).desk.Open(request("req-1"), h.clk.Now().Add(time.Minute)) != nil {
+	if h := newDesk(t); h.desk.Open(request("r"), h.clk.Now().Add(time.Minute)) != nil {
 		t.Error("a request waits without a device")
 	}
 	// The second check is at the decision.
+	h := newDesk(t, dev)
 	tk := h.open(request("req-2"))
 	_, b := h.view(dev)
 	h.clk.Advance(MinDelay)
 	tk.req.Credentials[0].Environment = config.EnvTest
-	if err := h.approve(dev, b); !errors.Is(err, errEnvironment) {
+	if err := h.approve(dev, b); !errors.Is(err, errRules) {
 		t.Errorf("Decide() = %v", err)
 	}
 }
@@ -511,7 +561,6 @@ func TestOpenEnvironments(t *testing.T) {
 func TestOfferEnvironments(t *testing.T) {
 	dev := newDevice(t, deviceNode)
 	h := newHarness(t, func(o *Options) {
-		o.Environments = []config.Environment{config.EnvDev, config.EnvTest, config.EnvProd}
 		o.Devices = []config.Device{dev.entry("geraet-a")}
 	})
 	for want, envs := range map[config.Environment][2]config.Environment{
@@ -519,7 +568,7 @@ func TestOfferEnvironments(t *testing.T) {
 		config.EnvTest: {config.EnvTest, config.EnvDev},
 		config.EnvProd: {config.EnvTest, config.EnvProd},
 	} {
-		r := request("req-" + string(want))
+		r := execIn("req-"+string(want), want)
 		r.Credentials[0].Environment, r.Credentials[1].Environment = envs[0], envs[1]
 		h.open(r)
 		o, _ := h.view(dev)

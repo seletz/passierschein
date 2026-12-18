@@ -117,7 +117,7 @@ func parseWorlds(raw []rawWorld, cfg *Config, fail func(string, ...any)) []World
 			failWorld("port: the value must be 1 to 65535")
 		}
 		w.VMTag = parseVMTag(rw.VMTag, failWorld)
-		w.Environments = environmentList(rw.Environments, []Environment{EnvDev}, failWorld)
+		w.Environments = parseWorldEnvironments(rw.Environments, failWorld)
 		w.Projects = parseWorldProjects(rw.Projects, cfg, failWorld)
 		w.VMs = parseVMs(rw.VMs, w, failWorld)
 		worlds = append(worlds, w)
@@ -141,15 +141,15 @@ func parseVMTag(n yaml.Node, fail func(string, ...any)) string {
 	return tag
 }
 
-// environmentList reads a list of environments. An absent key gives def.
-// An empty list is an error: it is not clear if it means the default or
-// nothing.
-func environmentList(n yaml.Node, def []Environment, fail func(string, ...any)) []Environment {
+// parseWorldEnvironments reads the environments of a world. An absent key
+// gives dev. An empty list is an error: it is not clear if it means the
+// default or nothing.
+func parseWorldEnvironments(n yaml.Node, fail func(string, ...any)) []Environment {
 	if n.Kind == 0 {
-		return slices.Clone(def)
+		return []Environment{EnvDev}
 	}
 	if isEmptyValue(&n) {
-		fail("environments: the list is empty; remove the key to get the default %v", def)
+		fail("environments: the list is empty; remove the key to get the default [dev]")
 		return nil
 	}
 	var names []string

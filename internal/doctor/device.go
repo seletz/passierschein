@@ -3,7 +3,6 @@ package doctor
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/seletz/passierschein/internal/protocol"
 )
@@ -36,14 +35,9 @@ func (c deviceCheck) Run(_ context.Context, st *State) []Result {
 	if node.Address != "" {
 		state += fmt.Sprintf(", %s:%d", node.Address, node.Port)
 	}
-	a := st.Config.DeviceApproval
-	envs := make([]string, len(a.Environments))
-	for i, e := range a.Environments {
-		envs[i] = string(e)
-	}
 	line := ok
 	if node.State == protocol.WorldStarting {
 		line = note
 	}
-	return []Result{line(c.Name(), "%s; devices %d; environments %s", state, len(a.Devices), strings.Join(envs, ", "))}
+	return []Result{line(c.Name(), "%s; devices %d", state, len(st.Config.DeviceApproval.Devices))}
 }

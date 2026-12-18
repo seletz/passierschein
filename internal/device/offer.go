@@ -10,6 +10,7 @@ import (
 
 	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/session"
 )
 
 const (
@@ -176,19 +177,25 @@ func offerOf(req approval.Request, deadline time.Time) Offer {
 	return o
 }
 
-// Allowed reports whether an enrolled device may approve the request (D113).
+// Allowed reports whether an enrolled device may approve the request: one of
+// each environment (D115), with the rules of the environment (D136).
 func (d *Desk) Allowed(req approval.Request) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return len(d.devices) > 0 && d.inEnvironments(req)
+	return len(d.devices) > 0 && keepsRules(req)
 }
 
-// inEnvironments reports whether each entry is in one of the environments of
-// the configuration (D115).
-func (d *Desk) inEnvironments(req approval.Request) bool {
-	return len(req.Credentials) > 0 && !slices.ContainsFunc(req.Credentials, func(c approval.Credential) bool {
-		return !slices.Contains(d.environments, c.Environment)
-	})
+// keepsRules reports whether the request has the form that its environments
+// demand (D136): test and prod only as a command, prod without a lifetime and
+// for this one command, and a command from a VM for test or prod bound to the
+// command (D88). The broker builds each request this way; the desk does not
+// rely on it.
+func keepsRules(req approval.Request) bool {
+	if len(req.Credentials) == 0 || req.Validate() != nil {
+		return false
+	}
+	fromVM := req.Verified.Origin != session.OriginLocal
+	return strictest(req.Credentials) == config.EnvDev || !fromVM || req.Exec.Approval.Binding == approval.BindingCommand
 }
 
 // strictest returns the strictest environment of the entries: prod before

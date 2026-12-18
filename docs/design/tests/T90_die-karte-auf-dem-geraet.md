@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 12
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F38, D129, D136]
 ---
 # T90 — Die Karte auf dem Gerät zeigt Fakten, ungekürztes Kommando und Angaben auf derselben Seite

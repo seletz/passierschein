@@ -43,7 +43,7 @@ func newDesk(t *testing.T, clk clock.Clock, phone *devicetest.Device, change ...
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-a")}, Environments: []config.Environment{config.EnvDev},
+	o := device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-a")},
 		Store: config.NewFile("", nil), URL: func(context.Context) string { return "" }, Record: func(audit.Event) error { return nil }, Clock: clk}
 	for _, c := range change {
 		c(&o)
@@ -104,6 +104,33 @@ func TestQueueEndOnMac(t *testing.T) {
 			}
 		})
 	}
+}
+
+// T72 (step 5), T80, D113: the deadline of a request with a device does not
+// follow the timeout of the Mac. Without a device, the timeout of the Mac
+// counts again.
+func TestQueueDeadlineWithDevice(t *testing.T) {
+	clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+	desk := newDesk(t, clk, devicetest.New(t, "nA"))
+	rec := fakeui.NewRecorder(fakeui.ReplyDeny())
+	q := queue.New(rec, clk, 30*time.Second)
+	q.SetDevices(desk)
+	ask := func(want time.Duration) {
+		t.Helper()
+		rec.Enqueue(fakeui.ReplyDeny())
+		if _, err := q.Approve(context.Background(), devRequest("r1")); err != nil {
+			t.Fatal(err)
+		}
+		r := rec.Requests()
+		if got := r[len(r)-1].TimeoutSeconds; got != int(want/time.Second) {
+			t.Errorf("TimeoutSeconds = %d, want %v", got, want)
+		}
+	}
+	ask(approval.DeviceTimeout)
+	if _, err := desk.Remove("geraet-a"); err != nil {
+		t.Fatal(err)
+	}
+	ask(30 * time.Second)
 }
 
 // D109, D119: without devices a decision names no place, also if the UI

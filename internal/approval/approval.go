@@ -32,9 +32,10 @@ const Version = 1
 const DefaultTimeout = 2 * time.Minute
 
 // DeviceTimeout is the same time for a request that an enrolled device may
-// approve (D113, answer A5 of the owner of 2026-12-18). If an MCP client waits
-// that long is not measured (G63, G36).
-const DeviceTimeout = 5 * time.Minute
+// approve (D113). The answer A5 of the owner of 2026-12-18 is five minutes. It
+// applies only when the time limit of the MCP clients is known (G63, G36);
+// until then, it is two minutes. This constant is the only place to change.
+const DeviceTimeout = 2 * time.Minute
 
 // The range of Request.TimeoutSeconds that the approval app accepts. The app
 // has the same limits in Swift (app/Sources/A38ApprovalCore, the check of

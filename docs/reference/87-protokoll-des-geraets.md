@@ -67,7 +67,7 @@ Die App vergleicht den Fingerabdruck von `daemon_key` mit dem QR-Code. Danach pr
 
 Ein Eintrag in `credentials` hat `id`, `account`, `vault`, `title`, `field`, `environment`, `variables` und `deviation`.
 `command` hat `program`, `args`, `directory` und `binding`.
-`lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando.
+`lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando. Bei prod ist sie immer leer. Der Daemon lehnt dann jede andere Laufzeit als `0` ab.
 Ein leeres Feld fehlt in der Nachricht, außer `world`, `vm_name` und den Feldern von `claims`.
 
 ## Entscheidung
@@ -84,7 +84,7 @@ Das Gerät signiert diese Bindung:
 | `lifetime_seconds` | eine angebotene Laufzeit; `0` bei `deny` und ohne Angebot |
 | `expires_at`, `nonce`, `device` | wie in der Anfrage |
 
-Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, Frist, Mindestzeit von 1,5 Sekunden, Umgebung, Umfang, Laufzeit ({{ ref("D107") }}, {{ ref("D106") }}).
+Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, Frist, Mindestzeit von 1,5 Sekunden, Regeln der Umgebung, Umfang, Laufzeit ({{ ref("D107") }}, {{ ref("D106") }}, {{ ref("D136") }}).
 Eine ungültige Signatur verbraucht `nonce` nicht. Eine gültige verbraucht ihn immer.
 Eine abgelehnte Nachricht beendet die Anfrage nicht. Das Gerät holt die Anfrage dann neu ab.
 Je Gerät sind höchstens 16 Einmalwerte offen. Der älteste entfällt zuerst.

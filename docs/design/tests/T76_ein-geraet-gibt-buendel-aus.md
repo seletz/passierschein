@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 15
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F36, D115, D136]
 ---
 # T76 — Ein Gerät gibt Bündel aus jeder Umgebung frei, nach den Regeln der Umgebung

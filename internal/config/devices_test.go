@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -41,24 +40,13 @@ func TestDeviceApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := cfg.DeviceApproval
-	if a == nil || a.Port != 8439 || !slices.Equal(a.Environments, []Environment{EnvDev, EnvTest, EnvProd}) || len(a.Devices) != 1 {
+	if a == nil || a.Port != 8439 || len(a.Devices) != 1 {
 		t.Fatalf("DeviceApproval = %+v", a)
 	}
 	d := a.Devices[0]
 	want, _ := base64.StdEncoding.DecodeString(key)
 	if d.Name != "geraet-beispiel" || d.NodeID != "nGeraet1CNTRL" || d.ConfirmedWith != ConfirmedTouchID || !bytes.Equal(d.Key, want) || bytes.Equal(d.PlainKey, want) {
 		t.Errorf("device = %+v", d)
-	}
-}
-
-// D115, A12: the configuration can limit a device to some environments.
-func TestDeviceEnvironmentsLimited(t *testing.T) {
-	cfg, err := Parse([]byte(worldFile("device_approval:\n  environments: [dev, test]\n")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := cfg.DeviceApproval.Environments; !slices.Equal(got, []Environment{EnvDev, EnvTest}) {
-		t.Errorf("Environments = %v", got)
 	}
 }
 
@@ -88,7 +76,7 @@ func TestDeviceApprovalDefaults(t *testing.T) {
 	}
 }
 
-// T76 (step 5), D115: a wrong value stops the start, and the finding names
+// D115, D108: a wrong value stops the start, and the finding names
 // it.
 func TestDeviceApprovalRejects(t *testing.T) {
 	key, plain, other := deviceKey(t), deviceKey(t), deviceKey(t)
@@ -96,9 +84,7 @@ func TestDeviceApprovalRejects(t *testing.T) {
 	offCurve := base64.StdEncoding.EncodeToString(append([]byte{4}, make([]byte, 64)...))
 	for _, tt := range []struct{ name, yaml, want string }{
 		{"empty section", "device_approval:\n", "device_approval"},
-		{"unknown environment", "device_approval:\n  environments: [labor]\n", `"labor"`},
-		{"no environment", "device_approval:\n  environments: []\n", "empty"},
-		{"environment twice", "device_approval:\n  environments: [dev, dev]\n", "more than once"},
+		{"a limit of the environments (D115)", "device_approval:\n  environments: [dev]\n", "environments"},
 		{"port", "device_approval:\n  port: 70000\n", "port"},
 		{"unknown key", "device_approval:\n  timeout: 5m\n", "timeout"},
 		{"no name", "device_approval:\n  devices:\n" + deviceItem(`""`, "nGeraet1CNTRL", key, plain, "touch_id"), "name"},
