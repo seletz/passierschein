@@ -3,8 +3,8 @@ render_macros: true
 id: 'F29'
 titel: 'Aufnahme einer VM über Admin-Socket und a38 tui mit Zuordnung in der Konfiguration'
 bereich: 'Oberflächen'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 7
 headless: true
 status: aktiv
@@ -12,6 +12,8 @@ stufe: 5
 umsetzung: zu-bauen
 implementiert: [D87, D91, D92]
 use_cases: [UC19]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # F29 — Aufnahme einer VM über Admin-Socket und a38 tui mit Zuordnung in der Konfiguration
 

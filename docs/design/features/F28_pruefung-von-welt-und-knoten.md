@@ -3,8 +3,8 @@ render_macros: true
 id: 'F28'
 titel: 'Prüfung von Welt und Knoten je Verbindung über das Tailnet'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 4
 headless: true
 status: aktiv
@@ -12,6 +12,8 @@ stufe: 5
 umsetzung: zu-bauen
 implementiert: [D82, D83, D84, D85]
 use_cases: [UC17, UC20]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # F28 — Prüfung von Welt und Knoten je Verbindung über das Tailnet
 

@@ -3,8 +3,8 @@ render_macros: true
 id: 'D92'
 titel: 'Das Projekt einer Anfrage aus der VM folgt aus der Zuordnung der VM, und eine Welt nennt die Projekte, die sie erreicht'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 17
 headless: true
 status: gueltig
@@ -12,6 +12,8 @@ use_cases: [UC17, UC19]
 beleg:
   notiz: zu bestätigen durch Stefan
   annahme: true
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D92 — Das Projekt einer Anfrage aus der VM folgt aus der Zuordnung der VM, und eine Welt nennt die Projekte, die sie erreicht
 

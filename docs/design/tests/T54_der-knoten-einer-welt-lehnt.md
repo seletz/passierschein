@@ -3,13 +3,15 @@ render_macros: true
 id: 'T54'
 titel: 'Der Knoten einer Welt lehnt unbekannte, ungetaggte und geteilte Knoten und den Knoten des Personal Assistant ab'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 6
 headless: true
 status: aktiv
 umsetzung: zu-bauen
 beweist: [F28, D84, D82]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # T54 — Der Knoten einer Welt lehnt unbekannte, ungetaggte und geteilte Knoten und den Knoten des Personal Assistant ab
 

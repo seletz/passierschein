@@ -3,8 +3,8 @@ render_macros: true
 id: 'D89'
 titel: 'tsnet liegt im darwin-Build und im linux-Build, ohne Upload von Logs an Tailscale'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 12
 headless: true
 status: gueltig
@@ -13,6 +13,8 @@ beleg:
   wer: Stefan
   datum: '2026-12-12'
   quelle: ['#181']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D89 — tsnet liegt im darwin-Build und im linux-Build, ohne Upload von Logs an Tailscale
 

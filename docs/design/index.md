@@ -27,20 +27,19 @@ Teilstände:
   {{ ref("F21") }} bis {{ ref("F26") }}, Testfälle {{ ref("T32") }} bis
   {{ ref("T52") }}, Gaps {{ ref("G35") }} bis {{ ref("G49") }}, Risiken
   {{ ref("RI13") }} und {{ ref("RI14") }}.
-- **Weg über das Tailnet, nicht Teil von `0.3.0`**
+- **Teilstand 2.2, Weg über das Tailnet, nicht Teil von `0.3.0`**
   ([Issue 183](https://github.com/seletz/passierschein/issues/183)): Use
   Cases {{ ref("UC17") }} bis {{ ref("UC20") }}, Entscheidungen
   {{ ref("D81") }} bis {{ ref("D92") }}, Features {{ ref("F27") }} bis
   {{ ref("F32") }}, Testfälle {{ ref("T53") }} bis {{ ref("T60") }}, Gaps
   {{ ref("G53") }} bis {{ ref("G61") }}, Risiken {{ ref("RI15") }} bis
-  {{ ref("RI19") }}. Die Artefakte tragen im Feld `lauf` den Wert 2.1. Ein
-  eigener Teilstand fehlt ({{ ref("G53") }}).
+  {{ ref("RI19") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
 `lauf` eines bestehenden Artefakts nicht
 ([Issue 117](https://github.com/seletz/passierschein/issues/117)). Die
-Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.1. Nach dem
+Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.2. Nach dem
 Praxistest von `0.3.0` friert Lauf 2 ein.
 
 **Eingefroren heißt:** Der Text eines Artefakts eines eingefrorenen Laufs ändert sich

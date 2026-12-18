@@ -3,12 +3,14 @@ render_macros: true
 id: 'UC20'
 titel: 'Ein Agent in der VM fragt an und der Knoten wird abgelehnt oder die Welt ist nicht bereit'
 bereich: 'Anfrage und Bündelung'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 3
 headless: true
 status: aktiv
 stufe: 5
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # UC20 — Ein Agent in der VM fragt an und der Knoten wird abgelehnt oder die Welt ist nicht bereit
 

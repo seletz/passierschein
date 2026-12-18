@@ -3,13 +3,15 @@ render_macros: true
 id: 'T56'
 titel: 'Ein Admin-Befehl über den Listener einer Welt endet mit invalid_request'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 8
 headless: true
 status: aktiv
 umsetzung: zu-bauen
 beweist: [F28, D85]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # T56 — Ein Admin-Befehl über den Listener einer Welt endet mit invalid_request
 

@@ -3,13 +3,15 @@ render_macros: true
 id: 'G59'
 titel: 'Policy je Welt und Neustart ohne Beitrittsschlüssel sind nur in einem echten Tailnet prüfbar'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 11
 headless: true
 type: Gap
 kind: design
 status: offen
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

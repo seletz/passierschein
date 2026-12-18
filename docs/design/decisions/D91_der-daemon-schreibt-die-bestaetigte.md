@@ -3,8 +3,8 @@ render_macros: true
 id: 'D91'
 titel: 'Der Daemon schreibt die bestätigte Zuordnung einer VM selbst in die Konfiguration und wendet sie ohne Neustart an'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 13
 headless: true
 status: gueltig
@@ -12,6 +12,8 @@ use_cases: [UC19]
 beleg:
   notiz: zu bestätigen durch Stefan
   annahme: true
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D91 — Der Daemon schreibt die bestätigte Zuordnung einer VM selbst in die Konfiguration und wendet sie ohne Neustart an
 

@@ -3,8 +3,8 @@ render_macros: true
 id: 'D83'
 titel: 'Die Welt einer Anfrage folgt aus dem Knoten, der die Verbindung annimmt, und eine Knoten-ID gilt nur zusammen mit ihrer Welt'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 14
 headless: true
 status: gueltig
@@ -13,6 +13,8 @@ beleg:
   wer: Stefan
   datum: '2026-12-12'
   quelle: ['#181']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D83 — Die Welt einer Anfrage folgt aus dem Knoten, der die Verbindung annimmt, und eine Knoten-ID gilt nur zusammen mit ihrer Welt
 

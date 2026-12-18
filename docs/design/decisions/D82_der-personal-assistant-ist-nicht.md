@@ -3,8 +3,8 @@ render_macros: true
 id: 'D82'
 titel: 'Der Personal Assistant ist nicht Teil des Wegs: kein Hinweis, kein Relay, kein Gateway, nie ein Wert und nie eine Entscheidung'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 13
 headless: true
 status: gueltig
@@ -13,6 +13,8 @@ beleg:
   wer: Stefan
   datum: '2026-12-12'
   quelle: ['#181']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D82 — Der Personal Assistant ist nicht Teil des Wegs: kein Hinweis, kein Relay, kein Gateway, nie ein Wert und nie eine Entscheidung
 

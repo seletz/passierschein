@@ -3,13 +3,20 @@ render_macros: true
 id: 'G56'
 titel: 'Was a38 doctor je Welt zeigt, ist offen'
 bereich: 'Oberflächen'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 4
 headless: true
 type: Gap
 kind: design
-status: offen
+status: geschlossen
+beleg:
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#183']
+  notiz: eine Zeile je Welt im Format der anderen Prüfungen (Variante A aus PR 189)
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---
@@ -36,3 +43,5 @@ Offene Fragen:
 - Prüft `a38 doctor` die Policy des Tailnets? `a38` hat keinen Zugang zur Verwaltung des Tailnets.
 
 **Quelle:** [Issue 183](https://github.com/seletz/passierschein/issues/183), Punkt „was a38 doctor je Welt zeigt“.
+
+**Antwort (2026-12-18, [Issue 183](https://github.com/seletz/passierschein/issues/183)):** Stefan hat entschieden: `a38 doctor` zeigt eine Zeile je Welt, im Format der anderen Prüfungen (Variante A aus Pull Request 189).

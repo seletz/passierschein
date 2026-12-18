@@ -3,8 +3,8 @@ render_macros: true
 id: 'F31'
 titel: 'Felder des Tailnets in Freigabeanfrage, Audit-Log und a38 tui'
 bereich: 'Audit'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 3
 headless: true
 status: aktiv
@@ -12,6 +12,8 @@ stufe: 5
 umsetzung: zu-bauen
 implementiert: [D90]
 use_cases: [UC17, UC6]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # F31 — Felder des Tailnets in Freigabeanfrage, Audit-Log und a38 tui
 

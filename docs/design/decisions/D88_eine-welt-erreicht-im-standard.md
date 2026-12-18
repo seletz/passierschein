@@ -3,8 +3,8 @@ render_macros: true
 id: 'D88'
 titel: 'Eine Welt erreicht im Standard nur dev, test nur mit der Bindung command und prod nur auf ausdrückliche Nennung'
 bereich: 'Grants und Auslieferung'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 15
 headless: true
 status: gueltig
@@ -13,6 +13,8 @@ beleg:
   wer: Stefan
   datum: '2026-12-12'
   quelle: ['#181']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D88 — Eine Welt erreicht im Standard nur dev, test nur mit der Bindung command und prod nur auf ausdrückliche Nennung
 

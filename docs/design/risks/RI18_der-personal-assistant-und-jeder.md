@@ -3,14 +3,20 @@ render_macros: true
 id: 'RI18'
 titel: 'Der Personal Assistant und jeder Prozess desselben macOS-Benutzers lesen die Dateien des Daemons und den Zustand seiner Knoten'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 5
 headless: true
-status: offen
+status: akzeptiert
 wahrscheinlichkeit: niedrig
 auswirkung: hoch
 behandlung: [akzeptieren]
+beleg:
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#183']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

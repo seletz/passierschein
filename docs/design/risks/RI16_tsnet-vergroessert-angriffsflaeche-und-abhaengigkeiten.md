@@ -3,14 +3,16 @@ render_macros: true
 id: 'RI16'
 titel: 'tsnet vergrößert Angriffsfläche und Abhängigkeiten in beiden Builds'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 1
 headless: true
 status: offen
 wahrscheinlichkeit: mittel
 auswirkung: hoch
 behandlung: [mindern]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

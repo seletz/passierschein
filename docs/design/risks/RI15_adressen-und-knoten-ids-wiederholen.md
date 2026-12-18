@@ -3,14 +3,16 @@ render_macros: true
 id: 'RI15'
 titel: 'Adressen und Knoten-IDs wiederholen sich zwischen den Welten, und eine Zuordnung ohne Welt verwechselt VMs'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 3
 headless: true
 status: offen
 wahrscheinlichkeit: mittel
 auswirkung: hoch
 behandlung: [vermeiden]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

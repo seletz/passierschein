@@ -3,13 +3,15 @@ render_macros: true
 id: 'T60'
 titel: 'Beide Builds enthalten tsnet ohne Upload von Logs, und der linux-Build bleibt ohne Code für 1Password'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 7
 headless: true
 status: aktiv
 umsetzung: zu-bauen
 beweist: [F32, D89, D42]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # T60 — Beide Builds enthalten tsnet ohne Upload von Logs, und der linux-Build bleibt ohne Code für 1Password
 

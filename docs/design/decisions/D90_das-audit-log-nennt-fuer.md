@@ -3,8 +3,8 @@ render_macros: true
 id: 'D90'
 titel: 'Das Audit-Log nennt für eine Anfrage über das Tailnet Weg, Welt, Knoten-ID, Name der VM und Tags'
 bereich: 'Audit'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 5
 headless: true
 status: gueltig
@@ -15,6 +15,7 @@ beleg:
   quelle: ['#181']
 redaktion:
   - {datum: '2026-12-12', issue: '#183'}
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # D90 — Das Audit-Log nennt für eine Anfrage über das Tailnet Weg, Welt, Knoten-ID, Name der VM und Tags
 

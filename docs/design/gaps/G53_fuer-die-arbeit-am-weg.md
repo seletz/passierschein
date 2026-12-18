@@ -3,13 +3,19 @@ render_macros: true
 id: 'G53'
 titel: 'Für die Arbeit am Weg über das Tailnet fehlt ein eigener Teilstand des Designlaufs'
 bereich: 'Arbeitsweise'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 2
 headless: true
 type: Gap
 kind: design
-status: offen
+status: geschlossen
+beleg:
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#183']
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---
@@ -28,3 +34,5 @@ Offene Fragen:
 - Reicht die getrennte Liste auf der Seite [Design](../index.md), solange das Feld `lauf` 2.1 nennt?
 
 **Quelle:** [Issue 183](https://github.com/seletz/passierschein/issues/183): „Nicht Teil von 0.3.0“; Commit zum Teilstand 2.1 ([Issue 117](https://github.com/seletz/passierschein/issues/117)).
+
+**Antwort (2026-12-18, [Issue 183](https://github.com/seletz/passierschein/issues/183)):** Stefan hat entschieden: Die Arbeit am Weg über das Tailnet bildet den Teilstand 2.2 von Lauf 2. `docs/design/laeufe.yaml` nennt den Teilstand 2.2. Die Artefakte dieses Laufs tragen im Feld `lauf` den Wert 2.2.

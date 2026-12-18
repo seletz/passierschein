@@ -3,13 +3,15 @@ render_macros: true
 id: 'G54'
 titel: 'Wie der Mensch eine VM entfernt und was ein Abbild einer VM mit der Zuordnung macht, ist offen'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 9
 headless: true
 type: Gap
 kind: design
 status: offen
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

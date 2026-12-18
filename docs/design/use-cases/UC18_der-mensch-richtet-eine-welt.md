@@ -3,12 +3,14 @@ render_macros: true
 id: 'UC18'
 titel: 'Der Mensch richtet eine Welt ein'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 3
 headless: true
 status: aktiv
 stufe: 5
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # UC18 — Der Mensch richtet eine Welt ein
 

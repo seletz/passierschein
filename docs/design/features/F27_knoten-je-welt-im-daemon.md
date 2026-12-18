@@ -3,8 +3,8 @@ render_macros: true
 id: 'F27'
 titel: 'Knoten je Welt im Daemon mit Beitritt über stdin'
 bereich: 'Grenzen und Identität'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 3
 headless: true
 status: aktiv
@@ -12,6 +12,8 @@ stufe: 5
 umsetzung: zu-bauen
 implementiert: [D81, D86]
 use_cases: [UC18, UC17]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # F27 — Knoten je Welt im Daemon mit Beitritt über stdin
 

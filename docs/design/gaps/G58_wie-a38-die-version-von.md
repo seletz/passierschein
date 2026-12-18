@@ -3,13 +3,15 @@ render_macros: true
 id: 'G58'
 titel: 'Wie a38 die Version von tailscale.com festlegt und Befunde von govulncheck darin behandelt, ist offen'
 bereich: 'Betrieb und Release'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 6
 headless: true
 type: Gap
 kind: design
 status: offen
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

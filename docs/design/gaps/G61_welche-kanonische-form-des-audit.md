@@ -3,13 +3,15 @@ render_macros: true
 id: 'G61'
 titel: 'Welche kanonische Form des Audit-Logs die Felder des Tailnet-Wegs trägt, ist offen'
 bereich: 'Audit'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 7
 headless: true
 type: Gap
 kind: design
 status: offen
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

@@ -3,13 +3,15 @@ render_macros: true
 id: 'G60'
 titel: 'Ob das Audit-Log Quelladresse, Welt laut Agent und abgelehnte Knoten nennt, ist offen'
 bereich: 'Audit'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 6
 headless: true
 type: Gap
 kind: design
 status: offen
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 register:
   owner: Stefan
 ---

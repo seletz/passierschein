@@ -3,13 +3,15 @@ render_macros: true
 id: 'T57'
 titel: 'Der erste Versuch einer unbekannten VM wartet auf den Menschen, und erst die Bestätigung schreibt die Zuordnung'
 bereich: 'Oberflächen'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 6
 headless: true
 status: aktiv
 umsetzung: zu-bauen
 beweist: [F29, D87, D91]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # T57 — Der erste Versuch einer unbekannten VM wartet auf den Menschen, und erst die Bestätigung schreibt die Zuordnung
 

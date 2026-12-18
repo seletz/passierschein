@@ -3,8 +3,8 @@ render_macros: true
 id: 'F30'
 titel: 'Grenze der Umgebungen je Welt'
 bereich: 'Grants und Auslieferung'
-lauf: '2.1'
-stand: '2026-12-12'
+lauf: '2.2'
+stand: '2026-12-18'
 order: 6
 headless: true
 status: aktiv
@@ -12,6 +12,8 @@ stufe: 5
 umsetzung: zu-bauen
 implementiert: [D88]
 use_cases: [UC17, UC15, UC16]
+redaktion:
+  - {datum: '2026-12-18', issue: '#183'}
 ---
 # F30 — Grenze der Umgebungen je Welt
 
