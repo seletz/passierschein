@@ -80,10 +80,14 @@ func TestNodeListens(t *testing.T) {
 	}
 
 	// D85: only the tailnet reaches the port.
-	osl, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
-		t.Errorf("the operating system has the port %d in use: %v", port, err)
-	} else {
+	// The test binds both addresses: macOS lets a listener on 127.0.0.1
+	// start although another one uses all addresses, and the other way round.
+	for _, host := range []string{"", "127.0.0.1"} {
+		osl, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+		if err != nil {
+			t.Errorf("the operating system has the port %d in use on %q: %v", port, host, err)
+			continue
+		}
 		_ = osl.Close()
 	}
 }
