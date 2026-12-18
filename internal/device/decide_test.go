@@ -6,6 +6,7 @@ import (
 	"encoding/asn1"
 	"encoding/json"
 	"errors"
+	"maps"
 	"math/big"
 	"reflect"
 	"slices"
@@ -649,6 +650,69 @@ func TestOfferEnvironments(t *testing.T) {
 	}
 	if !h.desk.Allowed(request("r")) || newDesk(t).desk.Allowed(request("r")) {
 		t.Error("Allowed() does not look at the list of the devices")
+	}
+}
+
+// D134, D114: the fields that an app can rely on. A local request with the
+// fewest facts has them all; only the named optional fields are absent.
+func TestOfferFields(t *testing.T) {
+	dev := newDevice(t, deviceNode)
+	h := newDesk(t, dev)
+	local := session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt"}
+	mcp, exec := request("req-1"), execRequest("req-2")
+	for _, r := range []*approval.Request{&mcp, &exec} {
+		r.Verified, r.Claims = local, session.Claims{}
+	}
+	exec.Exec.Args = nil
+	for name, tt := range map[string]struct {
+		req        approval.Request
+		facts      []string
+		credential []string
+	}{
+		"without a command": {mcp, []string{"credentials", "environment", "lifetimes", "project", "session_id", "vm_name", "world"},
+			[]string{"environment", "field", "id", "title", "vault"}},
+		"with a command": {exec, []string{"command", "credentials", "environment", "lifetimes", "project", "session_id", "vm_name", "world"},
+			[]string{"environment", "field", "id", "title", "variables", "vault"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h.open(tt.req)
+			s, err := h.desk.Pending(dev.node.ID, h.fetch(dev))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var o struct {
+				Facts  map[string]any `json:"facts"`
+				Claims map[string]any `json:"claims"`
+			}
+			if err := json.Unmarshal(s.Payload, &o); err != nil {
+				t.Fatal(err)
+			}
+			equal := func(what string, m map[string]any, want []string) {
+				t.Helper()
+				if got := slices.Sorted(maps.Keys(m)); !slices.Equal(got, want) {
+					t.Errorf("%s = %v, want %v", what, got, want)
+				}
+			}
+			equal("facts", o.Facts, tt.facts)
+			equal("claims", o.Claims, []string{"agent", "reason", "session_name", "task"})
+			for _, f := range []string{"project", "environment", "session_id"} {
+				if o.Facts[f] == "" {
+					t.Errorf("%s is empty", f)
+				}
+			}
+			if _, ok := o.Facts["lifetimes"].([]any); !ok {
+				t.Errorf("lifetimes = %v, want a list", o.Facts["lifetimes"])
+			}
+			for _, c := range o.Facts["credentials"].([]any) {
+				equal("credential", c.(map[string]any), tt.credential)
+			}
+			if c, ok := o.Facts["command"].(map[string]any); ok {
+				equal("command", c, []string{"args", "binding", "directory", "program"})
+				if _, ok := c["args"].([]any); !ok {
+					t.Errorf("args = %v, want a list", c["args"])
+				}
+			}
+		})
 	}
 }
 
