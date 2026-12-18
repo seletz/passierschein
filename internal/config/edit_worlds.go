@@ -155,7 +155,7 @@ func (s *splicer) setScalar(m *yaml.Node, key, value string) error {
 	if v.Value == value {
 		return nil
 	}
-	line := regexp.MustCompile(`^(\s*(?:- )?` + regexp.QuoteMeta(key) + `:[ \t]+)(?:"[^"\\]*"|'[^']*'|[^"'#\s][^#]*?)([ \t]+#.*|[ \t]*)$`)
+	line := regexp.MustCompile(`^(\s*(?:- )?` + regexp.QuoteMeta(key) + `:[ \t]+)(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^"'#\s][^#]*?)([ \t]+#.*|[ \t]*)$`)
 	i := k.Line - 1
 	parts := line.FindStringSubmatch(s.lines[i])
 	if parts == nil {
