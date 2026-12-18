@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/seletz/passierschein/internal/audit"
@@ -43,7 +44,7 @@ func (b *Broker) SessionEnded(s session.Session) {
 	b.expireLocked()
 	sid := s.Facts.SessionID
 	b.ended[sid] = b.clock.Now()
-	delete(b.execs, sid)
+	b.closeExecsLocked(s)
 	if st, ok := b.sessions[sid]; ok {
 		st.ended = true
 		st.cancel()
@@ -58,6 +59,37 @@ func (b *Broker) SessionEnded(s session.Session) {
 			Result:     audit.Result{GrantID: g.ID, Detail: audit.DetailSessionEnded},
 		})
 	}
+}
+
+// closeExecsLocked ends the exec way of a session. It writes the event
+// execution without a result for each delivery that waits for its
+// exec_result (D97) and one error with the number of results without a
+// delivery after the limit (D96). The caller holds mu.
+func (b *Broker) closeExecsLocked(s session.Session) {
+	sid := s.Facts.SessionID
+	for _, r := range b.execs[sid] {
+		_ = b.record(audit.Event{
+			Type:       audit.EventExecution,
+			Verified:   s.Facts,
+			Claims:     r.claims,
+			References: r.refs,
+			Command:    r.command,
+			Result:     audit.Result{GrantID: r.grantID, Detail: audit.DetailNoResult},
+		})
+	}
+	delete(b.execs, sid)
+	if n := b.orphans[sid] - maxExecResultErrors; n > 0 {
+		_ = b.record(audit.Event{
+			Type:     audit.EventError,
+			Verified: s.Facts,
+			Claims:   s.Claims("", ""),
+			Result: audit.Result{
+				Code:   protocol.CodeInvalidRequest,
+				Detail: audit.DetailExecResultSuppressed + ": " + strconv.Itoa(n),
+			},
+		})
+	}
+	delete(b.orphans, sid)
 }
 
 // Shutdown ends each live grant with an expiry event and the reason

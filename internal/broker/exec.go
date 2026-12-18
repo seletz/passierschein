@@ -59,8 +59,17 @@ var programsWithoutStatement = map[string]bool{
 }
 
 // maxPendingExecs is the maximum number of deliveries of one session that
-// wait for their exec_result. A further delivery drops the oldest (G49).
+// wait for their exec_result. At the limit the broker rejects a further
+// request_exec; it never drops a delivery (D97).
 const maxPendingExecs = 64
+
+// maxExecResultErrors is the number of errors for an exec_result without
+// a delivery that the broker writes for one session (D96).
+const maxExecResultErrors = 10
+
+// tooManyWaitMessage is the answer to a request_exec while
+// maxPendingExecs deliveries of the session wait for their exec_result.
+const tooManyWaitMessage = "too many commands wait for their result"
 
 // valueInCommandMessage is the answer to a command that contains a value.
 // It never names the value.
@@ -172,6 +181,9 @@ func (b *Broker) admitExec(c *call, req *protocol.RequestExec) (*execCall, *prot
 		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeInvalidRequest,
 			"a delivery of the session with this ID waits for its exec_result"))
 	}
+	if b.execPendingCount(c.s.Facts.SessionID) >= maxPendingExecs {
+		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeInvalidRequest, tooManyWaitMessage))
+	}
 	x := &execCall{
 		req: req,
 		cmd: grant.Command{Program: program, Args: req.Args, Cwd: req.Cwd},
@@ -216,6 +228,14 @@ func (b *Broker) execPending(sid session.ID, id string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.execPendingLocked(sid, id)
+}
+
+// execPendingCount returns the number of deliveries of the session that
+// wait for their exec_result.
+func (b *Broker) execPendingCount(sid session.ID) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return len(b.execs[sid])
 }
 
 func (b *Broker) execPendingLocked(sid session.ID, id string) bool {
@@ -574,6 +594,10 @@ func (b *Broker) authorizeExec(ctx context.Context, c *call, x *execCall, canon 
 		return "", b.reject(c, audit.EventDenial, canon, protocol.Errorf(protocol.CodeInvalidRequest,
 			"a delivery of the session with this ID waits for its exec_result"))
 	}
+	if len(b.execs[c.s.Facts.SessionID]) >= maxPendingExecs {
+		// Parallel requests filled the list during the approval (D97).
+		return "", b.reject(c, audit.EventDenial, canon, protocol.Errorf(protocol.CodeInvalidRequest, tooManyWaitMessage))
+	}
 	for _, id := range order {
 		if e := b.record(b.event(c, audit.EventDelivery, groups[id], audit.Result{GrantID: id})); e != nil {
 			return "", e
@@ -628,11 +652,8 @@ func (b *Broker) keepExecLocked(c *call, x *execCall, canon []protocol.Reference
 	if _, ended := b.ended[sid]; ended {
 		return
 	}
-	list := b.execs[sid]
-	if len(list) >= maxPendingExecs {
-		list = list[1:]
-	}
-	b.execs[sid] = append(list, &execRecord{
+	// authorizeExec checked the limit under the same lock.
+	b.execs[sid] = append(b.execs[sid], &execRecord{
 		requestID: x.req.ID, claims: c.claims, refs: canon, command: c.command, grantID: grantID,
 	})
 }
@@ -667,8 +688,7 @@ func (b *Broker) ExecResult(_ context.Context, s session.Session, req *protocol.
 	rec := b.takeExecLocked(s.Facts.SessionID, req.RequestID)
 	b.mu.Unlock()
 	if rec == nil {
-		return nil, b.reject(c, audit.EventError, nil, protocol.Errorf(protocol.CodeInvalidRequest,
-			"no delivery of the session waits for this result"))
+		return nil, b.rejectOrphanResult(c)
 	}
 	ev := audit.Event{
 		Type:       audit.EventExecution,
@@ -698,6 +718,36 @@ func (b *Broker) ExecResult(_ context.Context, s session.Session, req *protocol.
 		return nil, e
 	}
 	return &protocol.ExecRecorded{ID: req.ID}, nil
+}
+
+// rejectOrphanResult answers an exec_result without a delivery. It writes
+// at most maxExecResultErrors errors for a session. The next one writes
+// one entry that names the limit; then it only counts (D96). The end of
+// the session writes the number.
+func (b *Broker) rejectOrphanResult(c *call) *protocol.Error {
+	const text = "no delivery of the session waits for this result"
+	sid := c.s.Facts.SessionID
+	b.mu.Lock()
+	_, ended := b.ended[sid]
+	n := 0
+	if !ended {
+		b.orphans[sid]++
+		n = b.orphans[sid]
+	}
+	b.mu.Unlock()
+	switch {
+	case ended:
+		return protocol.Errorf(protocol.CodeInvalidRequest, text)
+	case n <= maxExecResultErrors:
+		return b.reject(c, audit.EventError, nil, protocol.Errorf(protocol.CodeInvalidRequest, text))
+	case n == maxExecResultErrors+1:
+		if ae := b.record(b.event(c, audit.EventError, nil, audit.Result{
+			Code: protocol.CodeInvalidRequest, Detail: audit.DetailExecResultLimit,
+		})); ae != nil {
+			return ae
+		}
+	}
+	return protocol.Errorf(protocol.CodeInvalidRequest, "%s; the daemon does not write more of these errors to the audit log", text)
 }
 
 // commandOf returns the command of the request for the audit events (D65):
