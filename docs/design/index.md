@@ -84,7 +84,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | Familie | Bereich |
 |---|---|
 | UC | {{ ref("UC1") }}–{{ ref("UC25") }} |
-| D | {{ ref("D1") }}–{{ ref("D132") }} |
+| D | {{ ref("D1") }}–{{ ref("D139") }} |
 | F | {{ ref("F1") }}–{{ ref("F40") }} |
 | T | {{ ref("T1") }}–{{ ref("T90") }} |
 | G | {{ ref("G1") }}–{{ ref("G75") }} |

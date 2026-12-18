@@ -79,8 +79,8 @@ type Server struct {
 	clock clock.Clock
 	reg   *registry
 	// rejects limits the log lines for rejected nodes, also on the node of
-	// the approval.
-	rejects *rejectLog
+	// the approval, sessions those for the sessions of a VM.
+	rejects, sessions *logLimit
 	// helloTimeout limits the time for hello of a VM. A test can change it.
 	helloTimeout time.Duration
 	// deviceTimeouts limits a connection of a device. A test can change it.
@@ -113,11 +113,11 @@ func New(opts Options) (*Server, error) {
 		agent:          opts.Agent,
 		admin:          opts.Admin,
 		worlds:         opts.Worlds,
-		vms:            newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
 		log:            opts.Logger,
 		clock:          opts.Clock,
 		reg:            newRegistry(),
-		rejects:        newRejectLog(),
+		rejects:        newLogLimit(1),
+		sessions:       newLogLimit(sessionLogLines),
 		helloTimeout:   defaultHelloTimeout,
 		deviceTimeouts: deviceTimeouts{read: deviceReadTimeout, idle: deviceIdleTimeout},
 		readPeer:       readPeer,
@@ -129,6 +129,7 @@ func New(opts Options) (*Server, error) {
 	if s.clock == nil {
 		s.clock = clock.System{}
 	}
+	s.vms = newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData, s.clock)
 	return s, nil
 }
 
