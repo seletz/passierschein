@@ -17,7 +17,9 @@ beleg:
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):** Die App enthält einen eigenen Knoten des Tailnets. Das Mittel ist TailscaleKit aus `libtailscale`. Stefan hat das als Wunsch genannt, aber nicht entschieden (Frage A9).
+**Entscheidung (Annahme):** Die App enthält einen eigenen Knoten des Tailnets. Das Mittel ist TailscaleKit aus `libtailscale`. Die Annahme folgt der Tendenz von Stefan.
+
+**Stand der Antworten:** Stefan hat am 2026-12-18 zu Frage A9 „Die App von Tailscale auf dem Gerät“ gewählt. Zwei Minuten später schrieb er zu Frage A10, dass er tendenziell unabhängig von der App von Tailscale sein will. Die zweite Aussage passt zu seinem Wunsch in [Issue 197](https://github.com/seletz/passierschein/issues/197). Beide Antworten widersprechen sich. Stefan bestätigt den Weg noch.
 
 - Die App von Tailscale darf auf dem Gerät fehlen, aus sein oder in einem anderen Tailnet aktiv sein.
 - Der Knoten braucht kein VPN des Geräts. Er läuft im Prozess der App.

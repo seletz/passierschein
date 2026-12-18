@@ -1,0 +1,9 @@
+id: RI30
+zustand: eingeloest
+titel: Apple und jeder Betrachter des Sperrbildschirms lesen Welt oder Projekt und die Zahl der Anfragen
+bezug: '#207'
+schluessel: '#207/name-auf-dem-sperrbildschirm'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

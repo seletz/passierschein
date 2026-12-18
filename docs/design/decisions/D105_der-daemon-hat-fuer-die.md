@@ -17,7 +17,7 @@ beleg:
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):** Der Daemon betreibt für die Freigabe einen eigenen `tsnet`-Knoten. Er hängt in einem eigenen Tailnet des Eigentümers, in dem keine VM hängt (Frage A10).
+**Entscheidung (Annahme):** Der Daemon betreibt für die Freigabe einen eigenen `tsnet`-Knoten. Er hängt in einem eigenen Tailnet des Eigentümers, in dem keine VM hängt (Frage A10, noch ohne Wahl).
 
 - Der Knoten hat einen neutralen Namen, etwa `a38-freigabe`.
 - Der Listener bedient nur drei Dinge: Aufnahme, Abholen einer Anfrage, Entscheidung.

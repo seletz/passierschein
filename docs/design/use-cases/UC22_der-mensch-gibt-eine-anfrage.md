@@ -20,7 +20,7 @@ stufe: 6
 
 **Auslöser:** Ein Agent fragt Zugangsdaten an. Der Mensch sitzt nicht am Mac.
 
-**Vorbedingung:** Der Mac ist wach. Mindestens ein Gerät ist aufgenommen ({{ ref("UC21") }}). Jedes Zugangsdatum des Bündels liegt in einer Umgebung, die ein Gerät freigibt ({{ ref("D115") }}).
+**Vorbedingung:** Der Mac ist wach. Mindestens ein Gerät ist aufgenommen ({{ ref("UC21") }}). Die Umgebung des Bündels spielt keine Rolle ({{ ref("D115") }}).
 
 ```mermaid
 sequenceDiagram
@@ -36,9 +36,9 @@ sequenceDiagram
     Note over D: Audit: Anfrage, Bündel
     D->>D: Popup am Mac zeigen
     Note over D: Mac gesperrt: sofort<br/>sonst nach 20 s ohne Antwort
-    D-)P: fester Text ohne Namen,<br/>gültig bis zur Frist
+    D-)P: fester Text, Zahl, Welt oder Projekt,<br/>gültig bis zur Frist
     P-)G: Mitteilung
-    G-->>H: „Eine Anfrage wartet.“
+    G-->>H: „Eine Anfrage wartet.“<br/>beispielprojekt
     H->>G: öffnet die App
     G->>G: eigenen Knoten neu starten
     G->>D: Anfrage abholen (Tailnet),<br/>Signatur ohne Biometrie
@@ -61,7 +61,7 @@ sequenceDiagram
 
 1. Der Agent fragt an. Der Daemon prüft und bündelt wie in {{ ref("UC1") }} oder {{ ref("UC17") }}.
 2. Der Daemon zeigt das Popup am Mac. Er sendet die Mitteilung sofort, wenn der Mac gesperrt ist, sonst nach 20 Sekunden ohne Antwort ({{ ref("D112") }}).
-3. Die Mitteilung nennt keinen Namen ({{ ref("D111") }}). Der Mensch tippt sie an. Die App öffnet sich.
+3. Die Mitteilung nennt die Zahl der wartenden Anfragen und Welt oder Projekt ({{ ref("D111") }}, {{ ref("D135") }}). Der Mensch tippt sie an. Die App öffnet sich.
 4. Die App startet ihren Knoten neu ({{ ref("D122") }}). Sie holt die Anfrage beim Daemon ab und weist sich mit dem Schlüssel ohne Biometrie aus ({{ ref("D123") }}). Sie prüft die Signatur des Daemons ({{ ref("D107") }}).
 5. Die App zeigt eine Karte: oben die geprüften Fakten, darunter die Angaben des Agents, am Ende die Auswahl ({{ ref("D4") }}, {{ ref("D129") }}). Kein Häkchen ist gesetzt.
 6. Der Mensch wählt die Zugangsdaten und bei Bedarf eine kürzere Laufzeit aus. Er hält „Freigeben“ eine Sekunde ({{ ref("D127") }}). Er bestätigt einmal mit Face ID oder Touch ID ({{ ref("D106") }}).
@@ -73,7 +73,7 @@ sequenceDiagram
 - Der Mensch lehnt ab: {{ ref("UC23") }}.
 - Der Mac hat schon entschieden: Die App zeigt „Schon entschieden“. Sie sendet nichts.
 - Die Frist ist abgelaufen: Der Agent erhält `timeout`. Die App zeigt „Abgelaufen“ ({{ ref("D113") }}).
-- Ein Zugangsdatum liegt außerhalb der Umgebungen des Geräts: Nur das Popup am Mac erscheint. Der Daemon sendet keine Mitteilung ({{ ref("D115") }}).
+- Das Bündel enthält test oder prod: Die Karte hebt die Umgebung hervor und zeigt das ganze Kommando. Bei prod gilt die Freigabe nur für dieses Kommando, ohne Wahl der Laufzeit ({{ ref("D136") }}).
 - Die Mitteilung kommt nicht an: Der Mensch öffnet die App selbst. Sonst läuft die Frist ab.
 - Die Signatur des Daemons ist ungültig: Die App zeigt keine Fakten und keinen Knopf zum Freigeben.
 - Der Daemon lehnt die Entscheidung ab: Die Anfrage wartet weiter bis zu ihrer Frist.

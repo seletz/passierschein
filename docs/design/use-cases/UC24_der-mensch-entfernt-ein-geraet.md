@@ -61,7 +61,7 @@ sequenceDiagram
     participant T as a38 tui
     H->>K: Knoten der App entfernen<br/>(von einem anderen Rechner)
     G--xD: keine Verbindung mehr
-    Note over G: Mitteilung nennt keinen Namen
+    Note over G: Mitteilung zeigt weiter<br/>Zahl und Welt oder Projekt
     H->>T: später am Mac: Gerät entfernen
     T->>D: Entfernen über den Admin-Socket
     Note over D: Audit: Gerät entfernt, Widerruf
@@ -76,6 +76,7 @@ sequenceDiagram
 
 - Der Dieb kennt den Gerätecode: Er richtet eine eigene Biometrie ein. Der Schlüssel wird dadurch ungültig ({{ ref("D106") }}, Annahme bis zum Test am Gerät: {{ ref("G72") }}).
 - Der Mensch wechselt das Gerät: Der Schlüssel zieht nicht um. Er nimmt das neue Gerät auf ({{ ref("UC21") }}) und entfernt das alte.
+- Das verlorene Gerät erhält bis zum Entfernen am Mac weiter Mitteilungen. Der Sperrbildschirm zeigt Zahl und Welt oder Projekt ({{ ref("RI30") }}).
 - Das letzte Gerät ist entfernt: Der Daemon sendet keine Mitteilungen mehr. Es gilt wieder die Frist ohne Gerät ({{ ref("D113") }}).
 
 **Ergebnis:** Das Gerät gibt nichts mehr frei. Ein schon ausgelieferter Wert bleibt beim Agent ({{ ref("RI11") }}).

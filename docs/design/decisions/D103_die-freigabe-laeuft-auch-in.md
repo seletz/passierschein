@@ -10,14 +10,14 @@ headless: true
 status: gueltig
 use_cases: [UC22, UC25]
 beleg:
-  notiz: zu bestätigen durch Stefan
-  annahme: true
+  wer: Stefan
+  datum: '2026-12-18'
 ---
 # D103 — Die Freigabe läuft auch in der App auf iOS und iPadOS, der Daemon bleibt auf macOS
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):** Passierschein hat drei Zielplattformen mit festen Rollen (Frage A2):
+**Entscheidung:** Passierschein hat drei Zielplattformen mit festen Rollen:
 
 | Plattform | Rolle |
 |---|---|
@@ -25,13 +25,8 @@ beleg:
 | iOS und iPadOS | nur die App für die Freigabe auf dem Gerät |
 | Linux | nur der Client `a38 mcp` |
 
-**Diese Entscheidung würde {{ ref("D53") }} ersetzen.** {{ ref("D53") }} legt Daemon und Freigabe-App auf macOS fest. {{ ref("D53") }} bleibt gültig, bis Stefan die Ersetzung bestätigt. Aus {{ ref("D53") }} gelten dann weiter: Der Daemon läuft nur auf macOS. Linux startet `a38 serve` nur mit dem Fake-Backend.
-
-**Optionen:**
-
-- **Ja, nur für die App (Vorschlag).**
-- Nein: Dann bleibt nur die installierte Web-App, die der Daemon ausliefert ({{ ref("D102") }}).
+**Verhältnis zu {{ ref("D53") }}:** Die Entscheidung öffnet {{ ref("D53") }} in genau einem Punkt: Die Freigabe läuft auch in der App auf dem Gerät. Der Rest von {{ ref("D53") }} gilt weiter. Der Daemon läuft nur auf macOS. Linux startet `a38 serve` nur mit dem Fake-Backend.
 
 **Grenze:** Diese Entscheidung sagt nichts über einen Daemon unter Linux. Das prüft ein eigener Spike ({{ ref("G70") }}).
 
-**Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Was sich im Design ändert“.
+**Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Was sich im Design ändert“. Antwort von Stefan am 2026-12-18 auf der Entscheidungsseite, Frage A2.
