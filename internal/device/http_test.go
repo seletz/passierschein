@@ -2,7 +2,7 @@ package device
 
 import (
 	"bytes"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -43,7 +43,7 @@ func TestHandlerRejects(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			h := Handler(d, func(*http.Request) (Node, bool) { return Node{ID: tt.node}, !tt.refused },
-				slog.New(slog.NewTextHandler(&logs, nil)))
+				func(n Node, reason error) { fmt.Fprintln(&logs, n.ID, reason) })
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body)))
 			if w.Code != tt.status || !strings.Contains(w.Body.String(), `"`+tt.code+`"`) {
