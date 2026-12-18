@@ -1,0 +1,9 @@
+id: D111
+zustand: eingeloest
+titel: Die Mitteilung hat einen festen Text ohne Namen, Zahl und Kennung
+bezug: '#207'
+schluessel: '#207/text-der-mitteilung'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

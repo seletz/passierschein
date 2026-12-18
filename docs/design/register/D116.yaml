@@ -1,0 +1,9 @@
+id: D116
+zustand: eingeloest
+titel: Die App kommt aus Xcode für den Test und danach Ad hoc auf das Gerät, mit dem Konto der Developer ID
+bezug: '#207'
+schluessel: '#207/verteilung'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

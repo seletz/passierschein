@@ -1,0 +1,9 @@
+id: T69
+zustand: eingeloest
+titel: Eine Entscheidung mit verändertem Hash der Anzeige oder veränderten Bytes scheitert
+bezug: '#207'
+schluessel: '#207/veraenderter-hash'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

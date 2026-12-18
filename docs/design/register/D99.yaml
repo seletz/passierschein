@@ -1,0 +1,9 @@
+id: D99
+zustand: eingeloest
+titel: Die App auf dem Gerät und der Daemon hängen für die Freigabe in genau einem Tailnet, nicht in jeder Welt
+bezug: '#207'
+schluessel: '#207/ein-tailnet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
