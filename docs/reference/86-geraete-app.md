@@ -138,6 +138,8 @@ Die App meldet sich noch nicht für Mitteilungen an. Sie fragt nicht nach der Er
 
 Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**`, an der Seite „Protokoll des Geräts“ und von Hand.
 Er führt `device-app:check` und `device-app:test` auf dem Runner `xcode-27` aus.
+Unit-Tests, iPhone und iPad haben je einen eigenen Job.
+Läuft die Steuerung des Simulators in ein Zeitlimit, wiederholt `device-app:test` nur diesen Test einmal und meldet das. Eine verletzte Erwartung wiederholt es nie.
 Er hat kein Secret, signiert nichts und lädt nichts hoch.
 Die Tests mit eigenem Knoten laufen nur lokal. Sie brauchen einen Bau von TailscaleKit aus dem Quelltext.
 Einzelheiten stehen unter [CI](55-ci.md).

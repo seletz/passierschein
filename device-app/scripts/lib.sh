@@ -26,6 +26,21 @@ xcode() {
   return "$code"
 }
 
+# simulator_faults <log>: prints <target>/<class>/<test> of each failed UI test
+# if every error in the log is a fault of the simulator control. It fails if
+# one error is something else, for example an assertion or a crash, so a
+# finding about the app is never a reason to run a test again.
+simulator_faults() {
+  local errors other
+  errors=$(grep -E "error: " "$1" || true)
+  [ -n "$errors" ] || return 1
+  other=$(grep -vE "error: -\[[A-Za-z]+\.[A-Za-z]+ [A-Za-z]+\] : (Failed to terminate |Failed to get matching snapshots?: Timed out while evaluating UI query)" <<<"$errors" || true)
+  [ -z "$other" ] || return 1
+  # A test without an error line, for example after a crash.
+  [ "$(grep -cE "^Test Case .* failed \(" "$1")" = "$(sed -nE 's/.*error: -\[([^]]+)\].*/\1/p' <<<"$errors" | sort -u | grep -c .)" ] || return 1
+  sed -nE 's/.*error: -\[([A-Za-z]+)\.([A-Za-z]+) ([A-Za-z]+)\].*/\1\/\2\/\3/p' <<<"$errors" | sort -u
+}
+
 # simulator <iphone|ipad>: prints the UDID of the own simulator of these
 # tasks and makes it if it does not exist.
 simulator() {
