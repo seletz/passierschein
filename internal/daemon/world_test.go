@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/client"
+	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
@@ -180,7 +181,7 @@ func fileWorld(t *testing.T, broker *fakeBroker, w World) (r *running, path stri
 	}
 	return startServer(t, cfg, broker, func(s *Server) {
 		s.worlds = []World{w}
-		s.vms = newAdmission(cfg.Worlds, path, data)
+		s.vms = newAdmission(cfg.Worlds, path, data, clock.System{})
 	}), path
 }
 
@@ -192,7 +193,7 @@ func TestWorldRejectsAdmin(t *testing.T) {
 	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
 	broker := newFakeBroker()
 	r, file := fileWorld(t, broker, w)
-	if !r.srv.vms.wait("welt-a", PeerNode{NodeID: "nBeispiel2CNTRL", Tags: []string{"tag:agent"}}, time.Now()) {
+	if r.srv.vms.wait("welt-a", PeerNode{NodeID: "nBeispiel2CNTRL", Tags: []string{"tag:agent"}}) != nil {
 		t.Fatal("the second VM does not wait")
 	}
 	admit := protocol.VMChange{ID: "a6", Action: protocol.VMAdmit, World: "welt-a", NodeID: "nBeispiel2CNTRL", Name: "vm-neu", Project: "beispielprojekt"}
@@ -206,6 +207,7 @@ func TestWorldRejectsAdmin(t *testing.T) {
 		&protocol.VMsList{ID: "a5"}, &admit,
 		&protocol.VMChange{ID: "a7", Action: protocol.VMUpdate, World: "welt-a", NodeID: "nBeispiel1CNTRL", Name: "anderer-name", Project: "beispielprojekt"},
 		&protocol.VMChange{ID: "a8", Action: protocol.VMRemove, World: "welt-a", NodeID: "nBeispiel1CNTRL"},
+		&protocol.VMChange{ID: "a9", Action: protocol.VMDiscard, World: "welt-a", NodeID: "nBeispiel2CNTRL"},
 	} {
 		for _, hello := range []bool{false, true} {
 			nc, err := net.Dial("unix", path)
@@ -252,7 +254,7 @@ func TestWorldRejectsAdmin(t *testing.T) {
 func TestVMConnectionLimit(t *testing.T) {
 	cfg := worldConfig(t)
 	cfg.Worlds[0].VMs = append(cfg.Worlds[0].VMs, config.VM{NodeID: "nBeispiel2CNTRL", Name: "vm-zwei", Project: "beispielprojekt"})
-	a := newAdmission(cfg.Worlds, "", nil)
+	a := newAdmission(cfg.Worlds, "", nil, clock.System{})
 	key := vmKey{"welt-a", "nBeispiel1CNTRL"}
 	var leave func()
 	for i := range maxVMConns {
@@ -346,15 +348,17 @@ func TestWorldStatusAndStop(t *testing.T) {
 // D91 (point 5), D87: the waiting VMs have a limit, a repeated attempt
 // counts one time, and the claimed name has no control character.
 func TestWaitingVMs(t *testing.T) {
-	a := newAdmission(worldConfig(t).Worlds, "", nil)
 	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	clk := clock.NewFake(now)
+	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
 	for i := range maxWaiting + 3 {
 		node := PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm\x1b[2J-neu\n", Tags: []string{"tag:agent"}}
 		for range 2 {
-			if got, want := a.wait("welt-a", node, now.Add(time.Duration(i)*time.Minute)), i < maxWaiting; got != want {
+			if got, want := a.wait("welt-a", node) == nil, i < maxWaiting; got != want {
 				t.Fatalf("wait(%d) = %v, want %v", i, got, want)
 			}
 		}
+		clk.Advance(time.Minute)
 	}
 	got := a.list()
 	if len(got) != 2 || len(got[0].Waiting) != maxWaiting || len(got[1].Waiting) != 0 {
@@ -611,5 +615,102 @@ func TestWorldSessionLog(t *testing.T) {
 		if n := strings.Count(buf.String(), text); n != sessionLogLines+sessions {
 			t.Errorf("%d lines %q, want %d of the VM and %d local ones", n, text, sessionLogLines, sessions)
 		}
+	}
+}
+
+// nodeOf returns a waiting node of the test.
+func nodeOf(i int) PeerNode {
+	return PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm-neu", Tags: []string{"tag:agent"}}
+}
+
+// D139: an attempt does not wait forever. Old attempts do not block the
+// admission of a new VM.
+func TestWaitingVMExpires(t *testing.T) {
+	clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
+	for i := range maxWaiting {
+		if err := a.wait("welt-a", nodeOf(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clk.Advance(waitPeriod - time.Second)
+	// A new attempt of a waiting VM does not extend its time.
+	if err := a.wait("welt-a", nodeOf(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.wait("welt-a", nodeOf(99)); !errors.Is(err, errWaitingFull) {
+		t.Fatalf("before the end: error = %v, want errWaitingFull", err)
+	}
+	clk.Advance(time.Second)
+	if n := len(a.list()[0].Waiting); n != 0 {
+		t.Errorf("%d VMs wait after %s", n, waitPeriod)
+	}
+	admit := &protocol.VMChange{Action: protocol.VMAdmit, World: "welt-a", NodeID: "nBeispiel0CNTRL", Name: "vm", Project: "beispielprojekt"}
+	a.path = "unused"
+	if _, perr := a.change(admit); perr == nil || perr.Code != protocol.CodeNotFound {
+		t.Errorf("admission of an expired attempt: %v, want not_found", perr)
+	}
+	if err := a.wait("welt-a", nodeOf(99)); err != nil {
+		t.Errorf("after the end: %v", err)
+	}
+}
+
+// D139: a discarded VM frees its place, stays visible as rejected and does
+// not wait again before the end of the period.
+func TestDiscardVM(t *testing.T) {
+	start := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	clk := clock.NewFake(start)
+	// The discard needs no configuration file.
+	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
+	for i := range maxWaiting {
+		if err := a.wait("welt-a", nodeOf(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	discard := func(world string, i int) *protocol.Error {
+		_, perr := a.change(&protocol.VMChange{Action: protocol.VMDiscard, World: world, NodeID: nodeOf(i).NodeID})
+		return perr
+	}
+	for name, perr := range map[string]*protocol.Error{"other world": discard("welt-b", 3), "unknown VM": discard("welt-a", 99)} {
+		if perr == nil || perr.Code != protocol.CodeNotFound {
+			t.Errorf("%s: %v, want not_found", name, perr)
+		}
+	}
+	if perr := discard("welt-a", 3); perr != nil {
+		t.Fatal(perr)
+	}
+	w := a.list()[0]
+	want := []protocol.RejectedVM{{NodeID: "nBeispiel3CNTRL", ClaimedName: "vm-neu", Tags: []string{"tag:agent"}, Until: start.Add(rejectPeriod)}}
+	if len(w.Waiting) != maxWaiting-1 || !reflect.DeepEqual(w.Rejected, want) {
+		t.Errorf("waiting %d, rejected %+v", len(w.Waiting), w.Rejected)
+	}
+	if err := a.wait("welt-a", nodeOf(3)); !errors.Is(err, errDiscarded) {
+		t.Errorf("new attempt: error = %v, want errDiscarded", err)
+	}
+	if err := a.wait("welt-b", nodeOf(3)); err != nil {
+		t.Errorf("the same node ID in another world: %v", err)
+	}
+	if err := a.wait("welt-a", nodeOf(99)); err != nil {
+		t.Errorf("the place is not free: %v", err)
+	}
+	clk.Advance(rejectPeriod)
+	if n := len(a.list()[0].Rejected); n != 0 {
+		t.Errorf("%d rejected VMs after the period", n)
+	}
+	if err := a.wait("welt-a", nodeOf(3)); err != nil {
+		t.Errorf("after the period: %v", err)
+	}
+
+	// The memory has a limit. The oldest rejection goes first.
+	for i := range maxRejected + 2 {
+		if err := a.wait("welt-b", nodeOf(100+i)); err != nil {
+			t.Fatal(err)
+		}
+		if perr := discard("welt-b", 100+i); perr != nil {
+			t.Fatal(perr)
+		}
+	}
+	if r := a.list()[1].Rejected; len(r) != maxRejected || r[0].NodeID != "nBeispiel102CNTRL" {
+		t.Errorf("%d rejected VMs, the first is %s", len(r), r[0].NodeID)
 	}
 }

@@ -86,8 +86,8 @@ func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 			answer = "the VM has too many connections; end other sessions in the VM"
 		default:
 			reason = "the VM is not admitted in this world; it waits for the admission"
-			if !s.vms.wait(key.world, node, s.clock.Now()) {
-				reason = "the VM is not admitted in this world, and too many VMs wait"
+			if err := s.vms.wait(key.world, node); err != nil {
+				reason = err.Error()
 			}
 		}
 	}

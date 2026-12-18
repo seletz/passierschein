@@ -95,7 +95,6 @@ func New(opts Options) (*Server, error) {
 		agent:        opts.Agent,
 		admin:        opts.Admin,
 		worlds:       opts.Worlds,
-		vms:          newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
 		log:          opts.Logger,
 		clock:        opts.Clock,
 		reg:          newRegistry(),
@@ -111,6 +110,7 @@ func New(opts Options) (*Server, error) {
 	if s.clock == nil {
 		s.clock = clock.System{}
 	}
+	s.vms = newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData, s.clock)
 	return s, nil
 }
 
