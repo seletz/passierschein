@@ -567,7 +567,8 @@ func TestDeviceKeepsRulesOfEnvironment(t *testing.T) {
 }
 
 // T76 (steps 5, 7 and 8), D115, D136: what the daemon refuses before the
-// approval reaches neither the Mac nor a device.
+// approval reaches neither the Mac nor a device. So each request on a device
+// has a project (D28).
 func TestDeviceSeesNoRefusedRequest(t *testing.T) {
 	prod := func(h *deviceHarness) protocol.Code {
 		return h.exec(sess("s-1", "beispielprojekt"), execReq(h.t, "/usr/bin/psql", nil, "PGPASSWORD", refProd)).code()
@@ -584,6 +585,9 @@ func TestDeviceSeesNoRefusedRequest(t *testing.T) {
 		"request_credentials for test": {"", func(h *deviceHarness) protocol.Code {
 			return h.do(sess("s-1", "beispielprojekt"), refTest).code()
 		}, protocol.CodeExecRequired},
+		"a directory without a project": {"", func(h *deviceHarness) protocol.Code {
+			return h.do(sess("s-1", ""), refPass).code()
+		}, protocol.CodeNotAllowed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			phone := devicetest.New(t, "nA")
