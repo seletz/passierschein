@@ -25,6 +25,8 @@ type Options struct {
 	Key *ecdsa.PrivateKey
 	// Devices lists the confirmed devices of the configuration.
 	Devices []config.Device
+	// Environments lists the environments that a device may approve (D115).
+	Environments []config.Environment
 	// Store keeps the list of the devices.
 	Store Store
 	// UI shows the enrolment on the Mac. Without it, no device enrols.
@@ -58,8 +60,10 @@ type Desk struct {
 	url       func(context.Context) string
 	record    func(audit.Event) error
 	endGrants func(string) int
-	clock     clock.Clock
-	log       *slog.Logger
+	// environments never changes.
+	environments []config.Environment
+	clock        clock.Clock
+	log          *slog.Logger
 
 	// enrolling is locked while an enrolment runs.
 	enrolling sync.Mutex
@@ -67,6 +71,10 @@ type Desk struct {
 	mu      sync.Mutex
 	devices []config.Device
 	window  *window
+	// ticket is the request that waits, or the last one.
+	ticket     *Ticket
+	challenges []challenge
+	rejections map[string]rejection
 }
 
 // New returns a desk.
@@ -79,7 +87,8 @@ func New(opts Options) (*Desk, error) {
 		return nil, err
 	}
 	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, url: opts.URL,
-		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices)}
+		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices),
+		environments: slices.Clone(opts.Environments), rejections: map[string]rejection{}}
 	if d.clock == nil {
 		d.clock = clock.System{}
 	}
@@ -94,15 +103,4 @@ func (d *Desk) Listed(nodeID string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return slices.ContainsFunc(d.devices, func(c config.Device) bool { return c.NodeID == nodeID })
-}
-
-// Challenge returns a fresh random value for a fetch.
-func (d *Desk) Challenge(nodeID string) (Challenge, error) { return Challenge{}, ErrUnavailable }
-
-// Pending returns the waiting request, signed for the device of the node.
-func (d *Desk) Pending(nodeID string, s Signed) (Signed, error) { return Signed{}, ErrUnavailable }
-
-// Decide checks a signed decision for the request.
-func (d *Desk) Decide(nodeID, requestID string, s Signed) (Result, error) {
-	return Result{}, ErrUnavailable
 }

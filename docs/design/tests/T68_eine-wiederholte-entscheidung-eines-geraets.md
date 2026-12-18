@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 7
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F35, D107]
 ---
 # T68 — Eine wiederholte Entscheidung eines Geräts scheitert

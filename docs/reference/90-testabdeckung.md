@@ -118,12 +118,19 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
-| {{ ref("T71") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`; `daemon`: `TestDeviceNodeRejectsPeer`; `device`: `TestHandlerRejects`, `TestEnrolment` (unbestätigtes Gerät) | Issue 223; die Entscheidung eines anderen Geräts fehlt |
+| {{ ref("T67") }} | teilweise | `device`: `TestDecideApproval`, `TestDecideCommand`, `TestDecideRejects`, `TestDecideChangedBytes` | Issue 223; die Prüfung im Daemon. Grant und Antwort an den Agent fehlen. |
+| {{ ref("T68") }} | umgesetzt | `device`: `TestDecideReplay` | Issue 223 |
+| {{ ref("T69") }} | umgesetzt | `device`: `TestDecideRejects`, `TestDecideChangedBytes`, `TestDecideUnknownField` | Issue 223 |
+| {{ ref("T70") }} | umgesetzt | `device`: `TestDecideOtherRequest` | Issue 223; es wartet höchstens eine Anfrage ({{ ref("D30") }}) |
+| {{ ref("T71") }} | umgesetzt | `cmd/a38`: `TestServeDeviceNode`; `daemon`: `TestDeviceNodeRejectsPeer`; `device`: `TestHandlerRejects`, `TestEnrolment` (4), `TestDecideOtherDevice` (1, 5, 6) | Issue 223 |
+| {{ ref("T72") }} | teilweise | `device`: `TestDecideRejects` (1, 3), `TestDecideAfterDeadline` (2), `TestOfferBeforeItsExpiry`, `TestPassed` | Issue 223; die Antwort an den Agent und Schritt 5 fehlen. Den Schlaf des Mac stellt kein Test nach. |
 | {{ ref("T75") }} | umgesetzt | `device`: `TestEnrolment` (Schritte 7, 10), `TestEnrolmentNeedsTouchIDToOpen` (1), `TestEnrolRejects` (2, 3, 8, 9), `TestEnrolOnce` (4), `TestEnrolExpires` (5), `TestEnrolmentNeedsTouchIDToConfirm` (6), `TestEnrolmentFailsClosed`; `daemon`: `TestDeviceEnrolOverAdminSocket` (1); `cmd/a38`: `TestServeEnrolment` (7, über einen Knoten im Testprozess) | Issue 223; Touch ID ist ein Aufruf des Tests. Abweichung in Schritt 3: Ein falscher HMAC schließt das Fenster nicht ({{ ref("G82") }}). |
-| {{ ref("T76") }} | teilweise | `config`: `TestDeviceApprovalRejects` | Issue 223; nur Schritt 5 |
+| {{ ref("T76") }} | teilweise | `config`: `TestDeviceApprovalRejects` (5); `device`: `TestOpenEnvironments` (1 bis 4) | Issue 223; der Weg über den Agent fehlt |
 | {{ ref("T77") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`, `TestServeWithoutDeviceNode`; `daemon`: `TestDeviceNodeHasNoOtherProtocol`, `TestDeviceNodeLimits`, `TestDeviceNodeTimeouts`; `device`: `TestHandlerRejects`; `config`: `TestDeviceApprovalAbsent` | Issue 223; Schritt 5 fehlt |
-| {{ ref("T80") }} | teilweise | `device`: `TestRemove`; `daemon`: `TestDeviceCommands`; `cmd/a38`: `TestServeEnrolment` | Issue 223; Entfernen ohne Neustart. Grants, Entscheidung und Mitteilung fehlen. |
+| {{ ref("T79") }} | teilweise | `device`: `TestDecideDeny` (1, 2, 4), `TestHandlerDecision` | Issue 223; die Antwort an den Agent fehlt |
+| {{ ref("T80") }} | teilweise | `device`: `TestRemove`, `TestDecideRemovedDevice`; `daemon`: `TestDeviceCommands`; `cmd/a38`: `TestServeEnrolment` | Issue 223; Entfernen ohne Neustart. Grants und Mitteilung fehlen. |
 | {{ ref("T82") }} | umgesetzt | `device`: `TestCheckStart` (Schritte 2 bis 4); `cmd/a38`: `TestServeEnrolment` (1, 2 und 4) | Issue 223; kein Test öffnet das echte Backend. Schritt 3 prüft nur die Startprüfung. |
+| {{ ref("T86") }} | umgesetzt | `device`: `TestPendingNeedsSignature` (1 bis 3), `TestDecideDeny` (4) | Issue 223 |
 | {{ ref("T87") }} | teilweise | `device`: `TestEnrolment`, `TestEnrolExpires`, `TestEnrolmentLog`, `TestEnrolRejects`, `TestHandlerHidesWindow`; `cmd/a38`: `TestServeEnrolment` | Issue 223; nur die Seite des Daemons. Beitritt und Zustand der App (Schritte 3 und 5) gehören zu Issue 224. |
 
 ## Was die Lücken bedeuten

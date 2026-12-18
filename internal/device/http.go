@@ -17,6 +17,8 @@ const (
 	codeInvalid     = "invalid_request"
 	codeNotFound    = "not_found"
 	codeUnavailable = "unavailable"
+	codeDecided     = "decided"
+	codeExpired     = "expired"
 )
 
 // Identify returns the node that sends the request. It returns false if the
@@ -141,6 +143,10 @@ func codeOf(err error) (int, string) {
 	switch {
 	case errors.Is(err, ErrFormat):
 		return http.StatusBadRequest, codeInvalid
+	case errors.Is(err, ErrDecided):
+		return http.StatusConflict, codeDecided
+	case errors.Is(err, ErrExpired):
+		return http.StatusConflict, codeExpired
 	case errors.Is(err, ErrUnavailable):
 		return http.StatusServiceUnavailable, codeUnavailable
 	}

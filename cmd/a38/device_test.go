@@ -144,7 +144,7 @@ func TestServeDeviceNode(t *testing.T) {
 	log := serveInTest(t, s.config, s.fakeFile)
 	address := s.address(t)
 
-	if status, body := callNode(t, phone, address, "/v1/challenge"); status != http.StatusServiceUnavailable {
+	if status, body := callNode(t, phone, address, "/v1/challenge"); status != http.StatusOK {
 		t.Errorf("device: %d %s", status, body)
 	}
 	if status, body := callNode(t, phone, address, "/v1/grants"); status != http.StatusNotFound {
