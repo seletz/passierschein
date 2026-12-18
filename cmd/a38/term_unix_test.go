@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin || linux
 
 package main
 
@@ -9,49 +9,18 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/unix"
 
 	"github.com/seletz/passierschein/internal/token"
 )
 
-// openPTY opens a pseudo terminal: the controller side (the "keyboard"
-// and the screen) and the terminal side (the stdin of the command).
-func openPTY(t *testing.T) (controller, term *os.File) {
-	t.Helper()
-	fd, err := unix.Open("/dev/ptmx", unix.O_RDWR|unix.O_NOCTTY|unix.O_CLOEXEC, 0)
-	if err != nil {
-		t.Skipf("no pseudo terminal: %v", err)
-	}
-	controller = os.NewFile(uintptr(fd), "ptmx")
-	t.Cleanup(func() { _ = controller.Close() })
-	if err := unix.IoctlSetInt(fd, unix.TIOCPTYGRANT, 0); err != nil {
-		t.Fatal(err)
-	}
-	if err := unix.IoctlSetInt(fd, unix.TIOCPTYUNLK, 0); err != nil {
-		t.Fatal(err)
-	}
-	var name [128]byte
-	//nolint:staticcheck // x/sys/unix has no wrapper for TIOCPTYGNAME on darwin; test code only.
-	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), uintptr(unix.TIOCPTYGNAME), uintptr(unsafe.Pointer(&name[0]))); errno != 0 {
-		t.Fatal(errno)
-	}
-	path := string(name[:bytes.IndexByte(name[:], 0)])
-	term, err = os.OpenFile(path, os.O_RDWR|unix.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = term.Close() })
-	return controller, term
-}
-
 func TestReadSecretLineWithoutEcho(t *testing.T) {
 	// Issue 59: "a38 config onepassword-token set" reads the token from the terminal without
 	// echo and restores the terminal. The real terminal of the human is
 	// part of the practice test.
 	controller, term := openPTY(t)
-	before, err := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+	before, err := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +43,7 @@ func TestReadSecretLineWithoutEcho(t *testing.T) {
 	// Wait until the echo is off, then type.
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		st, err := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+		st, err := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +71,7 @@ func TestReadSecretLineWithoutEcho(t *testing.T) {
 		t.Fatalf("line of length %d, %v; want length %d", len(r.line), r.err, len(secret))
 	}
 
-	after, err := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+	after, err := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +127,7 @@ func TestReadSecretLineCancel(t *testing.T) {
 			}()
 			deadline := time.Now().Add(5 * time.Second)
 			for {
-				st, _ := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+				st, _ := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 				if st != nil && st.Lflag&unix.ECHO == 0 {
 					break
 				}
@@ -178,7 +147,7 @@ func TestReadSecretLineCancel(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("readSecretLine does not return")
 			}
-			st, err := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+			st, err := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 			if err != nil || st.Lflag&unix.ECHO == 0 {
 				t.Errorf("the echo stays off (%v)", err)
 			}
@@ -219,7 +188,7 @@ func TestTokenSetFromPseudoTerminal(t *testing.T) {
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		st, _ := unix.IoctlGetTermios(int(term.Fd()), unix.TIOCGETA)
+		st, _ := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
 		if st != nil && st.Lflag&unix.ECHO == 0 {
 			break
 		}
@@ -247,4 +216,51 @@ func TestTokenSetFromPseudoTerminal(t *testing.T) {
 	}
 	noToken(t, stdout.String(), stderr.String())
 	noDerived(t, stdout.String(), stderr.String())
+}
+
+// T53 (step 1), D86: from a terminal, "a38 world join" reads the key
+// without echo.
+func TestWorldJoinFromPseudoTerminal(t *testing.T) {
+	s := newWorldSetup(t, worldKey)
+	controller, term := openPTY(t)
+	oldStdin := os.Stdin
+	os.Stdin = term
+	t.Cleanup(func() { os.Stdin = oldStdin })
+	var stdout, stderr bytes.Buffer
+	done := make(chan int, 1)
+	go func() {
+		done <- runWorld([]string{"join", "welt-a", "--config", s.config}, &stdout, &stderr)
+	}()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		st, _ := unix.IoctlGetTermios(int(term.Fd()), ioctlGetTermios)
+		if st != nil && st.Lflag&unix.ECHO == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the echo is still on")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if _, err := controller.Write([]byte(worldKey + "\r")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-done:
+		if code != exitOK {
+			t.Fatalf("exit code %d: %s", code, stderr.String())
+		}
+	case <-time.After(60 * time.Second):
+		t.Fatal("the join does not return")
+	}
+	s.wantNoKey(t, worldKey, stdout.String(), stderr.String())
+	// The echo is on again: the first text on the screen is the sentinel.
+	if _, err := term.WriteString("SENTINEL\n"); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 4096)
+	n, err := controller.Read(buf)
+	if err != nil || strings.Contains(string(buf[:n]), worldKey) || !strings.Contains(string(buf[:n]), "SENTINEL") {
+		t.Errorf("screen = %d bytes, %v; want only the sentinel", n, err)
+	}
 }

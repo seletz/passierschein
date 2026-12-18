@@ -1,0 +1,103 @@
+package tailnet_test
+
+import (
+	"io"
+	"net"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/tailnet"
+	"github.com/seletz/passierschein/internal/tailnet/tailnettest"
+)
+
+// joined joins a world and returns its node, not started.
+func joined(t *testing.T, tn *tailnettest.Tailnet, port int) *tailnet.Node {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "worlds", "welt-a")
+	if _, err := tailnet.Join(tailnettest.Context(t), joinOptions(tn, dir, joinKey)); err != nil {
+		t.Fatal(err)
+	}
+	n := tailnet.New(tailnet.Options{World: "welt-a", Dir: dir, Port: port, ControlURL: tn.URL})
+	t.Cleanup(func() { _ = n.Close() })
+	return n
+}
+
+// waitState waits until the node has the state.
+func waitState(t *testing.T, n *tailnet.Node, want string) protocol.WorldStatus {
+	t.Helper()
+	ctx := tailnettest.Context(t)
+	for {
+		st := n.Status(ctx)
+		if st.State == want {
+			return st
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("state = %+v, want %s", st, want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// F27, D81, D86: the node starts from its state without a key. A node of
+// the tailnet reaches its port. The operating system does not listen on
+// the port.
+func TestNodeListens(t *testing.T) {
+	tn := tailnettest.Start(t, "")
+	const port = 8438
+	n := joined(t, tn, port)
+	if st := n.Status(tailnettest.Context(t)); st.State != protocol.WorldStarting {
+		t.Errorf("state before Listen = %+v", st)
+	}
+	ln, err := n.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, n, protocol.WorldJoined)
+	if st.Name != "welt-a" || st.Port != port || st.Address == "" || st.Reason != "" {
+		t.Errorf("status = %+v", st)
+	}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = io.WriteString(c, "beispiel")
+			_ = c.Close()
+		}
+	}()
+	vm := tn.Node(t, "vm-beispiel", "tag:agent")
+	c := tailnettest.Dial(t, vm, st.Address, port)
+	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+	if got, err := io.ReadAll(c); err != nil || string(got) != "beispiel" {
+		t.Errorf("read %q, %v", got, err)
+	}
+
+	// D85: only the tailnet reaches the port.
+	osl, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		t.Errorf("the operating system has the port %d in use: %v", port, err)
+	} else {
+		_ = osl.Close()
+	}
+}
+
+// D81: a world without a join starts no node, and its state says so.
+func TestNodeNotJoined(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "worlds", "welt-a")
+	n := tailnet.New(tailnet.Options{World: "welt-a", Dir: dir, Port: 8438})
+	if _, err := n.Listen(); err == nil {
+		t.Fatal("Listen() succeeded without a state")
+	}
+	st := n.Status(tailnettest.Context(t))
+	if st.State != protocol.WorldNotJoined || !strings.Contains(st.Reason, "a38 world join welt-a") {
+		t.Errorf("status = %+v", st)
+	}
+	if err := n.Close(); err != nil {
+		t.Errorf("Close() error = %v", err)
+	}
+}

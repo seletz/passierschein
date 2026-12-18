@@ -16,6 +16,9 @@ builds:
       - arm64
     flags:
       - -trimpath
+    # D89: no upload of logs by tsnet (scripts/tsnet-check.sh).
+    tags:
+      - ts_omit_logtail
     # Reproducible builds: the file times come from the commit.
     mod_timestamp: "{{ .CommitTimestamp }}"
     ldflags:

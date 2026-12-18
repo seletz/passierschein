@@ -268,6 +268,39 @@ type StatusResult struct {
 	// UI is the state of the approval UI. It is nil if the daemon does
 	// not know it.
 	UI *UIStatus `json:"ui,omitempty"`
+	// Worlds lists the state of the node of each world, in the order of the
+	// configuration (D81). The socket layer sets it. It is empty without a
+	// world.
+	Worlds []WorldStatus `json:"worlds,omitempty"`
+}
+
+// The states of the node of a world in [WorldStatus].
+const (
+	// WorldJoined: the node is in the tailnet and accepts connections.
+	WorldJoined = "joined"
+	// WorldStarting: the node connects to the tailnet.
+	WorldStarting = "starting"
+	// WorldNotJoined: the human did not join the world yet (UC18).
+	WorldNotJoined = "not_joined"
+	// WorldError: the node cannot work. Reason is the finding.
+	WorldError = "error"
+)
+
+// WorldStatus is the state of the node of the daemon in one world. It
+// never holds a key.
+type WorldStatus struct {
+	// Name is the name of the world.
+	Name string `json:"name"`
+	// State is [WorldJoined], [WorldStarting], [WorldNotJoined] or
+	// [WorldError].
+	State string `json:"state"`
+	// Reason is the finding in one sentence. It is empty for a joined node.
+	Reason string `json:"reason,omitempty"`
+	// Address is the IP address of the node in the tailnet of the world. It
+	// is empty until the node has one.
+	Address string `json:"address,omitempty"`
+	// Port is the port of the node in the tailnet.
+	Port int `json:"port"`
 }
 
 // The states of the backend in [BackendStatus].

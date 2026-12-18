@@ -101,6 +101,7 @@ func TestParseDefaults(t *testing.T) {
 		Paths: Paths{
 			SocketDir: "/home/beispiel/.local/state/a38/run",
 			AuditFile: "/home/beispiel/.local/state/a38/audit.db",
+			WorldsDir: "/home/beispiel/.local/state/a38/worlds",
 		},
 	}
 	if !reflect.DeepEqual(cfg, want) {
@@ -145,7 +146,7 @@ func TestParseExample(t *testing.T) {
 		Deprecations: []Deprecation{{Key: "grant.lifetime", Replacement: "environments.dev.grant_lifetime"}},
 		Bundle:       Bundle{Window: 1500 * time.Millisecond, MaxEntries: 3},
 		SessionName:  SessionNameRules{MaxLength: 20, AllowedCharacters: "abcdefghijklmnopqrstuvwxyz-."},
-		Paths:        Paths{SocketDir: "/home/beispiel/a38/run", AuditFile: "/home/beispiel/a38/audit.db"},
+		Paths:        Paths{SocketDir: "/home/beispiel/a38/run", AuditFile: "/home/beispiel/a38/audit.db", WorldsDir: "/home/beispiel/.local/state/a38/worlds"},
 		Backend: Backend{OnePassword: OnePassword{Accounts: []Account{
 			{Name: "privat", TokenSource: TokenSourceFile, TokenFile: "/home/beispiel/a38/onepassword-token"},
 		}}},

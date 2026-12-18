@@ -14,7 +14,7 @@ func TestCodes(t *testing.T) {
 		"daemon_unavailable", "backend_locked", "backend_unavailable",
 		"ui_failed", "audit_failed", "daemon_faulted", "config_invalid",
 		"session_name_conflict", "not_found", "invalid_request",
-		"exec_required", "exec_failed",
+		"exec_required", "exec_failed", "peer_rejected",
 	}
 	got := Codes()
 	if len(got) != len(want) {
