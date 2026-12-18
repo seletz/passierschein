@@ -306,6 +306,10 @@ Ohne Welt startet er keinen Knoten.
 |---|---|
 | `a38 world join <name> [--config <datei>]` | Tritt der Welt einmal bei ({{ ref("D86") }}, {{ ref("D124") }}). Liest den Auth-Key von stdin: im Terminal ohne Echo, sonst eine Zeile aus einer Pipe. Überschreibt keinen Zustand. |
 | `a38 world status [--config <datei>] [--json]` | Zeigt je Welt Zustand, Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn eine Welt nicht beigetreten ist. |
+| `a38 world vms [--config <datei>] [--json]` | Zeigt je Welt die wartenden und die aufgenommenen VMs. Der Name einer wartenden VM ist eine Angabe des Knotens (`claimed`). |
+| `a38 world admit <welt> <knoten-id> --name <name> --project <projekt>` | Nimmt eine wartende VM auf ({{ ref("D87") }}). |
+| `a38 world update <welt> <knoten-id> --name <name> --project <projekt>` | Ändert Name und Projekt einer VM. Beendet ihre Sitzungen und Grants. |
+| `a38 world remove <welt> <knoten-id>` | Entfernt eine VM. Beendet ihre Sitzungen und Grants. |
 
 `a38` nimmt den Schlüssel nie als Argument und nie aus einer Umgebungsvariable an.
 Setzt eine Variable einen Schlüssel oder einen Koordinationsserver für `tsnet`, startet kein Knoten ({{ ref("D125") }}).
@@ -320,6 +324,9 @@ Der Daemon startet den Knoten nach dem Beitritt aus dem Zustand, ohne Schlüssel
 
 Der Daemon prüft jede Verbindung, bevor er eine Nachricht liest ({{ ref("D84") }}).
 Er nimmt nur einen Knoten an, der das Tag der VMs trägt und unter `worlds[].vms` dieser Welt steht.
+Der Daemon schreibt eine Aufnahme selbst in die Konfiguration und wendet sie ohne Neustart an ({{ ref("D91") }}).
+Hat sich die Datei seit dem Start geändert, schreibt er nicht. Starte ihn dann neu.
+Je Welt warten höchstens 16 VMs. Ein Neustart verwirft die wartenden VMs.
 Jeder andere Knoten erhält `peer_rejected`. Den Grund nennt nur das Log des Daemons.
 Eine VM erreicht nur Vaults der Umgebung dev, auch wenn die Welt test oder prod nennt. Die Grenze je Welt ({{ ref("D88") }}) folgt.
 

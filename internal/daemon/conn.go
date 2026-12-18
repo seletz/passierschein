@@ -94,6 +94,10 @@ func requestID(m protocol.Message) string {
 		return m.ID
 	case *protocol.FaultClear:
 		return m.ID
+	case *protocol.VMsList:
+		return m.ID
+	case *protocol.VMChange:
+		return m.ID
 	case *protocol.RequestExec:
 		return m.ID
 	case *protocol.ExecResult:
@@ -346,6 +350,16 @@ func (s *Server) adminRequest(ctx context.Context, msg protocol.Message) protoco
 			r.Worlds = s.worldStatus(ctx)
 		}
 		return result(id, r, r != nil, perr)
+	case *protocol.VMsList:
+		return &protocol.VMs{ID: id, Worlds: s.vms.list()}
+	case *protocol.VMChange:
+		ended, perr := s.vms.change(m)
+		if perr != nil {
+			s.log.Warn("change of a VM refused", "action", m.Action, "world", m.World, "node_id", m.NodeID, "reason", perr.Message)
+			return &protocol.ErrorResponse{ID: id, Error: *perr}
+		}
+		s.log.Info("the VMs of a world changed", "action", m.Action, "world", m.World, "node_id", m.NodeID, "vm_name", m.Name, "project", m.Project, "ended_sessions", ended)
+		return &protocol.VMChanged{ID: id, EndedSessions: ended}
 	case *protocol.FaultClear:
 		r, perr := s.admin.FaultClear(ctx, m)
 		if r != nil {

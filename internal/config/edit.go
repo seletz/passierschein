@@ -412,6 +412,15 @@ func (s *splicer) appendItem(path []string, item []string) error {
 		s.lines = append(s.lines, "")
 	case k == nil:
 		return fmt.Errorf("the file has %q but not %q; add the key by hand", strings.Join(path[:present], "."), strings.Join(path, "."))
+	default:
+		return s.appendListItem(k, v, key, item)
+	}
+	return nil
+}
+
+// appendListItem adds an item at the end of the list v of the key k.
+func (s *splicer) appendListItem(k, v *yaml.Node, key string, item []string) error {
+	switch {
 	case isEmptyValue(v):
 		if err := s.setKeyLine(k, key, false); err != nil {
 			return err
@@ -464,7 +473,12 @@ func (s *splicer) appendPaths(idx int, paths []string) error {
 // key path. A comment line above the item stays.
 func (s *splicer) removeItem(path []string, idx int) error {
 	k, v, _ := s.entryPath(path)
-	key := path[len(path)-1]
+	return s.removeListItem(k, v, path[len(path)-1], idx)
+}
+
+// removeListItem removes the item with the index from the list v of the
+// key k.
+func (s *splicer) removeListItem(k, v *yaml.Node, key string, idx int) error {
 	if k == nil || v.Kind != yaml.SequenceNode || v.Style&yaml.FlowStyle != 0 || idx >= len(v.Content) {
 		return fmt.Errorf(errStyle, key)
 	}

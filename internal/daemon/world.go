@@ -70,50 +70,58 @@ const whoisTimeout = 5 * time.Second
 // accepted the connection, never a text of the agent (D83).
 func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 	defer s.closeConn(ctx, c)
-	facts, node, reason := s.identify(ctx, w, c.RemoteAddr().String())
+	node, reason := s.identify(ctx, w, c.RemoteAddr().String())
+	key := vmKey{w.World(), node.NodeID}
+	var vm config.VM
+	if reason == "" {
+		var leave func()
+		var ok bool
+		if vm, leave, ok = s.vms.enter(key, c); ok {
+			defer leave()
+		} else {
+			reason = "the VM is not admitted in this world; it waits for the admission"
+			if !s.vms.wait(key.world, node, s.clock.Now()) {
+				reason = "the VM is not admitted in this world, and too many VMs wait"
+			}
+		}
+	}
 	if reason != "" {
-		s.log.Warn("connection of a world rejected", "world", w.World(), "reason", reason, "node_id", node.NodeID, "tags", node.Tags)
+		s.log.Warn("connection of a world rejected", "world", key.world, "reason", reason, "node_id", node.NodeID, "tags", node.Tags)
 		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
 		out.send("", &protocol.ErrorResponse{Error: *protocol.Errorf(protocol.CodePeerRejected,
 			"the daemon does not accept this node; the human must admit the VM first")})
 		return
 	}
-	s.serveAgent(ctx, c, facts)
+	s.serveAgent(ctx, c, session.Facts{Origin: session.OriginVM, Project: vm.Project, World: key.world,
+		NodeID: vm.NodeID, VMName: vm.Name, Tags: slices.Clone(node.Tags)})
 }
 
 // identify asks the node of the world for the peer of a connection and
-// checks it. It returns the verified facts without a session ID, or the
-// reason of a rejection for the log. The node ID counts only together with
-// the world (D83). The project and the name of the VM come from the
-// configuration (D92).
-func (s *Server) identify(ctx context.Context, w World, remoteAddr string) (session.Facts, PeerNode, string) {
+// checks that it is a VM of this world. It returns the reason of a
+// rejection for the log. If the VM is admitted is the next question; the
+// node ID counts only together with the world (D83).
+func (s *Server) identify(ctx context.Context, w World, remoteAddr string) (PeerNode, string) {
 	world, ok := s.cfg.World(w.World())
 	if !ok {
-		return session.Facts{}, PeerNode{}, "the world is not in the configuration"
+		return PeerNode{}, "the world is not in the configuration"
 	}
 	ctx, cancel := context.WithTimeout(ctx, whoisTimeout)
 	defer cancel()
 	node, err := w.WhoIs(ctx, remoteAddr)
 	switch {
-	case err != nil || node.NodeID == "":
-		return session.Facts{}, PeerNode{}, "the node is unknown in the tailnet"
+	case err != nil || config.ValidNodeID(node.NodeID) != nil:
+		return PeerNode{}, "the node is unknown in the tailnet"
 	case len(node.Tags) == 0:
-		return session.Facts{}, node, "the node has no tag"
+		return node, "the node has no tag"
 	case !slices.Contains(node.Tags, world.VMTag):
-		return session.Facts{}, node, "the node does not have the tag of the VMs"
+		return node, "the node does not have the tag of the VMs"
 	case slices.Contains(node.Tags, config.AssistantTag), slices.Contains(node.Tags, config.HostTag):
 		// A VM is never also the assistant or a daemon (D82).
-		return session.Facts{}, node, "the node has a tag that a VM must not have"
+		return node, "the node has a tag that a VM must not have"
 	case node.Shared:
-		return session.Facts{}, node, "the node is shared from another tailnet"
+		return node, "the node is shared from another tailnet"
 	}
-	for _, vm := range world.VMs {
-		if vm.NodeID == node.NodeID {
-			return session.Facts{Origin: session.OriginVM, Project: vm.Project, World: world.Name,
-				NodeID: vm.NodeID, VMName: vm.Name, Tags: slices.Clone(node.Tags)}, node, ""
-		}
-	}
-	return session.Facts{}, node, "the VM is not admitted in this world"
+	return node, ""
 }
 
 // closeWorlds stops the node of each world. It ends their listeners.

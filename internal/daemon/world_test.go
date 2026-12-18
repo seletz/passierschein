@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -164,6 +165,7 @@ func TestWorldRejectsAdmin(t *testing.T) {
 	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
 	for _, m := range []protocol.Message{
 		&protocol.GrantsList{ID: "a1"}, &protocol.GrantRevoke{ID: "a2", GrantID: "g1"}, &protocol.Status{ID: "a3"}, &protocol.FaultClear{ID: "a4"},
+		&protocol.VMsList{ID: "a5"}, &protocol.VMChange{ID: "a6", Action: protocol.VMAdmit, World: "welt-a", NodeID: "nBeispiel1CNTRL", Name: "vm", Project: "beispielprojekt"},
 	} {
 		for _, hello := range []bool{false, true} {
 			nc, err := net.Dial("unix", path)
@@ -227,5 +229,30 @@ func TestWorldStatusAndStop(t *testing.T) {
 		default:
 			t.Errorf("the stop did not close the node of %s", w.name)
 		}
+	}
+}
+
+// D91 (point 5), D87: the waiting VMs have a limit, a repeated attempt
+// counts one time, and the claimed name has no control character.
+func TestWaitingVMs(t *testing.T) {
+	a := newAdmission(worldConfig(t).Worlds, "", nil)
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	for i := range maxWaiting + 3 {
+		node := PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm\x1b[2J-neu\n", Tags: []string{"tag:agent"}}
+		for range 2 {
+			if got, want := a.wait("welt-a", node, now.Add(time.Duration(i)*time.Minute)), i < maxWaiting; got != want {
+				t.Fatalf("wait(%d) = %v, want %v", i, got, want)
+			}
+		}
+	}
+	got := a.list()
+	if len(got) != 2 || len(got[0].Waiting) != maxWaiting || len(got[1].Waiting) != 0 {
+		t.Fatalf("list = %+v", got)
+	}
+	if v := got[0].Waiting[0]; v.NodeID != "nBeispiel0CNTRL" || v.ClaimedName != "vm2J-neu" || !v.FirstSeen.Equal(now) {
+		t.Errorf("first waiting VM = %+v", v)
+	}
+	if _, perr := a.change(&protocol.VMChange{Action: protocol.VMAdmit, World: "welt-a", NodeID: "nBeispiel0CNTRL", Name: "vm", Project: "beispielprojekt"}); perr == nil {
+		t.Error("a daemon without a configuration file admitted a VM")
 	}
 }

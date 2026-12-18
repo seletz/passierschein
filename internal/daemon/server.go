@@ -38,6 +38,11 @@ type Options struct {
 	// Worlds lists the nodes of the daemon in the worlds (D81). It can be
 	// empty.
 	Worlds []World
+	// ConfigPath is the configuration file, and ConfigData is its content
+	// as read for Config. The daemon writes an admitted VM into the file
+	// (D91). Without a path, it admits no VM.
+	ConfigPath string
+	ConfigData []byte
 	// Logger receives the log of the socket layer. Nil discards the log.
 	Logger *slog.Logger
 	// Clock is the clock of the server. Nil is the system clock.
@@ -53,9 +58,11 @@ type Server struct {
 	admin AdminHandler
 	// worlds are the nodes of the daemon. The server closes them at its end.
 	worlds []World
-	log    *slog.Logger
-	clock  clock.Clock
-	reg    *registry
+	// vms holds the admitted and the waiting VMs.
+	vms   *admission
+	log   *slog.Logger
+	clock clock.Clock
+	reg   *registry
 	// readPeer reads the peer data of a connection. A test can replace it.
 	readPeer func(*net.UnixConn) (Peer, error)
 
@@ -79,6 +86,7 @@ func New(opts Options) (*Server, error) {
 		agent:    opts.Agent,
 		admin:    opts.Admin,
 		worlds:   opts.Worlds,
+		vms:      newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
 		log:      opts.Logger,
 		clock:    opts.Clock,
 		reg:      newRegistry(),

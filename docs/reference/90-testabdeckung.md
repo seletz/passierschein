@@ -7,8 +7,8 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T56") }} und {{ ref("T60") }} bis {{ ref("T62") }}) den Tests zu.
-Die Testfälle {{ ref("T57") }} bis {{ ref("T59") }} gehören zum Weg über das Tailnet ([Issue 205](https://github.com/seletz/passierschein/issues/205)) und sind noch zu bauen.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T57") }} und {{ ref("T60") }} bis {{ ref("T62") }}) den Tests zu.
+Die Testfälle {{ ref("T58") }} und {{ ref("T59") }} gehören zum Weg über das Tailnet ([Issue 205](https://github.com/seletz/passierschein/issues/205)) und sind noch zu bauen.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -28,7 +28,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 59 Testfällen sind 51 umgesetzt, 6 teilweise und 2 zu bauen.
+Von 60 Testfällen sind 53 umgesetzt, 5 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -109,9 +109,10 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T51") }} | umgesetzt | `config`: `TestParseYAMLRejects`, `TestParseYAMLAccepts` | Merge-Key ({{ ref("D80") }}) |
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T53") }} | umgesetzt | `cmd/a38`: `TestWorldJoin`, `TestWorldJoinRejects`, `TestWorldJoinFromPseudoTerminal`, `TestServeWorld`; `tailnet`: `TestJoin`, `TestJoinFails`, `TestEnvironmentRefused` | Issue 205; Testserver im Testprozess, kein echtes Tailnet ({{ ref("G59") }}) |
-| {{ ref("T54") }} | teilweise | `cmd/a38`: `TestServeWorldIdentity`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts`; `tailnet`: `TestPeerNode` | Issue 205; die offene Aufnahme aus Schritt 3 fehlt ({{ ref("F29") }}) |
+| {{ ref("T54") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`, `TestWorldAdmission`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts`; `tailnet`: `TestPeerNode` | Issue 205; den geteilten Knoten prüft ein Test der Prüffunktion |
 | {{ ref("T55") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts` | Issue 205; zwei Tailnets im Testprozess mit gleicher Knoten-ID |
-| {{ ref("T56") }} | teilweise | `daemon`: `TestWorldRejectsAdmin`; `tailnet`: `TestNodeListens` | Issue 205; die Admin-Befehle für Aufnahmen gibt es noch nicht ({{ ref("F29") }}) |
+| {{ ref("T56") }} | umgesetzt | `daemon`: `TestWorldRejectsAdmin`; `tailnet`: `TestNodeListens` | Issue 205 |
+| {{ ref("T57") }} | teilweise | `cmd/a38`: `TestWorldAdmission`; `config`: `TestEditVMs`, `TestEditVMsRejects`; `daemon`: `TestWaitingVMs` | Issue 205; Schritt 7 fehlt: die Ansicht in `a38 tui` |
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |

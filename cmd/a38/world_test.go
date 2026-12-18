@@ -403,3 +403,104 @@ func TestServeWorldIdentity(t *testing.T) {
 		t.Errorf("the audit log has %d requests, want 1", n)
 	}
 }
+
+// world runs a subcommand of "a38 world" and returns its result.
+func (w *twoWorlds) world(args ...string) (code int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	code = runWorld(append(args, "--config", w.config), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// file returns the configuration file.
+func (w *twoWorlds) file(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(w.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// T57 (steps 1 to 6), T54 (step 3): a new VM waits, the human admits it,
+// changes it and removes it. The daemon writes the configuration file and
+// needs no restart.
+func TestWorldAdmission(t *testing.T) {
+	w := newTwoWorlds(t)
+	vm := w.nets["welt-a"].Node(t, "vm-neu", "tag:agent")
+	id := nodeID(t, vm)
+	rejected := func(step string) {
+		t.Helper()
+		if _, err := w.request(t, vm, w.address["welt-a"], "beispiel"); protocol.CodeOf(err) != protocol.CodePeerRejected {
+			t.Fatalf("%s: error = %v, want peer_rejected", step, err)
+		}
+	}
+	change := func(want int, args ...string) string {
+		t.Helper()
+		code, out, errOut := w.world(args...)
+		if code != want {
+			t.Fatalf("a38 world %v: exit code %d, want %d: %s%s", args, code, want, out, errOut)
+		}
+		return out + errOut
+	}
+	before := w.file(t)
+
+	// A VM that never tried to connect cannot be admitted.
+	change(exitFailure, "admit", "welt-a", id, "--name", "vm-neu", "--project", "beispielprojekt")
+	rejected("step 1")
+	out := change(exitOK, "vms")
+	for _, want := range []string{"welt-a", "waiting", id, "tag:agent", "(claimed)", "admitted", "vm-beispiel"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("step 2: the list does not hold %q:\n%s", want, out)
+		}
+	}
+	change(exitFailure, "admit", "welt-a", id, "--name", "vm-neu", "--project", "fremdprojekt")
+	change(exitFailure, "admit", "welt-b", id, "--name", "vm-neu", "--project", "beispielprojekt")
+	if w.file(t) != before {
+		t.Fatal("a refused change wrote the file")
+	}
+
+	change(exitOK, "admit", "welt-a", id, "--name", "vm-neu", "--project", "beispielprojekt")
+	after := w.file(t)
+	if !strings.Contains(after, id) || !strings.Contains(after, "# A token file in the test directory") {
+		t.Errorf("step 3: the file =\n%s", after)
+	}
+	if fi, err := os.Stat(w.config); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("step 3: mode = %v, %v", fi.Mode(), err)
+	}
+	if got, err := w.request(t, vm, w.address["welt-a"], "eins"); err != nil || got == "" {
+		t.Fatalf("step 4: the admitted VM got no value: %v", err)
+	}
+
+	// Step 5. The connection of step 4 is open. The change ends it.
+	if out := change(exitOK, "update", "welt-a", id, "--name", "vm-anders", "--project", "beispielprojekt"); !strings.Contains(out, "Ended sessions: 1") {
+		t.Errorf("step 5: %s", out)
+	}
+	if !strings.Contains(w.file(t), "vm-anders") {
+		t.Error("step 5: the file does not hold the new name")
+	}
+	if _, err := w.request(t, vm, w.address["welt-a"], "zwei"); err != nil {
+		t.Fatalf("step 5: %v", err)
+	}
+	change(exitOK, "remove", "welt-a", id)
+	if strings.Contains(w.file(t), id) {
+		t.Error("step 5: the file holds the removed VM")
+	}
+	var grants, errOut bytes.Buffer
+	if code := runGrants([]string{"list", "--config", w.config}, &grants, &errOut); code != exitOK || !strings.Contains(grants.String(), "No active grants") {
+		t.Errorf("step 5: grants after the removal: %s%s", grants.String(), errOut.String())
+	}
+	rejected("step 5")
+
+	// Step 6: the human changed the file. The daemon writes nothing.
+	byHand := w.file(t) + "# by hand\n"
+	if err := os.WriteFile(w.config, []byte(byHand), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := change(exitFailure, "admit", "welt-a", id, "--name", "vm-neu", "--project", "beispielprojekt"); !strings.Contains(out, "changed since") {
+		t.Errorf("step 6: %s", out)
+	}
+	if w.file(t) != byHand {
+		t.Error("step 6: the daemon wrote the file")
+	}
+	rejected("step 6")
+}
