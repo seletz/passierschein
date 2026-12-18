@@ -21,7 +21,7 @@ beleg:
 
 1. Touch ID öffnet das Fenster der Aufnahme. Der Admin-Socket allein genügt nicht.
 2. Die Freigabe-App zeigt einen QR-Code mit der Adresse des Knotens, einem Einmalcode und dem Fingerabdruck des Daemons. Er trägt auch den Auth-Key für den Knoten der App ({{ ref("D121") }}).
-3. Der Code gilt fünf Minuten und einmal. Ein falscher Code schließt das Fenster.
+3. Der Code gilt fünf Minuten und einmal. Das Gerät weist ihn mit einem HMAC nach und sendet ihn nie ({{ ref("D128") }}). Ein falscher HMAC schließt das Fenster.
 4. Das Gerät ist danach eingetragen, aber unbestätigt. Es erhält keine Anfrage.
 5. Der Mensch vergleicht den Fingerabdruck des Geräts am Mac und auf dem Gerät. Touch ID bestätigt das Gerät.
 

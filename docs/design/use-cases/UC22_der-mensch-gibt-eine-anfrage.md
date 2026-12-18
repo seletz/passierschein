@@ -63,7 +63,7 @@ sequenceDiagram
 2. Der Daemon zeigt das Popup am Mac. Er sendet die Mitteilung sofort, wenn der Mac gesperrt ist, sonst nach 20 Sekunden ohne Antwort ({{ ref("D112") }}).
 3. Die Mitteilung nennt keinen Namen ({{ ref("D111") }}). Der Mensch tippt sie an. Die App öffnet sich.
 4. Die App startet ihren Knoten neu ({{ ref("D122") }}). Sie holt die Anfrage beim Daemon ab und weist sich mit dem Schlüssel ohne Biometrie aus ({{ ref("D123") }}). Sie prüft die Signatur des Daemons ({{ ref("D107") }}).
-5. Die App zeigt oben die geprüften Fakten und unten die Angaben des Agents ({{ ref("D4") }}). Kein Häkchen ist gesetzt.
+5. Die App zeigt eine Karte: oben die geprüften Fakten, darunter die Angaben des Agents, am Ende die Auswahl ({{ ref("D4") }}, {{ ref("D129") }}). Kein Häkchen ist gesetzt.
 6. Der Mensch wählt die Zugangsdaten und bei Bedarf eine kürzere Laufzeit aus. Er hält „Freigeben“ eine Sekunde ({{ ref("D127") }}). Er bestätigt einmal mit Face ID oder Touch ID ({{ ref("D106") }}).
 7. Der Daemon prüft die Entscheidung. Er nimmt die erste gültige Entscheidung und schließt das Popup am Mac ({{ ref("D114") }}).
 8. Der Daemon vergibt den Grant, liest die Werte und liefert sie an den Agent aus.

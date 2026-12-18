@@ -41,8 +41,8 @@ sequenceDiagram
     E-->>G: zwei öffentliche Schlüssel
     G->>P: für Mitteilungen anmelden
     P-->>G: Gerätetoken
-    G->>D: Code, öffentliche Schlüssel, Gerätetoken
-    D->>D: WhoIs, Code prüfen und verbrauchen
+    G->>D: öffentliche Schlüssel, HMAC mit dem Code,<br/>Gerätetoken
+    D->>D: WhoIs, HMAC prüfen, Code verbrauchen
     Note over D: Audit: Gerät eingetragen, unbestätigt
     D-->>G: öffentlicher Schlüssel des Daemons
     G->>G: mit dem Fingerabdruck<br/>aus dem QR-Code vergleichen
@@ -59,8 +59,8 @@ sequenceDiagram
 2. Der Mensch gibt den Auth-Key für das Gerät ein und bestätigt mit Touch ID. Erst danach öffnet der Daemon das Fenster der Aufnahme ({{ ref("D108") }}).
 3. Die Freigabe-App zeigt einen QR-Code. Der Code darin gilt fünf Minuten und einmal.
 4. Der Mensch scannt den QR-Code mit der App. Der Knoten der App tritt dem Tailnet bei ({{ ref("D121") }}). Die App legt den Schlüssel der Freigabe ({{ ref("D106") }}) und den Schlüssel ohne Biometrie ({{ ref("D123") }}) in der Secure Enclave an.
-5. Die App meldet sich für Mitteilungen an. Sie sendet Code, beide öffentlichen Schlüssel und Gerätetoken an den Daemon.
-6. Der Daemon prüft den Code und verbraucht ihn. Er speichert das Gerät als unbestätigt.
+5. Die App meldet sich für Mitteilungen an. Sie sendet beide öffentlichen Schlüssel, einen HMAC darüber und das Gerätetoken an den Daemon. Den Code sendet sie nie ({{ ref("D128") }}).
+6. Der Daemon prüft den HMAC und verbraucht den Code. Er speichert das Gerät als unbestätigt.
 7. Die App prüft den Schlüssel des Daemons gegen den Fingerabdruck aus dem QR-Code.
 8. Der Mensch vergleicht den Fingerabdruck des Geräts auf beiden Bildschirmen. Er vergibt einen Namen und bestätigt mit Touch ID.
 9. Das Gerät gibt ab jetzt Anfragen frei ({{ ref("UC22") }}).
@@ -68,7 +68,7 @@ sequenceDiagram
 **Abweichungen:**
 
 - Touch ID am Mac scheitert: Der Daemon öffnet kein Fenster.
-- Der Code ist falsch, verbraucht oder abgelaufen: Der Daemon lehnt ab. Ein falscher Code schließt das Fenster. Der Mensch beginnt neu.
+- Der HMAC ist falsch, oder der Code ist verbraucht oder abgelaufen: Der Daemon lehnt ab. Ein falscher HMAC schließt das Fenster. Der Mensch beginnt neu.
 - Der Auth-Key ist ungültig oder verbraucht: Der Knoten der App tritt nicht bei. Die App nennt den Grund, nie den Schlüssel. Der Mensch erzeugt einen neuen.
 - Die Fingerabdrücke sind verschieden: Der Mensch bestätigt nicht. Der Daemon verwirft den Eintrag mit dem Ende des Fensters.
 - Der Mensch verbietet Mitteilungen auf dem Gerät: Die Aufnahme gelingt. Die App nennt die Folge: Der Mensch muss sie selbst öffnen.

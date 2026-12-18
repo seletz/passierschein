@@ -19,8 +19,8 @@ trägt keine eigene Nummer. Die Klassen sind dieselben: **enforced**,
 **Stand:** Designlauf 2, Teilstand 2.3,
 [Issue 207](https://github.com/seletz/passierschein/issues/207). Stefan hat
 {{ ref("D98") }}, {{ ref("D99") }}, {{ ref("D100") }} und {{ ref("D101") }} am 2026-12-18 entschieden.
-{{ ref("D102") }} bis {{ ref("D123") }} und {{ ref("D127") }} sind Annahmen. Die
-Testfälle {{ ref("T67") }} bis {{ ref("T89") }} sind zu bauen. Eine Klasse **enforced** gilt erst, wenn ihr
+{{ ref("D102") }} bis {{ ref("D123") }}, {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }} sind Annahmen. Die
+Testfälle {{ ref("T67") }} bis {{ ref("T90") }} sind zu bauen. Eine Klasse **enforced** gilt erst, wenn ihr
 Testfall grün ist.
 
 ## Was dieser Nachtrag ersetzt
@@ -74,6 +74,7 @@ Testfall grün ist.
 | Nur ein aufgenommenes Gerät erreicht eine Anfrage. | inherited und enforced | Policy des Tailnets; im Daemon `WhoIs` gegen die Liste der Geräte ({{ ref("D105") }}) | {{ ref("T71") }} |
 | Die Knoten-ID allein genügt nicht zum Lesen einer Anfrage. | enforced | Signatur mit dem Schlüssel ohne Biometrie ({{ ref("D123") }}) | {{ ref("T86") }} |
 | Ein Gerät kommt nur am Mac mit Touch ID in die Liste. | enforced | zweimal Touch ID, Einmalcode, verglichener Fingerabdruck ({{ ref("D108") }}) | {{ ref("T75") }} |
+| Ein Knoten in der Mitte schiebt bei der Aufnahme keinen eigenen Schlüssel unter. | enforced | HMAC mit dem Einmalcode über beide Schlüssel ({{ ref("D128") }}) | {{ ref("T75") }} |
 | Der Auth-Key für das Gerät bleibt nicht zurück. | enforced | einmal, verworfen nach dem Beitritt ({{ ref("D121") }}) | {{ ref("T87") }} |
 | Der Knoten der App sendet keine Logs an Tailscale. | enforced | eigener Bau mit `ts_omit_logtail` ({{ ref("D104") }}) | {{ ref("T85") }} |
 | Eine Entscheidung gilt nur für diese Anfrage, diese Anzeige, diesen Umfang, diese Laufzeit und dieses Gerät. | enforced | signierte Bindung, Prüfung der empfangenen Bytes ({{ ref("D107") }}) | {{ ref("T67") }}, {{ ref("T69") }}, {{ ref("T70") }}, {{ ref("T71") }} |

@@ -41,9 +41,9 @@ Teilstände:
 - **Teilstand 2.3, Freigabe auf einem eigenen Gerät, nicht Teil von `0.3.0`**
   ([Issue 207](https://github.com/seletz/passierschein/issues/207)): Use
   Cases {{ ref("UC21") }} bis {{ ref("UC25") }}, Entscheidungen
-  {{ ref("D98") }} bis {{ ref("D123") }} und
-  {{ ref("D127") }}, Features {{ ref("F33") }} bis
-  {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T89") }}, Gaps
+  {{ ref("D98") }} bis {{ ref("D123") }},
+  {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }}, Features {{ ref("F33") }} bis
+  {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T90") }}, Gaps
   {{ ref("G63") }} bis {{ ref("G73") }}, Risiken {{ ref("RI20") }} bis
   {{ ref("RI29") }}.
 
@@ -84,9 +84,9 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | Familie | Bereich |
 |---|---|
 | UC | {{ ref("UC1") }}–{{ ref("UC25") }} |
-| D | {{ ref("D1") }}–{{ ref("D127") }} |
+| D | {{ ref("D1") }}–{{ ref("D129") }} |
 | F | {{ ref("F1") }}–{{ ref("F40") }} |
-| T | {{ ref("T1") }}–{{ ref("T89") }} |
+| T | {{ ref("T1") }}–{{ ref("T90") }} |
 | G | {{ ref("G1") }}–{{ ref("G73") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI29") }} |
 
@@ -142,7 +142,8 @@ Eine Entscheidung hat eine von zwei Herkünften:
   Stefan am 2026-12-18 in
   [Issue 184](https://github.com/seletz/passierschein/issues/184) und
   [Issue 197](https://github.com/seletz/passierschein/issues/197)
-  entschieden. {{ ref("D102") }} bis {{ ref("D123") }} und {{ ref("D127") }} sind Annahmen, bis Stefan sie
+  entschieden. {{ ref("D102") }} bis {{ ref("D123") }}, {{ ref("D127") }},
+  {{ ref("D128") }} und {{ ref("D129") }} sind Annahmen, bis Stefan sie
   bestätigt. Vier davon würden gültige Entscheidungen ersetzen:
   {{ ref("D103") }} würde {{ ref("D53") }} ersetzen, {{ ref("D106") }} würde {{ ref("D7") }} und
   {{ ref("D31") }} ersetzen, {{ ref("D109") }} würde {{ ref("D40") }} ersetzen, {{ ref("D113") }}

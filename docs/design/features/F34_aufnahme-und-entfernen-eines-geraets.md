@@ -10,7 +10,7 @@ headless: true
 status: aktiv
 stufe: 6
 umsetzung: zu-bauen
-implementiert: [D108, D121, D120, D109]
+implementiert: [D108, D128, D121, D120, D109]
 use_cases: [UC21, UC24]
 ---
 # F34 — Aufnahme und Entfernen eines Geräts in Freigabe-App, Daemon und a38 tui
@@ -21,4 +21,4 @@ Die Freigabe-App am Mac erhält eine Ansicht für die Aufnahme: verdeckte Eingab
 
 Setzt auf: Freigabe-App ({{ ref("F11") }}), Knoten der Freigabe ({{ ref("F33") }}), `a38 tui` ({{ ref("F13") }}).
 
-Setzt um: {{ ref("D108") }}, {{ ref("D121") }}, {{ ref("D120") }}, {{ ref("D109") }}.
+Setzt um: {{ ref("D108") }}, {{ ref("D128") }}, {{ ref("D121") }}, {{ ref("D120") }}, {{ ref("D109") }}.

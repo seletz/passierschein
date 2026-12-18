@@ -10,7 +10,7 @@ headless: true
 status: aktiv
 stufe: 6
 umsetzung: zu-bauen
-implementiert: [D102, D103, D104, D121, D122, D123, D106, D127, D118]
+implementiert: [D102, D103, D104, D121, D122, D123, D128, D106, D129, D127, D118]
 use_cases: [UC21, UC22, UC23, UC25]
 ---
 # F38 — App für iPhone und iPad mit Schlüssel in der Secure Enclave und eigenem Knoten
@@ -21,4 +21,4 @@ Die App scannt den QR-Code der Aufnahme, tritt dem Tailnet bei, legt die Schlüs
 
 Setzt auf: signierte Anfrage ({{ ref("F35") }}), Mitteilung ({{ ref("F37") }}), gemeinsamer Swift-Code der Freigabe-App ({{ ref("F11") }}).
 
-Setzt um: {{ ref("D102") }}, {{ ref("D103") }}, {{ ref("D104") }}, {{ ref("D121") }}, {{ ref("D122") }}, {{ ref("D123") }}, {{ ref("D106") }}, {{ ref("D127") }}, {{ ref("D118") }}.
+Setzt um: {{ ref("D102") }}, {{ ref("D103") }}, {{ ref("D104") }}, {{ ref("D121") }}, {{ ref("D122") }}, {{ ref("D123") }}, {{ ref("D128") }}, {{ ref("D106") }}, {{ ref("D129") }}, {{ ref("D127") }}, {{ ref("D118") }}.
