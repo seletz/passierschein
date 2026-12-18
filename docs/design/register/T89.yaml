@@ -1,0 +1,9 @@
+id: T89
+zustand: eingeloest
+titel: Ein Tippen oder ein zu kurzes Halten gibt auf dem Gerät nichts frei
+bezug: '#207'
+schluessel: '#207/geste-halten'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

@@ -1,0 +1,9 @@
+id: G68
+zustand: eingeloest
+titel: Ort und Schutz von Signaturschlüssel, APNs-Schlüssel und Liste der Geräte sind offen
+bezug: '#207'
+schluessel: '#207/ablage-der-schluessel'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

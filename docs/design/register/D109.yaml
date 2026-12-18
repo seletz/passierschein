@@ -1,0 +1,9 @@
+id: D109
+zustand: eingeloest
+titel: Mit dem echten Backend entscheidet nur die Freigabe-App oder ein am Mac bestätigtes Gerät
+bezug: '#207'
+schluessel: '#207/echtes-backend'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
