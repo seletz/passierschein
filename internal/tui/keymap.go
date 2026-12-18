@@ -18,7 +18,13 @@ type keyMap struct {
 	Apply, Cancel key.Binding
 
 	// The view "worlds" and its dialogs (F29).
-	Worlds, WorldViews, NextWorld, PrevWorld, SwitchWorld, OpenVM, Save, Remove key.Binding
+	NextWorld, PrevWorld, SwitchWorld, OpenVM, Save, Remove key.Binding
+
+	// Number opens a tab by its number. The tabs after the third depend on the
+	// configuration.
+	Number key.Binding
+	// OpenDevice opens the removal of a device (F34).
+	OpenDevice key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -57,8 +63,8 @@ func newKeyMap() keyMap {
 		Apply:  b([]string{"enter"}, "enter", "apply"),
 		Cancel: b([]string{"esc"}, "esc", "cancel"),
 
-		Worlds:      b([]string{"4"}, "4", "worlds"),
-		WorldViews:  b([]string{"1", "2", "3", "4"}, "1/2/3/4", "view"),
+		Number:      b([]string{"1", "2", "3", "4", "5"}, "1…5", "view"),
+		OpenDevice:  b([]string{"enter"}, "enter", "remove the device"),
 		NextWorld:   b([]string{"right", "l"}, "→/l", "next world"),
 		PrevWorld:   b([]string{"left", "h"}, "←/h", "previous world"),
 		SwitchWorld: b([]string{"left", "right"}, "←/→", "world"),
@@ -66,6 +72,12 @@ func newKeyMap() keyMap {
 		Save:        b([]string{"ctrl+s"}, "^s", "confirm"),
 		Remove:      b([]string{"ctrl+d"}, "^d", "remove the VM"),
 	}
+}
+
+// tabKey returns the binding for the help: the number of a tab and the name of
+// its view.
+func tabKey(number, name string) key.Binding {
+	return key.NewBinding(key.WithKeys(number), key.WithHelp(number, name))
 }
 
 // global returns the global hints of the footer.

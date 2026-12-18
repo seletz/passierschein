@@ -238,8 +238,10 @@ type vmForm struct {
 	name    string
 	project int    // index in projects, or -1
 	typed   string // the name that confirms a removal
-	busy    bool
-	err     string
+	// fingerprint names the device of a removal.
+	fingerprint string
+	busy        bool
+	err         string
 }
 
 // openForm opens the dialog or the form for the VM at the cursor. The
@@ -269,10 +271,21 @@ func (f *vmForm) projectName() string {
 	return f.projects[f.project]
 }
 
+// removes reports whether the dialog removes a VM or a device.
+func (f *vmForm) removes() bool { return f.action == VMRemove || f.action == deviceRemove }
+
+// kind names the subject of the dialog for the tab.
+func (f *vmForm) kind() string {
+	if f.action == deviceRemove {
+		return "device"
+	}
+	return "VM"
+}
+
 // ready reports whether ctrl+s has an effect.
 func (f *vmForm) ready() bool {
 	switch f.action {
-	case VMRemove:
+	case VMRemove, deviceRemove:
 		return f.typed == f.oldName
 	case VMUpdate:
 		return f.name != "" && f.projectName() != "" && (f.name != f.oldName || f.projectName() != f.oldProj)
@@ -288,7 +301,7 @@ func (m *Model) formKey(k tea.KeyPressMsg) tea.Cmd {
 		return nil
 	}
 	text := &f.name
-	if f.action == VMRemove {
+	if f.removes() {
 		text = &f.typed
 	}
 	switch {
@@ -302,9 +315,9 @@ func (m *Model) formKey(k tea.KeyPressMsg) tea.Cmd {
 		if f.action == VMUpdate {
 			f.action, f.err = VMRemove, ""
 		}
-	case f.action != VMRemove && slices.Contains([]string{"down", "tab"}, k.String()):
+	case !f.removes() && slices.Contains([]string{"down", "tab"}, k.String()):
 		f.project = min(f.project+1, len(f.projects)-1)
-	case f.action != VMRemove && slices.Contains([]string{"up", "shift+tab"}, k.String()):
+	case !f.removes() && slices.Contains([]string{"up", "shift+tab"}, k.String()):
 		f.project = max(f.project-1, min(0, len(f.projects)-1))
 	case k.String() == "backspace":
 		if r := []rune(*text); len(r) > 0 {
@@ -322,6 +335,9 @@ func (m *Model) formKey(k tea.KeyPressMsg) tea.Cmd {
 func (m *Model) changeVM() tea.Cmd {
 	f := m.form
 	f.busy, f.err = true, ""
+	if f.action == deviceRemove {
+		return m.removeDevice(f.oldName)
+	}
 	c := VMChange{Action: f.action, World: f.world, NodeID: f.nodeID}
 	name := f.oldName
 	if f.action != VMRemove {
@@ -381,8 +397,14 @@ func (m *Model) formLines(w int) []string {
 			cut(" The removal ends the sessions and the grants of the VM at once.", w),
 			cut(" Remove the node also in the admin console of the tailnet.", w), "",
 			cut(" Type the name of the VM to remove it.", w), entry("Name", f.typed))
+	case deviceRemove:
+		lines = append(lines, head("REMOVE "+auditstats.Clean(f.oldName)), "", field("Fingerprint", groups(f.fingerprint)), field("Node ID", f.nodeID), "",
+			cut(" The removal works at once. It ends each grant that the device approved.", w),
+			cut(" Grants from the Mac stay. A delivered value stays with the agent.", w),
+			cut(" Remove the node also in the admin console of the tailnet.", w), "",
+			cut(" Type the name of the device to remove it.", w), entry("Name", f.typed))
 	}
-	if f.action != VMRemove {
+	if !f.removes() {
 		lines = append(lines, entry("Name in a38", f.name))
 		top := clampInt(f.project-formProjects+1, 0, max(len(f.projects)-formProjects, 0))
 		for i := top; i < min(top+formProjects, len(f.projects)); i++ {
@@ -423,10 +445,10 @@ func (m *Model) formLines(w int) []string {
 	case f.err != "":
 		lines = append(lines, " "+m.th.BadText.Render(cut(f.err, w-2)))
 	case f.ready():
-		verb := map[string]string{VMAdmit: "admit", VMUpdate: "save", VMRemove: "remove"}[f.action]
+		verb := map[string]string{VMAdmit: "admit", VMUpdate: "save", VMRemove: "remove", deviceRemove: "remove"}[f.action]
 		lines = append(lines, " "+m.th.Strong.Render("ctrl+s "+verb)+m.th.Muted.Render("   esc cancel"))
 	default:
-		need := map[string]string{VMAdmit: "type a name and select a project", VMUpdate: "no change", VMRemove: "type the name"}[f.action]
+		need := map[string]string{VMAdmit: "type a name and select a project", VMUpdate: "no change", VMRemove: "type the name", deviceRemove: "type the name"}[f.action]
 		lines = append(lines, " "+m.th.Muted.Render("ctrl+s locked: "+need+"   esc cancel"))
 	}
 	return lines

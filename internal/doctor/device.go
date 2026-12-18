@@ -3,7 +3,10 @@ package doctor
 import (
 	"context"
 	"fmt"
+	"strings"
 
+	"github.com/seletz/passierschein/internal/auditstats"
+	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
 )
 
@@ -39,5 +42,25 @@ func (c deviceCheck) Run(_ context.Context, st *State) []Result {
 	if node.State == protocol.WorldStarting {
 		line = note
 	}
-	return []Result{line(c.Name(), "%s; devices %d", state, len(st.Config.DeviceApproval.Devices))}
+	return []Result{line(c.Name(), "%s; %s", state, devicesText(st.Config.DeviceApproval.Devices))}
+}
+
+// maxDeviceNames is the number of names in the line of the doctor.
+const maxDeviceNames = 3
+
+// devicesText counts and names the devices. Without one it names the command
+// that enrols a device.
+func devicesText(devices []config.Device) string {
+	if len(devices) == 0 {
+		return "devices 0 (enrol one: a38 device enrol)"
+	}
+	names := make([]string, 0, maxDeviceNames+1)
+	for i, d := range devices {
+		if i == maxDeviceNames {
+			names = append(names, "…")
+			break
+		}
+		names = append(names, auditstats.Clean(d.Name))
+	}
+	return fmt.Sprintf("devices %d (%s)", len(devices), strings.Join(names, ", "))
 }

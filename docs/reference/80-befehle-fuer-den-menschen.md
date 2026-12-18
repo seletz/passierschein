@@ -533,6 +533,9 @@ Eine Zeile `NOTE` hat zusätzlich `note: true`.
 Nennt die Konfiguration eine Welt, gibt es je Welt eine Zeile `world <name>` mit dem Zustand des Knotens, der Zahl der VMs und den Umgebungen.
 Eine wartende VM ist ein Hinweis (`NOTE`). Eine Welt ohne Beitritt oder mit einem Fehler ist ein Befund mit dem nächsten Schritt.
 
+Enthält die Konfiguration `device_approval`, gibt es eine Zeile `device approval` mit Zustand und Adresse des Knotens und der Zahl der Geräte.
+Sie nennt bis zu drei Geräte mit Namen. Ohne Gerät nennt sie `a38 device enrol`.
+
 ## a38 audit
 
 | Aufruf | Wirkung |
@@ -624,12 +627,32 @@ Unter Linux endet er mit 1 und nennt `a38 audit list` und `a38 audit stats`.
 
 Die Ansicht öffnet die Audit-Datei nur lesend und schließt sie nach jedem Lesen.
 In das Audit-Log schreibt sie nie.
-Für das Audit-Log muss der Daemon nicht laufen. Den Stand der Konten und der Welten erfragt die Ansicht über den Admin-Socket.
+Für das Audit-Log muss der Daemon nicht laufen. Den Stand der Konten, der Welten und der Geräte erfragt die Ansicht über den Admin-Socket.
 Ohne Terminal endet der Befehl mit 1.
 Eine fehlende oder unlesbare Datei endet vor dem Start der Ansicht mit 1.
 Ein falscher Schalter endet mit 2.
 `NO_COLOR` schaltet die Farben ab; Fettdruck, Klammern und Marken bleiben.
 Die Tasten stehen in der Anleitung [Freigaben auswerten](../how-to/29-freigaben-auswerten.md#tasten).
+
+### Reiter devices
+
+Enthält die Konfiguration `device_approval`, hat die Ansicht den Reiter `devices` ({{ ref("F34") }}, {{ ref("UC24") }}).
+Er steht nach `worlds`. Ohne Welt hat er die Nummer 4, sonst 5.
+Oben stehen Zustand und Adresse des Knotens. Darunter steht je Gerät der Name, der Fingerabdruck und die letzte Entscheidung.
+Die letzte Entscheidung kommt aus dem Audit-Log der Ansicht. Eine Entscheidung am Mac zählt nicht.
+Zum gewählten Gerät zeigt der Reiter auch Knoten-ID, Art der Bestätigung und Projekt der letzten Entscheidung.
+
+| Taste | Wirkung |
+|---|---|
+| `↑` `↓` | wechselt das Gerät |
+| `enter` | öffnet das Entfernen |
+| `ctrl+s` im Dialog | entfernt das Gerät. Die Taste ist gesperrt, bis der Mensch den Namen des Geräts getippt hat. |
+| `esc` im Dialog | schließt ohne Änderung |
+
+Das Entfernen wirkt sofort und braucht kein Touch ID ({{ ref("D120") }}).
+Die Ansicht nennt die Zahl der beendeten Grants.
+Kann der Daemon die Konfiguration nicht schreiben, bleibt der Befund im Reiter stehen.
+Ein Gerät nimmt nur `a38 device enrol` auf.
 
 ### Reiter worlds
 
