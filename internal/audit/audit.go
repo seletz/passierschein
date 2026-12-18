@@ -138,6 +138,54 @@ type Event struct {
 	Execution *Execution `json:"execution,omitempty"`
 }
 
+// Transport is the way of a request to the daemon (D90). It is not the
+// delivery way ([Way]).
+type Transport string
+
+// The ways to the daemon.
+const (
+	// TransportUnix is the Unix socket of the daemon.
+	TransportUnix Transport = "unix"
+	// TransportTailnet is the node of a world (D81).
+	TransportTailnet Transport = "tailnet"
+)
+
+// Transport returns the way of the request. It follows from the verified
+// origin. It is empty for an event without a session.
+func (ev Event) Transport() Transport {
+	switch ev.Verified.Origin {
+	case session.OriginVM:
+		return TransportTailnet
+	case session.OriginLocal:
+		return TransportUnix
+	}
+	return ""
+}
+
+// HasTailnet reports whether the event has a field of the way over the
+// tailnet (D90).
+func (ev Event) HasTailnet() bool {
+	v := ev.Verified
+	return v.World != "" || v.NodeID != "" || v.VMName != "" || len(v.Tags) > 0
+}
+
+// ValidateTailnet checks that an event of a VM names the world, the node
+// ID, the name of the VM and the tags, and that each other event names
+// none of them (D90).
+func (ev Event) ValidateTailnet() error {
+	v := ev.Verified
+	if v.Origin != session.OriginVM {
+		if ev.HasTailnet() {
+			return errors.New("only an event of a VM has a world, a node ID, a name and tags")
+		}
+		return nil
+	}
+	if v.World == "" || v.NodeID == "" || v.VMName == "" || len(v.Tags) == 0 {
+		return errors.New("an event of a VM needs the world, the node ID, the name and the tags")
+	}
+	return nil
+}
+
 // Way is the delivery way of an event (D65).
 type Way string
 
