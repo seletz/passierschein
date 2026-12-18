@@ -461,7 +461,7 @@ Ein Eintrag aus der Zeit vor den Konten und ein Eintrag des Fake-Backends haben 
 - Die Ausgabe mit `--json` nennt die Konten im Feld `accounts`, in der Reihenfolge von `references`. Eine Variable nennt ihr Konto im Feld `account`. Ein Eintrag ohne Konto hat kein Feld `accounts`.
 - `a38 tui` zeigt in der Liste der Ereignisse die Spalte `ACCOUNT` vor `REFERENCES`, sobald ein Eintrag des Audit-Logs ein Konto nennt. Die Spalte nennt jedes Konto des Eintrags einmal. Die Spalte erscheint ab einer Breite von 110 Zeichen, wie `REFERENCES`. Die Detailansicht nennt das Konto vor jeder Referenz und vor der Referenz jeder Variable. Die Ansicht der Sitzung nennt bei jedem Grant seine Konten.
 - Ein verborgener Eintrag ({{ ref("G51") }}) behält sein Konto.
-- `a38 audit verify` prüft das Konto in der Hash-Kette. Ein Eintrag mit Konto nutzt die kanonische Form `a38-audit-v3`, ein Eintrag ohne Konto behält `a38-audit-v1` oder `a38-audit-v2`. Die Form `a38-audit-v3` ist eine Annahme, bis der Eigentümer {{ ref("D93") }} bestätigt ({{ ref("G52") }}).
+- `a38 audit verify` prüft das Konto in der Hash-Kette. Ein Eintrag mit Konto nutzt die kanonische Form `a38-audit-v3`, ein Eintrag ohne Konto behält `a38-audit-v1` oder `a38-audit-v2`. Die Form legt {{ ref("D93") }} fest.
 
 ## a38 tui
 

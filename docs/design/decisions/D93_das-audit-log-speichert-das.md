@@ -4,14 +4,15 @@ id: 'D93'
 titel: 'Das Audit-Log speichert das Konto je Referenz in der kanonischen Form a38-audit-v3'
 bereich: 'Audit'
 lauf: '2.1'
-stand: '2026-12-12'
+stand: '2026-12-18'
 order: 5
 headless: true
 status: gueltig
 use_cases: [UC1, UC6, UC8]
 beleg:
-  notiz: zu bestätigen durch Stefan
-  annahme: true
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#118']
 ---
 # D93 — Das Audit-Log speichert das Konto je Referenz in der kanonischen Form a38-audit-v3
 

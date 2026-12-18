@@ -3,13 +3,18 @@ render_macros: true
 id: 'G52'
 titel: 'Das Design nennt keine kanonische Form für das Konto im Audit-Log'
 bereich: 'Audit'
-lauf: '2.0'
-stand: '2026-12-12'
+lauf: '2.1'
+stand: '2026-12-18'
 order: 7
 headless: true
 type: Gap
 kind: design
-status: offen
+status: geschlossen
+beleg:
+  wer: Stefan
+  datum: '2026-12-18'
+  durch: [D93]
+  quelle: ['#118']
 register:
   owner: Stefan
 ---
