@@ -13,7 +13,7 @@ Stand: 2026-12-18. Bezug: [Issue 204](https://github.com/seletz/passierschein/is
 
 Der Spike entscheidet nichts. Er vergleicht Wege und nennt die Entscheidungen für den Eigentümer. Das Thema ist nicht Teil von `0.3.0`.
 
-Der Spike hat kein echtes Token, keinen Tresor, kein echtes Tailnet und kein echtes Gerät benutzt. Das Token ist ein erfundener Text. Ein gefälschter Server im selben Prozess spielt 1Password. Ein Gerät in Software steht für das Telefon. Die Messungen liefen in einer Wegwerf-VM; der Spike hat sie danach gelöscht. Der Code liegt unter `spikes/daemon-auf-linux/`.
+Der Spike hat kein echtes Token, keinen Tresor, kein echtes Tailnet und kein echtes Gerät benutzt. Das Token ist ein erfundener Text. Ein gefälschter Server im selben Prozess spielt 1Password. Ein Gerät in Software steht für das Telefon. Die Messungen liefen in einer Wegwerf-VM auf dem Mac, angelegt mit dem vorhandenen Lima 2.3.1 (`limactl start --vm-type=vz --rosetta --mount-none template:debian-13`). Der Spike hat dafür nur das Image von Debian 13 heruntergeladen und VM und Image danach gelöscht. Der Code liegt unter `spikes/daemon-auf-linux/`.
 
 ## Frage
 
