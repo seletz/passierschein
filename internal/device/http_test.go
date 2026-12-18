@@ -17,7 +17,7 @@ const deviceNode = "nGeraet1CNTRL"
 // gets one answer for each call, and a listed device reaches only the fetch
 // and the decision. No answer names a request, a device or a node.
 func TestHandlerRejects(t *testing.T) {
-	d := New(Options{Devices: []config.Device{{Name: "geraet-beispiel", NodeID: deviceNode}}})
+	d := newHarness(t, func(o *Options) { o.Devices = []config.Device{{Name: "geraet-beispiel", NodeID: deviceNode}} }).desk
 	var logs bytes.Buffer
 	for _, tt := range []struct {
 		name, node, method, path, body string

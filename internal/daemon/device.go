@@ -87,3 +87,58 @@ func (s *Server) deviceStatus(ctx context.Context) *protocol.WorldStatus {
 	st := s.deviceNode.Status(ctx)
 	return &st
 }
+
+// noDevices is the answer to a command for the devices without the section
+// device_approval.
+func noDevices(id string) protocol.Message {
+	return &protocol.ErrorResponse{ID: id, Error: *protocol.Errorf(protocol.CodeInvalidRequest,
+		"the approval on a device is off: the configuration has no section device_approval")}
+}
+
+// deviceEnrol runs an enrolment. The message alone opens nothing (D108).
+func (s *Server) deviceEnrol(ctx context.Context, id string) protocol.Message {
+	if s.devices == nil {
+		return noDevices(id)
+	}
+	d, err := s.devices.RunEnrolment(ctx)
+	if err != nil {
+		s.log.Warn("enrolment of a device failed", "reason", oneLine(err))
+		return &protocol.ErrorResponse{ID: id, Error: *protocol.Errorf(protocol.CodeInvalidRequest, "%s", oneLine(err))}
+	}
+	e := deviceEntry(d)
+	s.log.Info("a device is enrolled", "device", e.Name, "node_id", e.NodeID, "fingerprint", e.Fingerprint, "confirmed_with", e.ConfirmedWith)
+	return &protocol.DeviceEnrolled{ID: id, Device: e}
+}
+
+// devicesList returns the confirmed devices.
+func (s *Server) devicesList(id string) protocol.Message {
+	if s.devices == nil {
+		return noDevices(id)
+	}
+	out := &protocol.Devices{ID: id, Devices: []protocol.DeviceEntry{}}
+	for _, d := range s.devices.Devices() {
+		out.Devices = append(out.Devices, deviceEntry(d))
+	}
+	return out
+}
+
+// deviceRemove removes a device (D120).
+func (s *Server) deviceRemove(id, name string) protocol.Message {
+	if s.devices == nil {
+		return noDevices(id)
+	}
+	r, err := s.devices.Remove(name)
+	if err != nil {
+		return &protocol.ErrorResponse{ID: id, Error: *protocol.Errorf(protocol.CodeNotFound, "%s", oneLine(err))}
+	}
+	res := &protocol.DeviceRemoved{ID: id, EndedGrants: r.EndedGrants}
+	if r.StoreErr != nil {
+		res.Finding = "the daemon does not accept the device any more, but the configuration file still names it; remove the entry from device_approval.devices before the next start: " + changeError(r.StoreErr).Message
+	}
+	s.log.Info("a device is removed", "device", name, "ended_grants", r.EndedGrants, "file_changed", r.StoreErr == nil)
+	return res
+}
+
+func deviceEntry(d config.Device) protocol.DeviceEntry {
+	return protocol.DeviceEntry{Name: d.Name, NodeID: d.NodeID, Fingerprint: device.DeviceFingerprint(d.Key, d.PlainKey), ConfirmedWith: string(d.ConfirmedWith)}
+}

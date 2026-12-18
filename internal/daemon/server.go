@@ -45,11 +45,9 @@ type Options struct {
 	// agent.
 	DeviceNode World
 	Devices    *device.Desk
-	// ConfigPath is the configuration file, and ConfigData is its content
-	// as read for Config. The daemon writes an admitted VM into the file
-	// (D91). Without a path, it admits no VM.
-	ConfigPath string
-	ConfigData []byte
+	// ConfigFile is the configuration file, as read for Config. The daemon
+	// writes an admitted VM into it (D91). Without it, it admits no VM.
+	ConfigFile *config.File
 	// Logger receives the log of the socket layer. Nil discards the log.
 	Logger *slog.Logger
 	// Clock is the clock of the server. Nil is the system clock.
@@ -102,7 +100,7 @@ func New(opts Options) (*Server, error) {
 		agent:      opts.Agent,
 		admin:      opts.Admin,
 		worlds:     opts.Worlds,
-		vms:        newAdmission(opts.Config.Worlds, opts.ConfigPath, opts.ConfigData),
+		vms:        newAdmission(opts.Config.Worlds, opts.ConfigFile),
 		log:        opts.Logger,
 		clock:      opts.Clock,
 		reg:        newRegistry(),

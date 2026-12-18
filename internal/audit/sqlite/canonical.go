@@ -34,11 +34,19 @@ const canonicalVersionAccount = "a38-audit-v3"
 // entry keeps its form.
 const canonicalVersionTailnet = "a38-audit-v4"
 
+// canonicalVersionDevice is the first field of the canonical form of an
+// entry with a field of the approval on a device (D119, G71). The form has
+// the fields of "a38-audit-v4", with an empty way for a local entry, and
+// the fields of the device after them. Each other entry keeps its form.
+const canonicalVersionDevice = "a38-audit-v5"
+
 // form says which version of the canonical form an entry uses. The choice
 // is in this one place: to extend "a38-audit-v2" with the accounts
 // instead of the version "a38-audit-v3" (G52), change only this function.
 func form(e audit.Entry) (version string, withExec, withAccounts, withTailnet bool) {
 	switch {
+	case e.Device != nil:
+		return canonicalVersionDevice, true, true, true
 	case e.HasTailnet():
 		return canonicalVersionTailnet, true, true, true
 	case e.HasAccount():
@@ -106,6 +114,13 @@ func form(e audit.Entry) (version string, withExec, withAccounts, withTailnet bo
 //
 //  26. "tailnet" (the way), World, NodeID, VMName, the number of tags, then
 //     each tag
+//
+// An entry with a field of the approval on a device (D119) starts with the
+// version text "a38-audit-v5", has the fields 2 to 26 of "a38-audit-v4"
+// (for a local entry the way is the empty text), and adds:
+//
+//  27. "device", DecidedVia, Name, NodeID, KeyFingerprint, Binding,
+//     Signature and NoticeSentAt, in decimal
 //
 // The length prefix makes the form unambiguous: no text of one field can
 // move into the next field. The form does not contain PrevHash and Hash;
@@ -212,13 +227,27 @@ func canonical(e audit.Entry) []byte {
 	if !tailnet {
 		return b
 	}
-	put(string(audit.TransportTailnet))
+	if e.Device != nil && !e.HasTailnet() {
+		put("")
+	} else {
+		put(string(audit.TransportTailnet))
+	}
 	put(e.Verified.World)
 	put(e.Verified.NodeID)
 	put(e.Verified.VMName)
 	num(int64(len(e.Verified.Tags)))
 	for _, tag := range e.Verified.Tags {
 		put(tag)
+	}
+	if d := e.Device; d != nil {
+		put("device")
+		put(string(d.DecidedVia))
+		put(d.Name)
+		put(d.NodeID)
+		put(d.KeyFingerprint)
+		put(d.Binding)
+		put(string(d.Signature))
+		num(d.NoticeSentAt)
 	}
 	return b
 }

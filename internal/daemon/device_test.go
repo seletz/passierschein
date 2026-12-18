@@ -4,6 +4,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"errors"
 	"io"
 	"log/slog"
@@ -13,13 +16,35 @@ import (
 	"testing"
 	"time"
 
+	"github.com/seletz/passierschein/internal/approval"
+	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/client"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/token"
 )
 
 const deviceNodeID = "nGeraet1CNTRL"
+
+// newDesk returns a desk without an audit log.
+func newDesk(t *testing.T, ui device.EnrolUI, store device.Store, devices ...config.Device) *device.Desk {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store == nil {
+		store = config.NewFile("", nil)
+	}
+	d, err := device.New(device.Options{Key: key, UI: ui, Store: store, Devices: devices,
+		URL:    func(context.Context) string { return "http://100.64.0.2:8439" },
+		Record: func(audit.Event) error { return nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
 
 // startWithDevice starts a daemon with the node of the approval on a Unix
 // listener and with one device in the list.
@@ -30,7 +55,7 @@ func startWithDevice(t *testing.T, node PeerNode, whois error, logs io.Writer) (
 	broker := newFakeBroker()
 	r := startServer(t, worldConfig(t), broker, func(s *Server) {
 		s.deviceNode = w
-		s.devices = device.New(device.Options{Devices: []config.Device{{Name: "geraet-beispiel", NodeID: deviceNodeID}}})
+		s.devices = newDesk(t, nil, nil, config.Device{Name: "geraet-beispiel", NodeID: deviceNodeID})
 		s.log = slog.New(slog.NewTextHandler(logs, nil))
 	})
 	return broker, r, path
@@ -141,7 +166,7 @@ func TestDeviceNodeHasNoOtherProtocol(t *testing.T) {
 func TestDeviceNodeStatusAndStop(t *testing.T) {
 	w := &fakeWorld{name: "a38-freigabe", err: errors.New("no state"), closed: make(chan struct{})}
 	r := startServer(t, testConfig(t, nil), newFakeBroker(), func(s *Server) {
-		s.deviceNode, s.devices = w, device.New(device.Options{})
+		s.deviceNode, s.devices = w, newDesk(t, nil, nil)
 	})
 	r.wantWorks(t)
 	c, err := client.DialAdmin(testCtx(t), r.srv.AdminSocket())
@@ -161,5 +186,105 @@ func TestDeviceNodeStatusAndStop(t *testing.T) {
 	case <-w.closed:
 	default:
 		t.Error("the stop did not close the node")
+	}
+}
+
+// waitingUI is a human who opens the window and then looks at the QR code.
+type waitingUI struct {
+	auth   approval.AuthResult
+	shown  chan struct{}
+	hidden chan struct{}
+}
+
+func (u *waitingUI) Open(context.Context) (device.Opening, error) {
+	return device.Opening{Auth: u.auth}, nil
+}
+
+func (u *waitingUI) Show(ctx context.Context, _ token.Token) error {
+	close(u.shown)
+	<-ctx.Done()
+	close(u.hidden)
+	return nil
+}
+
+func (u *waitingUI) Confirm(context.Context, device.Candidate) (device.Naming, error) {
+	return device.Naming{}, errors.New("no device")
+}
+
+func waitClosed(t *testing.T, what string, ch <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(testTimeout):
+		t.Fatalf("%s: nothing happened", what)
+	}
+}
+
+// T75 (step 1), D108: the command of the admin socket alone opens no window.
+// With Touch ID a window opens, and the end of the command closes it.
+func TestDeviceEnrolOverAdminSocket(t *testing.T) {
+	for _, auth := range []approval.AuthResult{{Policy: "skipped", OK: true}, {Policy: "biometrics", OK: true}} {
+		ui := &waitingUI{auth: auth, shown: make(chan struct{}), hidden: make(chan struct{})}
+		w, _ := newFakeWorld(t, "a38-freigabe")
+		desk := newDesk(t, ui, nil)
+		r := startServer(t, testConfig(t, nil), newFakeBroker(), func(s *Server) { s.deviceNode, s.devices = w, desk })
+		c, err := client.DialAdmin(testCtx(t), r.srv.AdminSocket())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if auth.Policy == "skipped" {
+			_, err := c.DeviceEnrol(testCtx(t))
+			wantCode(t, err, protocol.CodeInvalidRequest)
+			if desk.EnrolOpen() {
+				t.Error("a window is open without Touch ID")
+			}
+			_ = c.Close()
+			continue
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_, _ = c.DeviceEnrol(testCtx(t))
+		}()
+		waitClosed(t, "QR code", ui.shown)
+		if !desk.EnrolOpen() {
+			t.Error("no window is open")
+		}
+		_ = c.Close()
+		waitClosed(t, "end of the command", ui.hidden)
+		waitClosed(t, "answer", done)
+	}
+}
+
+// D120, D105: without the section each command for the devices says so. A
+// removal that the file does not follow names it.
+func TestDeviceCommands(t *testing.T) {
+	r := startServer(t, testConfig(t, nil), newFakeBroker())
+	c, err := client.DialAdmin(testCtx(t), r.srv.AdminSocket())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	_, e1 := c.DeviceEnrol(testCtx(t))
+	_, e2 := c.DevicesList(testCtx(t))
+	_, e3 := c.DeviceRemove(testCtx(t), "geraet-beispiel")
+	for _, err := range []error{e1, e2, e3} {
+		wantCode(t, err, protocol.CodeInvalidRequest)
+	}
+
+	_, r2, path := startWithDevice(t, PeerNode{NodeID: deviceNodeID}, nil, io.Discard)
+	c2, err := client.DialAdmin(testCtx(t), r2.srv.AdminSocket())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c2.Close() })
+	_, err = c2.DeviceRemove(testCtx(t), "fehlt")
+	wantCode(t, err, protocol.CodeNotFound)
+	res, err := c2.DeviceRemove(testCtx(t), "geraet-beispiel")
+	if err != nil || !strings.Contains(res.Finding, "still names it") {
+		t.Errorf("DeviceRemove() = %+v, %v", res, err)
+	}
+	if status, _ := post(t, deviceClient(path), "/v1/challenge", ""); status != http.StatusForbidden {
+		t.Errorf("a removed device gets %d", status)
 	}
 }

@@ -235,7 +235,7 @@ func TestWorldStatusAndStop(t *testing.T) {
 // D91 (point 5), D87: the waiting VMs have a limit, a repeated attempt
 // counts one time, and the claimed name has no control character.
 func TestWaitingVMs(t *testing.T) {
-	a := newAdmission(worldConfig(t).Worlds, "", nil)
+	a := newAdmission(worldConfig(t).Worlds, nil)
 	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	for i := range maxWaiting + 3 {
 		node := PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm\x1b[2J-neu\n", Tags: []string{"tag:agent"}}

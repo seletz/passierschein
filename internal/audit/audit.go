@@ -55,6 +55,20 @@ const (
 	// EventExecution: "a38 mcp" reported the result of a command of the
 	// exec way (D65). The fields of the result are claims of "a38 mcp".
 	EventExecution EventType = "execution"
+	// EventEnrolmentOpened: the human opened the enrolment of a device on
+	// the Mac (D108, D119).
+	EventEnrolmentOpened EventType = "enrolment_opened"
+	// EventDeviceRegistered: a device proved the code. It is not confirmed
+	// and approves nothing.
+	EventDeviceRegistered EventType = "device_registered"
+	// EventDeviceConfirmed: the human confirmed the device on the Mac.
+	EventDeviceConfirmed EventType = "device_confirmed"
+	// EventDeviceRemoved: the human removed the device (D120).
+	EventDeviceRemoved EventType = "device_removed"
+	// EventDecisionRejected: the daemon refused the message of a device.
+	// The detail names the reason. The daemon writes many equal attempts
+	// of one node as one event.
+	EventDecisionRejected EventType = "decision_rejected"
 )
 
 // EventTypes returns all kinds of event. The caller owns the slice.
@@ -62,6 +76,7 @@ func EventTypes() []EventType {
 	return []EventType{
 		EventRequest, EventBundle, EventDecision, EventGrant, EventDelivery,
 		EventDenial, EventRevocation, EventExpiry, EventError, EventExecution,
+		EventEnrolmentOpened, EventDeviceRegistered, EventDeviceConfirmed, EventDeviceRemoved, EventDecisionRejected,
 	}
 }
 
@@ -136,6 +151,64 @@ type Event struct {
 	// the event execution has it. Its fields are claims of "a38 mcp", apart
 	// from the verified facts (D4, D65).
 	Execution *Execution `json:"execution,omitempty"`
+	// Device says where a decision was made and names the device of the
+	// human (D119). It is nil for an event without both.
+	Device *Device `json:"device,omitempty"`
+}
+
+// DecidedVia is the place of a decision (D119).
+type DecidedVia string
+
+// The places of a decision.
+const (
+	// DecidedMac: the approval app on the Mac.
+	DecidedMac DecidedVia = "mac"
+	// DecidedDevice: a device of the human.
+	DecidedDevice DecidedVia = "device"
+)
+
+// Device holds the fields of the approval on a device (D119). It never
+// holds the device token, an auth key or the code of an enrolment.
+type Device struct {
+	// DecidedVia is the place of the decision. It is empty for an event
+	// that is no decision.
+	DecidedVia DecidedVia `json:"decided_via,omitempty"`
+	// Name is the name of the device in the list. It is empty for a node
+	// that is not in the list and for a decision on the Mac.
+	Name string `json:"device,omitempty"`
+	// NodeID is the node of the device.
+	NodeID string `json:"node_id,omitempty"`
+	// KeyFingerprint is the fingerprint of the device. It covers both
+	// public keys.
+	KeyFingerprint string `json:"device_key_fp,omitempty"`
+	// Binding is the signed text of the decision, as the device sent it.
+	Binding string `json:"binding,omitempty"`
+	// Signature is the signature of the device over the binding.
+	Signature []byte `json:"signature,omitempty"`
+	// NoticeSentAt is the time of the notice in Unix nanoseconds, or 0
+	// without one.
+	NoticeSentAt int64 `json:"notice_sent_at,omitempty"`
+}
+
+// ValidateDevice checks the place of the decision of an event.
+func (ev Event) ValidateDevice() error {
+	d := ev.Device
+	if d == nil {
+		return nil
+	}
+	switch d.DecidedVia {
+	case "", DecidedMac:
+		if d.Binding != "" || len(d.Signature) > 0 {
+			return errors.New("only a decision of a device has a binding and a signature")
+		}
+	case DecidedDevice:
+		if d.Name == "" || d.KeyFingerprint == "" || d.Binding == "" || len(d.Signature) == 0 {
+			return errors.New("a decision of a device needs its name, its fingerprint, the binding and the signature")
+		}
+	default:
+		return errors.New("the place of the decision is unknown")
+	}
+	return nil
 }
 
 // Transport is the way of a request to the daemon (D90). It is not the

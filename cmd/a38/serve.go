@@ -110,15 +110,28 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 	}
 
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	if a := cfg.DeviceApproval; a != nil {
+		// D109: a device from an enrolment without Touch ID is valid only
+		// with the fake backend.
+		if err := device.CheckStart(backend.Kind(f.backend).Real(), a.Devices); err != nil {
+			_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
+			return exitFailure
+		}
+	}
 	b, lock, closeAll, err := newBroker(f, cfg, log)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 		return exitFailure
 	}
 	defer closeAll()
-	opts := daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), ConfigPath: path, ConfigData: data, Logger: log}
+	file := config.NewFile(path, data)
+	opts := daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), ConfigFile: file, Logger: log}
 	if cfg.DeviceApproval != nil {
-		opts.DeviceNode, opts.Devices = newDeviceNode(cfg), device.New(device.Options{Devices: cfg.DeviceApproval.Devices})
+		opts.DeviceNode = newDeviceNode(cfg)
+		if opts.Devices, err = newDesk(f, cfg, file, opts.DeviceNode, b, log); err != nil {
+			_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
+			return exitFailure
+		}
 	}
 	srv, err := daemon.New(opts)
 	if err != nil {

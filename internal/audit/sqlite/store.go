@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS entries (
 	hash         TEXT    NOT NULL,
 	command      TEXT    NOT NULL DEFAULT '',
 	execution    TEXT    NOT NULL DEFAULT '',
-	tailnet      TEXT    NOT NULL DEFAULT ''
+	tailnet      TEXT    NOT NULL DEFAULT '',
+	device       TEXT    NOT NULL DEFAULT ''
 );`
 
 // execColumns are the columns of the exec way (D65). An audit file of an
@@ -76,9 +77,13 @@ var execColumns = []string{"command", "execution"}
 // file of an earlier version does not have it; Open adds it.
 const tailnetColumn = "tailnet"
 
+// deviceColumn is the column of the approval on a device (D119). An audit
+// file of an earlier version does not have it; Open adds it.
+const deviceColumn = "device"
+
 const columns = `seq, time_ns, type, session_id, origin, project, peer_pid, peer_uid,
 	process, cwd, session_name, agent, task, reason, refs, code, request_id,
-	grant_id, lifetime_s, detail, prev_hash, hash, command, execution, tailnet`
+	grant_id, lifetime_s, detail, prev_hash, hash, command, execution, tailnet, device`
 
 // columnsWithout returns the column list for a file that does not have the
 // columns of missing. They read as the empty text.
@@ -179,8 +184,8 @@ func OpenReadOnly(path string, opts ...Option) (*Store, error) {
 	return s, nil
 }
 
-// missingColumns returns the columns of the exec way and of the way over
-// the tailnet that the file does not have.
+// missingColumns returns the columns of the exec way, of the way over the
+// tailnet and of the device that the file does not have.
 func (s *Store) missingColumns() ([]string, error) {
 	rows, err := s.db.Query(`SELECT name FROM pragma_table_info('entries')`)
 	if err != nil {
@@ -199,7 +204,7 @@ func (s *Store) missingColumns() ([]string, error) {
 		return nil, fmt.Errorf("audit: cannot read the audit file: %w", err)
 	}
 	var missing []string
-	for _, c := range append(slices.Clone(execColumns), tailnetColumn) {
+	for _, c := range append(slices.Clone(execColumns), tailnetColumn, deviceColumn) {
 		if !have[c] {
 			missing = append(missing, c)
 		}
@@ -289,6 +294,9 @@ func (s *Store) Append(ctx context.Context, ev audit.Event) (audit.Entry, error)
 	if err := ev.ValidateTailnet(); err != nil {
 		return audit.Entry{}, fmt.Errorf("audit: invalid origin in event: %w", err)
 	}
+	if err := ev.ValidateDevice(); err != nil {
+		return audit.Entry{}, fmt.Errorf("audit: invalid device in event: %w", err)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -319,12 +327,16 @@ func (s *Store) Append(ctx context.Context, ev audit.Event) (audit.Entry, error)
 	if err != nil {
 		return audit.Entry{}, err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO entries (`+columns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	device, err := encodeJSON(e.Device)
+	if err != nil {
+		return audit.Entry{}, err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO entries (`+columns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		e.Seq, e.Time.UnixNano(), string(e.Type), string(e.Verified.SessionID), string(e.Verified.Origin),
 		e.Verified.Project, e.Verified.PeerPID, e.Verified.PeerUID, e.Verified.Process, e.Verified.Cwd,
 		e.Claims.SessionName, e.Claims.Agent, e.Claims.Task, e.Claims.Reason, refs,
 		string(e.Result.Code), e.Result.RequestID, e.Result.GrantID, e.Result.LifetimeSeconds,
-		e.Result.Detail, e.PrevHash, e.Hash, command, execution, tailnet)
+		e.Result.Detail, e.PrevHash, e.Hash, command, execution, tailnet, device)
 	if err != nil {
 		return audit.Entry{}, fmt.Errorf("audit: cannot write the entry: %w", err)
 	}
@@ -353,7 +365,7 @@ func (s *Store) Probe(ctx context.Context) (err error) {
 		}
 	}()
 	// The number 0 is never the number of an entry.
-	if _, err := tx.ExecContext(ctx, `INSERT INTO entries (`+columns+`) VALUES (0,0,'','','','',0,0,'','','','','','','','','','',0,'','','','','','')`); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO entries (`+columns+`) VALUES (0,0,'','','','',0,0,'','','','','','','','','','',0,'','','','','','','')`); err != nil {
 		return fmt.Errorf("audit: cannot write the audit file: %w", err)
 	}
 	return nil
@@ -374,6 +386,11 @@ func cloneEvent(ev audit.Event) audit.Event {
 	if ev.Execution != nil {
 		x := *ev.Execution
 		ev.Execution = &x
+	}
+	if ev.Device != nil {
+		d := *ev.Device
+		d.Signature = slices.Clone(d.Signature)
+		ev.Device = &d
 	}
 	if len(ev.Accounts) == 0 {
 		ev.Accounts = nil
@@ -499,12 +516,12 @@ type scanner interface{ Scan(dest ...any) error }
 // valid; Verify reports that as a finding and List as an error.
 func scanEntry(r scanner) (e audit.Entry, refsErr error, err error) {
 	var timeNS int64
-	var typ, origin, sid, code, refs, command, execution, tailnet string
+	var typ, origin, sid, code, refs, command, execution, tailnet, device string
 	err = r.Scan(&e.Seq, &timeNS, &typ, &sid, &origin, &e.Verified.Project, &e.Verified.PeerPID,
 		&e.Verified.PeerUID, &e.Verified.Process, &e.Verified.Cwd, &e.Claims.SessionName,
 		&e.Claims.Agent, &e.Claims.Task, &e.Claims.Reason, &refs, &code, &e.Result.RequestID,
 		&e.Result.GrantID, &e.Result.LifetimeSeconds, &e.Result.Detail, &e.PrevHash, &e.Hash,
-		&command, &execution, &tailnet)
+		&command, &execution, &tailnet, &device)
 	if err != nil {
 		return e, nil, err
 	}
@@ -522,6 +539,9 @@ func scanEntry(r scanner) (e audit.Entry, refsErr error, err error) {
 	}
 	if refsErr == nil {
 		refsErr = decodeTailnet(tailnet, &e.Verified)
+	}
+	if refsErr == nil {
+		e.Device, refsErr = decodeJSON[audit.Device](device)
 	}
 	return e, refsErr, nil
 }

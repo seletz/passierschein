@@ -15,7 +15,7 @@ func (s Store) check() error {
 	if s.Service == "" || s.Account == "" {
 		return errors.New("keychain: the service and the account of the item must not be empty")
 	}
-	if testing.Testing() && s.Service == ProductService {
+	if testing.Testing() && (s.Service == ProductService || s.Service == DeviceService) {
 		return errors.New("keychain: a test must not use the product item; use a service name that starts with " + TestPrefix)
 	}
 	return nil

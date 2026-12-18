@@ -8,9 +8,11 @@ import (
 )
 
 func TestEventTypes(t *testing.T) {
-	// The nine kinds of event of D36 and the kind "execution" of D65. A
-	// change here is a change of the design.
-	want := []EventType{"request", "bundle", "decision", "grant", "delivery", "denial", "revocation", "expiry", "error", "execution"}
+	// The nine kinds of event of D36, the kind "execution" of D65 and the
+	// five kinds of the approval on a device of D119. A change here is a
+	// change of the design.
+	want := []EventType{"request", "bundle", "decision", "grant", "delivery", "denial", "revocation", "expiry", "error", "execution",
+		"enrolment_opened", "device_registered", "device_confirmed", "device_removed", "decision_rejected"}
 	got := EventTypes()
 	if len(got) != len(want) {
 		t.Fatalf("EventTypes() has %d kinds, want %d", len(got), len(want))
