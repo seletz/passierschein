@@ -7,7 +7,7 @@
 # Same version as the go directive in go.mod (tools:check).
 go = "1.27.5"
 # Runs the docs toolchain (Zensical, pinned in pyproject.toml and uv.lock).
-uv = "0.13.15"
+uv = "0.14.0"
 # Builds the release archives, checksums and SBOMs (.goreleaser.yml).
 goreleaser = "2.20.6"
 # Built with the pinned Go, so the linter is never older than go.mod.
@@ -103,8 +103,13 @@ description = "CI only (macOS workflow): integration test T15 with the CI servic
 run = "bash scripts/onepassword-integration-ci.sh"
 
 [tasks.check]
-description = "All checks of CI: fmt, vet, lint, test, vuln, secrets, tools:check, deps:linux:check, deps:tsnet:check"
-depends = ["fmt", "vet", "lint", "test", "vuln", "secrets", "tools:check", "deps:linux:check", "deps:tsnet:check"]
+description = "All checks of CI: check:static and test"
+depends = ["check:static", "test"]
+
+# CI runs the tests in a job of their own. A new check belongs here.
+[tasks."check:static"]
+description = "All checks without the tests: fmt, vet, lint, vuln, secrets, tools:check, deps:linux:check, deps:tsnet:check"
+depends = ["fmt", "vet", "lint", "vuln", "secrets", "tools:check", "deps:linux:check", "deps:tsnet:check"]
 
 [tasks."design:check"]
 description = "Check the design set (docs/design) with dg-register; local only, needs the globally installed dg-register (mise global)"
