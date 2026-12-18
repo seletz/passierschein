@@ -38,3 +38,7 @@ laeufe:
         bedeutung: '0.3.0: exec-Weg und mehrere Konten, vor dem Praxistest 0.3.0 (ab D60, F21, T32, G35, RI13, UC15)'
         seit: '2026-11-15'
         quelle: ['#91', '#117']
+      - id: '2.2'
+        bedeutung: 'Weg über das Tailnet (O1), nicht Teil von 0.3.0 (ab UC17, D81, F27, T53, G53, RI15)'
+        seit: '2026-12-18'
+        quelle: ['#181', '#183']
