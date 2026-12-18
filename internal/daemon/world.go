@@ -92,12 +92,14 @@ func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 		}
 	}
 	if reason != "" {
-		s.log.Warn("connection of a world rejected", "world", key.world, "reason", reason, "node_id", node.NodeID, "tags", node.Tags)
+		if write, skipped := s.rejects.note(rejectKey{key.world, node.NodeID, reason}, s.clock.Now()); write {
+			s.log.Warn("connection of a world rejected", "world", key.world, "reason", reason, "node_id", node.NodeID, "tags", node.Tags, "skipped", skipped)
+		}
 		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
 		out.send("", &protocol.ErrorResponse{Error: *protocol.Errorf(protocol.CodePeerRejected, "%s", answer)})
 		return
 	}
-	s.serveAgent(ctx, c, session.Facts{Origin: session.OriginVM, Project: vm.Project, World: key.world,
+	s.serveVM(ctx, c, session.Facts{Origin: session.OriginVM, Project: vm.Project, World: key.world,
 		NodeID: vm.NodeID, VMName: vm.Name, Tags: slices.Clone(node.Tags)})
 }
 
