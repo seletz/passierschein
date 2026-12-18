@@ -465,6 +465,36 @@ func TestNoGrantForRemovedDevice(t *testing.T) {
 	}
 }
 
+// D120, T80: the same for a command. It gets no grant and no value.
+func TestNoCommandForRemovedDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.b.SetDevices(func(string) bool { return false })
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refPass))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	o := phone.Offer(view)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, o.Facts.Lifetimes[0], o.Facts.Credentials[0].ID)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-done:
+		if r.code() != protocol.CodeDenied || len(h.grants()) != 0 || len(h.eventsOf(audit.EventGrant))+len(h.eventsOf(audit.EventDelivery)) != 0 {
+			t.Errorf("answer = %s, %d grants", r.code(), len(h.grants()))
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if ev := h.eventsOf(audit.EventDenial); len(ev) != 1 || ev[0].Device == nil || ev[0].Device.Name != "geraet-a" {
+		t.Errorf("denials = %+v", ev)
+	}
+}
+
 // D109: a UI cannot claim the decision of a device.
 func TestUICannotClaimDevice(t *testing.T) {
 	phone := devicetest.New(t, "nA")

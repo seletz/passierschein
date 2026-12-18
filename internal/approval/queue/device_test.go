@@ -100,6 +100,55 @@ func TestQueueEndOnMac(t *testing.T) {
 	}
 }
 
+// lateClock has a timer that fires at the moment when the queue looks at it.
+// atFire runs just before.
+type lateClock struct {
+	*clock.Fake
+	atFire func()
+}
+
+type lateTimer struct{ c lateClock }
+
+func (t lateTimer) C() <-chan time.Time {
+	t.c.atFire()
+	ch := make(chan time.Time, 1)
+	ch <- t.c.Now()
+	return ch
+}
+func (lateTimer) Stop() bool { return false }
+
+func (c lateClock) NewTimer(time.Duration) clock.Timer { return lateTimer{c} }
+
+// D113, D114, T72: a device decides in time, and the timer of the queue fires
+// at the same moment. The answer to the device and the result are the same
+// decision. The select takes one of the two at random, so the test repeats it.
+func TestQueueDeviceAtDeadline(t *testing.T) {
+	for range 30 {
+		fake := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+		phone := devicetest.New(t, "nA")
+		desk := newDesk(t, fake, phone)
+		clk := lateClock{Fake: fake, atFire: func() {
+			c, err := desk.Challenge("nA")
+			if err != nil {
+				t.Fatal(err)
+			}
+			view, err := desk.Pending("nA", phone.Fetch(c))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := desk.Decide("nA", "r1", phone.Deny(view)); err != nil {
+				t.Fatal(err)
+			}
+		}}
+		q := queue.New(fakeui.NewRecorder(fakeui.ReplyBlock()), clk, 0)
+		q.SetDevices(desk)
+		d, err := q.Approve(context.Background(), devRequest("r1"))
+		if err != nil || d.Outcome != approval.OutcomeDenied || d.Device == nil || d.Device.DecidedVia != audit.DecidedDevice {
+			t.Fatalf("Approve() = %+v, %v, but the device decided", d, err)
+		}
+	}
+}
+
 // D109, D119: without devices a decision names no place, also if the UI
 // claims one.
 func TestQueueWithoutDevices(t *testing.T) {
