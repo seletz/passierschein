@@ -29,7 +29,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # One job for each part: in one job the tests came near the time limit, and
+  # a failure on the iPhone left the iPad out.
   device-app:
+    name: device-app (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [unit, iphone, ipad]
     # The only image with Xcode 27 and simulators for iOS 27; see macos.yml.
     runs-on: xcode-27
     timeout-minutes: 60
@@ -45,13 +52,8 @@ jobs:
           cache_key_prefix: mise-device-app-v1
 
       - name: Check the sources and the Secure Enclave code
+        if: matrix.part == 'unit'
         run: mise run device-app:check
 
-      - name: Unit tests
-        run: mise run device-app:test -- unit
-
-      - name: UI tests on iPhone
-        run: mise run device-app:test -- iphone
-
-      - name: UI tests on iPad
-        run: mise run device-app:test -- ipad
+      - name: Tests (${{ matrix.part }})
+        run: mise run device-app:test -- ${{ matrix.part }}
