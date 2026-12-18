@@ -417,7 +417,7 @@ Ist der Schlüssel nicht lesbar, startet der Daemon nicht. Er legt nie still ein
 
 Für Tests nimmt der Daemon mit dem Fake-Backend und `--ui auto-approve` ein Gerät ohne Touch ID auf.
 Den Text des QR-Codes schreibt er dann nach `enrolment.json` unter `paths.device_dir`. Die Datei verschwindet mit dem Fenster.
-Ein solches Gerät trägt `confirmed_with: none`.
+Jede Aufnahme mit dem Fake-Backend trägt `confirmed_with: none`, auch mit `--ui app` ({{ ref("D109") }}).
 Mit einem echten Backend verweigert der Daemon damit den Start und nennt das Gerät ({{ ref("D109") }}).
 
 ## a38 fault

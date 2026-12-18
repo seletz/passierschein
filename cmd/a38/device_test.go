@@ -402,8 +402,14 @@ printf '{"version":1,"type":"device_enrolment_answer","enrolment_id":"%s","outco
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := cfg.DeviceApproval.Devices; len(d) != 1 || d[0].Name != "geraet-beispiel" || d[0].ConfirmedWith != config.ConfirmedTouchID {
+	// T82 (steps 2 to 4), D109: the app answered "biometrics", but a daemon
+	// with the fake backend takes any program as the app. A daemon with a real
+	// backend does not accept the device.
+	if d := cfg.DeviceApproval.Devices; len(d) != 1 || d[0].Name != "geraet-beispiel" || d[0].ConfirmedWith != config.ConfirmedNone {
 		t.Errorf("devices of the configuration = %+v", d)
+	}
+	if err := device.CheckStart(true, cfg.DeviceApproval.Devices); err == nil {
+		t.Error("a real backend accepts a device from an enrolment with the fake backend")
 	}
 	for _, secret := range []string{authKey, qr.Code} {
 		(&worldSetup{dir: s.dir}).wantNoKey(t, secret, out.String(), errOut.String(), log.String())

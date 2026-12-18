@@ -678,6 +678,36 @@ func TestNoGrantForRemovedDevice(t *testing.T) {
 	}
 }
 
+// D120, T80: the same for a command. It gets no grant and no value.
+func TestNoCommandForRemovedDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.b.SetDevices(func(string) bool { return false })
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refPass))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	o := phone.Offer(view)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, o.Facts.Lifetimes[0], o.Facts.Credentials[0].ID)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case r := <-done:
+		if r.code() != protocol.CodeDenied || len(h.grants()) != 0 || len(h.eventsOf(audit.EventGrant))+len(h.eventsOf(audit.EventDelivery)) != 0 {
+			t.Errorf("answer = %s, %d grants", r.code(), len(h.grants()))
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if ev := h.eventsOf(audit.EventDenial); len(ev) != 1 || ev[0].Device == nil || ev[0].Device.Name != "geraet-a" {
+		t.Errorf("denials = %+v", ev)
+	}
+}
+
 // D109: a UI cannot claim the decision of a device.
 func TestUICannotClaimDevice(t *testing.T) {
 	phone := devicetest.New(t, "nA")
@@ -703,5 +733,63 @@ func TestUIFailureEndsDeviceRequest(t *testing.T) {
 	}
 	if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) {
 		t.Errorf("Pending() = %v", err)
+	}
+}
+
+// T80, D120, D136: the device approves a command of test or prod, and the
+// human removes it before the grant or while the backend reads the value. The
+// agent gets no value, and the audit log names no delivery. Each grant of the
+// audit log has an end.
+func TestRemovedDeviceGetsNoCommand(t *testing.T) {
+	for name, tt := range map[string]struct {
+		ref      string
+		lifetime int64
+		during   bool // remove the device while the backend reads
+	}{
+		"prod before the grant":    {refProd, 0, false},
+		"prod during the delivery": {refProd, 0, true},
+		"test before the grant":    {refTest, 1800, false},
+		"test during the delivery": {refTest, 1800, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			phone := devicetest.New(t, "nA")
+			h := withDevices(t, []*devicetest.Device{phone}, withConfig(prodOn))
+			slow := newSlow(h.be)
+			slow.onRead = true
+			h.b.be = slow
+			if !tt.during {
+				h.b.SetDevices(func(string) bool { return false })
+			}
+			done := h.start(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", []string{"-l"}, "PGPASSWORD", tt.ref))
+			view := h.view(phone)
+			h.clk.Advance(device.MinDelay)
+			if err := h.decide(phone, view, phone.Approve(view, tt.lifetime, "c1")); err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if tt.during {
+				want = 1
+				select {
+				case <-slow.entered:
+				case <-time.After(10 * time.Second):
+					t.Fatal("the backend reads no value")
+				}
+				if _, err := h.desk.Remove("geraet-a"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			close(slow.release)
+			if r := h.end(done); r.code() != protocol.CodeDenied {
+				t.Errorf("answer = %s, want %s", r.code(), protocol.CodeDenied)
+			}
+			if n := len(h.eventsOf(audit.EventDelivery)); n != 0 || len(h.grants()) != 0 {
+				t.Errorf("%d deliveries and %d grants after the removal", n, len(h.grants()))
+			}
+			grants := len(h.eventsOf(audit.EventGrant))
+			ends := len(h.eventsOf(audit.EventExpiry)) + len(h.eventsOf(audit.EventRevocation))
+			if grants != want || ends != want {
+				t.Errorf("%d grants and %d ends in the audit log, want %d", grants, ends, want)
+			}
+		})
 	}
 }

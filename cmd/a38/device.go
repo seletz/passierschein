@@ -85,7 +85,8 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 		return nil, err
 	}
 	o := device.Options{
-		Key: key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Waiting: b.Waiting, Logger: log,
+		FakeBackend: !backend.Kind(f.backend).Real(),
+		Key:         key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Waiting: b.Waiting, Logger: log,
 		PushTokens: filepath.Join(cfg.Paths.DeviceDir, "push-tokens.json"),
 		URL: func(ctx context.Context) string {
 			st := node.Status(ctx)
@@ -295,7 +296,7 @@ func runDeviceEnrol(args []string, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "Enrolled the device %s.\n  Node         %s\n  Fingerprint  %s\n", res.Device.Name, res.Device.NodeID, res.Device.Fingerprint)
 	if res.Device.ConfirmedWith != string(config.ConfirmedTouchID) {
-		_, _ = fmt.Fprintln(stdout, "The device was enrolled without Touch ID. It is valid only with the fake backend.")
+		_, _ = fmt.Fprintln(stdout, "The device was enrolled with the fake backend or without Touch ID. It is valid only with the fake backend.")
 	}
 	return exitOK
 }

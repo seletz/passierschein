@@ -44,8 +44,8 @@ var (
 	ErrNotConfirmed = errors.New("the human did not confirm the step on the Mac")
 	// ErrEnrolExpired: no device enrolled before the window closed.
 	ErrEnrolExpired = errors.New("the time for the enrolment ended")
-	// ErrProof: the device did not prove the code. The window is closed.
-	ErrProof = errors.New("a device sent a wrong proof of the code; the enrolment is closed")
+	// ErrProof: the node did not prove the code. The window stays open.
+	ErrProof = errors.New("the proof of the code is wrong")
 	// ErrKeys: the keys of the device are not usable. The window is closed.
 	ErrKeys = errors.New("a device sent keys that are not valid, equal or known; the enrolment is closed")
 	// ErrUnknownDevice: no device of the list has the name.
@@ -132,6 +132,10 @@ type registration struct {
 	err       error
 }
 
+// checkNodes is the next step after an enrolment that failed while the QR code
+// was visible (RI28).
+const checkNodes = "if this was not you, look for an unknown node in the admin console of the tailnet and remove it"
+
 var codeText = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 // EnrolProof returns the proof that a device knows the code of the QR code:
@@ -160,14 +164,20 @@ func (d *Desk) EnrolOpen() bool {
 }
 
 // Enrol handles the message of a device that enrols. It is the only call
-// for a node that is not in the list. The first message uses up the window:
-// a wrong proof closes it, and a code is valid one time (D108, D128).
+// for a node that is not in the list. The first message with the right proof
+// uses up the window: a code is valid one time (D108, D128). A wrong proof
+// changes nothing: each node of the tailnet can send one, and nobody guesses
+// 128 bits in five minutes (G82).
 func (d *Desk) Enrol(n Node, r EnrolRequest) (Signed, error) {
 	d.mu.Lock()
 	w := d.window
 	if w == nil || clock.Passed(d.clock.Now(), w.expires) {
 		d.mu.Unlock()
 		return Signed{}, ErrEnrolClosed
+	}
+	if !hmac.Equal(enrolProof(w.code, r.Key, r.PlainKey), r.Proof) {
+		d.mu.Unlock()
+		return Signed{}, ErrProof
 	}
 	d.window = nil
 	known := slices.ContainsFunc(d.devices, func(c config.Device) bool {
@@ -177,17 +187,15 @@ func (d *Desk) Enrol(n Node, r EnrolRequest) (Signed, error) {
 	})
 	d.mu.Unlock()
 
-	s, err := d.register(n, r, w.code, known)
+	s, err := d.register(n, r, known)
 	w.result <- registration{err: err, claimed: n.Name, pushToken: r.PushToken,
 		device: config.Device{NodeID: n.ID, Key: bytes.Clone(r.Key), PlainKey: bytes.Clone(r.PlainKey)}}
 	return s, err
 }
 
-// register checks the message of a device and returns the signed receipt.
-func (d *Desk) register(n Node, r EnrolRequest, code []byte, known bool) (Signed, error) {
-	if !hmac.Equal(enrolProof(code, r.Key, r.PlainKey), r.Proof) {
-		return Signed{}, ErrProof
-	}
+// register checks the keys of a device that proved the code, and returns the
+// signed receipt.
+func (d *Desk) register(n Node, r EnrolRequest, known bool) (Signed, error) {
 	if known || bytes.Equal(r.Key, r.PlainKey) || config.ValidDeviceKey(r.Key) != nil || config.ValidDeviceKey(r.PlainKey) != nil {
 		return Signed{}, ErrKeys
 	}
@@ -226,7 +234,16 @@ func (d *Desk) RunEnrolment(ctx context.Context) (config.Device, error) {
 	expires := d.clock.Now().Add(EnrolLifetime)
 	ctx, cancel := withTimeout(ctx, d.clock, EnrolLifetime)
 	defer cancel()
-	reg, err := d.waitDevice(ctx, url, opening.AuthKey, expires)
+	dev, err := d.enrolDevice(ctx, url, opening.AuthKey, expires)
+	if err != nil {
+		return config.Device{}, fmt.Errorf("%w; %s", err, checkNodes)
+	}
+	return dev, nil
+}
+
+// enrolDevice shows the QR code, waits for a device and confirms it.
+func (d *Desk) enrolDevice(ctx context.Context, url string, authKey token.Token, expires time.Time) (config.Device, error) {
+	reg, err := d.waitDevice(ctx, url, authKey, expires)
 	if err != nil {
 		return config.Device{}, err
 	}
@@ -335,7 +352,8 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 }
 
 // confirmedWith checks the confirmation of the human. A faked UI confirms
-// nothing: its devices are valid only with the fake backend (D109).
+// nothing, and with the fake backend any program can be the app: such a device
+// is valid only with the fake backend (D109).
 func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) {
 	if !a.OK {
 		return "", false
@@ -345,6 +363,9 @@ func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) 
 	}
 	switch a.Policy {
 	case "biometrics", "biometrics_or_companion", "owner":
+		if d.fakeBackend {
+			return config.ConfirmedNone, true
+		}
 		return config.ConfirmedTouchID, true
 	}
 	return "", false
@@ -406,7 +427,7 @@ func CheckStart(realBackend bool, devices []config.Device) error {
 	}
 	for _, d := range devices {
 		if d.ConfirmedWith != config.ConfirmedTouchID {
-			return fmt.Errorf("the device %q was enrolled without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
+			return fmt.Errorf("the device %q was enrolled with the fake backend or without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
 		}
 	}
 	return nil
