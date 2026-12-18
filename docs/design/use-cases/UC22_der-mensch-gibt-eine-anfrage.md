@@ -20,7 +20,7 @@ stufe: 6
 
 **Auslöser:** Ein Agent fragt Zugangsdaten an. Der Mensch sitzt nicht am Mac.
 
-**Vorbedingung:** Der Mac ist wach. Mindestens ein Gerät ist aufgenommen ({{ ref("UC21") }}). Die Umgebung des Bündels spielt keine Rolle ({{ ref("D115") }}).
+**Vorbedingung:** Der Mac ist wach. Mindestens ein Gerät ist aufgenommen ({{ ref("UC21") }}). Das Bündel darf aus jeder Umgebung stammen ({{ ref("D115") }}).
 
 ```mermaid
 sequenceDiagram
@@ -32,7 +32,7 @@ sequenceDiagram
     participant E as Secure Enclave
     actor H as Mensch
     A->>D: Anfrage
-    D->>D: Sitzung, Policy, Bündel,<br/>Grenze des Geräts
+    D->>D: Sitzung, Policy, Bündel,<br/>Regeln der Umgebung
     Note over D: Audit: Anfrage, Bündel
     D->>D: Popup am Mac zeigen
     Note over D: Mac gesperrt: sofort<br/>sonst nach 20 s ohne Antwort
