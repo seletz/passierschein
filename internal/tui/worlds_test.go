@@ -19,7 +19,8 @@ func testWorlds() []World {
 	return []World{
 		{Name: "welt-a", State: "joined", Address: "100.64.0.1", Environments: []string{"dev", "test"}, Projects: []string{"beispielprojekt", "anderesprojekt"},
 			Waiting:  []WaitingVM{{NodeID: "nBeispiel2CNTRL", ClaimedName: "vm-neu\x1b[31m.beispiel.ts.net", Tags: []string{"tag:agent"}, FirstSeen: now.Add(-time.Minute)}},
-			Admitted: []AdmittedVM{{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Project: "beispielprojekt"}}},
+			Admitted: []AdmittedVM{{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Project: "beispielprojekt"}},
+			Rejected: []RejectedVM{{NodeID: "nBeispiel3CNTRL", ClaimedName: "vm-fremd\x1b[31m", Tags: []string{"tag:agent"}, Until: now.Add(5 * time.Hour)}}},
 		{Name: "welt-b", State: "not_joined", Reason: "The world has no state.", Environments: []string{"dev", "prod"}},
 	}
 }
@@ -84,7 +85,7 @@ func TestWorldsTab(t *testing.T) {
 		wm.want(t, "4 worlds (1 waiting)")
 		wm.typed("4")
 		wm.want(t, "[4 worlds", "WORLDS", "welt-a", "joined", "dev, test (cmd)", "welt-b", "NOT JOINED", "VMS of welt-a",
-			"WAITING", "nBeispiel2CNTRL", "vm-neu", "(claimed)", "admitted", "nBeispiel1CNTRL", "vm-beispiel", "beispielprojekt")
+			"WAITING", "nBeispiel2CNTRL", "vm-neu", "(claimed)", "admitted", "nBeispiel1CNTRL", "vm-beispiel", "beispielprojekt", "REJECTED", "nBeispiel3CNTRL", "vm-fremd")
 		checkSize(t, screen(wm.Model), size[0], size[1])
 		wm.typed("right")
 		wm.want(t, "VMS of welt-b", "no VM", "The world has no state.", "dev, prod (cmd)")
@@ -200,5 +201,53 @@ func TestWorldsError(t *testing.T) {
 	wm.want(t, "daemon does not answer")
 	if s := screen(wm.Model); strings.Contains(s, "vm-beispiel ") || strings.Contains(s, "\x1b[31m") {
 		t.Errorf("screen:\n%s", s)
+	}
+}
+
+// D139, F29: the human discards a waiting VM from its dialog. One key is
+// not enough, and esc leaves the VM as it is.
+func TestDiscardForm(t *testing.T) {
+	for _, size := range [][2]int{{120, 36}, {80, 24}} {
+		wm := newWorldsModel(t, size[0], size[1])
+		wm.typed("4", "enter")
+		wm.want(t, "reject the VM")
+		wm.typed("ctrl+d")
+		wm.want(t, "REJECT A VM", "welt-a", "nBeispiel2CNTRL", "24 hours", "ctrl+s reject")
+		checkSize(t, screen(wm.Model), size[0], size[1])
+		if len(wm.changes) != 0 {
+			t.Fatalf("a discard after one key: %+v", wm.changes)
+		}
+		wm.typed("esc")
+		if wm.form != nil || len(wm.changes) != 0 {
+			t.Fatalf("after esc: form = %+v, changes = %+v", wm.form, wm.changes)
+		}
+		wm.typed("enter", "ctrl+d", "x", "enter")
+		if len(wm.changes) != 0 {
+			t.Fatalf("a discard without ctrl+s: %+v", wm.changes)
+		}
+		wm.typed("ctrl+s")
+		want := []VMChange{{Action: VMDiscard, World: "welt-a", NodeID: "nBeispiel2CNTRL"}}
+		if !reflect.DeepEqual(wm.changes, want) || wm.form != nil {
+			t.Errorf("changes = %+v, want %+v; form = %+v", wm.changes, want, wm.form)
+		}
+		wm.want(t, "nBeispiel2CNTRL is rejected in welt-a")
+	}
+}
+
+// D139: a rejected VM stays on the tab with the end of the rejection, and
+// the human can still admit it. A second discard has no effect.
+func TestAdmitRejectedVM(t *testing.T) {
+	wm := newWorldsModel(t, 100, 30)
+	wm.typed("4", "down", "down", "enter")
+	wm.want(t, "ADMIT A VM", "nBeispiel3CNTRL", "Rejected until", "CLAIMED BY THE NODE, NOT VERIFIED", "vm-fremd")
+	if s := screen(wm.Model); strings.Contains(s, "reject the VM") {
+		t.Errorf("the dialog offers a second discard:\n%s", s)
+	}
+	wm.typed("ctrl+d")
+	wm.typed(letters("vm-drei")...)
+	wm.typed("down", "ctrl+s")
+	want := []VMChange{{Action: VMAdmit, World: "welt-a", NodeID: "nBeispiel3CNTRL", Name: "vm-drei", Project: "beispielprojekt"}}
+	if !reflect.DeepEqual(wm.changes, want) {
+		t.Errorf("changes = %+v, want %+v", wm.changes, want)
 	}
 }

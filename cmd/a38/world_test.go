@@ -461,6 +461,19 @@ func TestWorldAdmission(t *testing.T) {
 		t.Fatal("a refused change wrote the file")
 	}
 
+	// D139: the human discards the attempt. It does not wait again, and the
+	// human can still admit the VM.
+	change(exitUsage, "discard", "welt-a", id, "--name", "vm-neu")
+	change(exitOK, "discard", "welt-a", id)
+	rejected("after the discard")
+	out = change(exitOK, "vms")
+	if !strings.Contains(out, "rejected") || strings.Contains(out, "waiting") || !strings.Contains(out, id) {
+		t.Errorf("the list after the discard:\n%s", out)
+	}
+	if w.file(t) != before {
+		t.Fatal("the discard wrote the file")
+	}
+
 	change(exitOK, "admit", "welt-a", id, "--name", "vm-neu", "--project", "beispielprojekt")
 	after := w.file(t)
 	if !strings.Contains(after, id) || !strings.Contains(after, "# A token file in the test directory") {

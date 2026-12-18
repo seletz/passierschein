@@ -1,0 +1,9 @@
+id: D139
+zustand: eingeloest
+titel: Ein wartender Versuch läuft ab, und der Mensch kann ihn verwerfen
+bezug: '#205'
+schluessel: '#205/aufnahme-verwerfen'
+lauf: '2.2'
+branch: feat/205-tailnet-3-aufnahme
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

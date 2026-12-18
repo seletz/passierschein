@@ -137,3 +137,39 @@ func TestNodeFindsVanishedPeer(t *testing.T) {
 		t.Errorf("after %s the node still holds the connection of the vanished VM: %v", time.Since(start), err)
 	}
 }
+
+// D138: the daemon can end the connection of a vanished VM at once. The end
+// does not wait for the peer.
+func TestNodeEndsConnectionOfVanishedPeer(t *testing.T) {
+	tn := tailnettest.Start(t, "")
+	n := joined(t, tn, 8438)
+	ln, err := n.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, n, protocol.WorldJoined)
+	vm := tn.Node(t, "vm-beispiel", "tag:agent")
+	tailnettest.Dial(t, vm, st.Address, 8438)
+	c, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := vm.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() {
+		_, err := c.Read(make([]byte, 1))
+		ended <- err
+	}()
+	time.Sleep(100 * time.Millisecond) // the read waits now
+	_ = c.Close()
+	select {
+	case err := <-ended:
+		if err == nil {
+			t.Error("the read got data")
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("the read still waits after the close")
+	}
+}
