@@ -1,0 +1,9 @@
+id: D136
+zustand: eingeloest
+titel: Für test und prod gelten auf dem Gerät dieselben Regeln wie am Mac, und die App zeigt Umgebung und ganzes Kommando
+bezug: '#207'
+schluessel: '#207/test-und-prod-auf-dem-geraet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

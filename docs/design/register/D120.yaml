@@ -1,0 +1,9 @@
+id: D120
+zustand: eingeloest
+titel: Das Entfernen eines Geräts wirkt sofort und beendet die Grants, die das Gerät freigab
+bezug: '#207'
+schluessel: '#207/entfernen-wirkt-sofort'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

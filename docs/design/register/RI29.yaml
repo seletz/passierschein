@@ -1,0 +1,9 @@
+id: RI29
+zustand: eingeloest
+titel: TailscaleKit ist jung, hat offene Fehler auf iOS und erhält Korrekturen nur mit einem neuen Build der App
+bezug: '#207'
+schluessel: '#207/tailscalekit-jung'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

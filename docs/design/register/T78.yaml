@@ -1,0 +1,9 @@
+id: T78
+zustand: eingeloest
+titel: Mac und Gerät zeigen dieselbe Anfrage, und nur die erste gültige Entscheidung zählt
+bezug: '#207'
+schluessel: '#207/erste-entscheidung'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
