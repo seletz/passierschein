@@ -65,6 +65,24 @@ func TestEditVMs(t *testing.T) {
 				return UpdateVM(d, "welt-b", VM{NodeID: "nBeispiel1CNTRL", Name: "vm-anders", Project: "beispielprojekt"})
 			},
 			"name: vm-beispiel # checked by hand", "name: vm-anders # checked by hand"},
+		{"rename from a name with quotation marks",
+			func(d []byte) (Edit, error) {
+				e, err := UpdateVM(d, "welt-b", VM{NodeID: "nBeispiel1CNTRL", Name: "'q' \"r\" \\", Project: "beispielprojekt"})
+				if err != nil {
+					return e, err
+				}
+				return UpdateVM(e.Data, "welt-b", VM{NodeID: "nBeispiel1CNTRL", Name: "vm-anders", Project: "beispielprojekt"})
+			},
+			"name: vm-beispiel # checked by hand", "name: vm-anders # checked by hand"},
+		{"rename from a name in single quotation marks",
+			func(d []byte) (Edit, error) {
+				e, err := UpdateVM(d, "welt-b", VM{NodeID: "nBeispiel1CNTRL", Name: "'q'", Project: "beispielprojekt"})
+				if err != nil {
+					return e, err
+				}
+				return UpdateVM(e.Data, "welt-b", VM{NodeID: "nBeispiel1CNTRL", Name: "vm-anders", Project: "beispielprojekt"})
+			},
+			"name: vm-beispiel # checked by hand", "name: vm-anders # checked by hand"},
 		{"remove the last one",
 			func(d []byte) (Edit, error) { return RemoveVM(d, "welt-b", "nBeispiel1CNTRL") },
 			"    vms:\n      # The build VM.\n" + oldLines, "    vms: []\n      # The build VM.\n"},
