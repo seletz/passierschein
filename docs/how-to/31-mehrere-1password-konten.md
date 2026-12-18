@@ -183,6 +183,7 @@ So stellst du um:
     ```
 
     Stand dort `token_source: file` mit `token_file`, ziehe beide Schlüssel in das Konto um.
+
 3. Ergänze an jedem Vault `account: privat`.
 4. Prüfe mit `a38 config validate`.
 5. Lege das Token neu ab: `a38 config onepassword-token set --account privat`. Der alte Eintrag wird nicht übernommen. Füge das Token aus deinem Item in 1Password ein.
@@ -194,6 +195,7 @@ So stellst du um:
     ```
 
     `a38 doctor` meldet ihn bis dahin als Befund.
+
 8. Liegt noch die alte Token-Datei `~/.config/a38/onepassword-token` herum, löscht du sie oder ziehst sie in die Token-Datei eines Kontos um. `a38 doctor` meldet sie als Befund.
 
 ## Konto entfernen

@@ -154,6 +154,7 @@ Danach meldest du `a38 mcp` im Agent-Werkzeug an ([a38 als MCP-Server anmelden](
     ```
 
     Der Link `~/.local/bin/a38` zeigt weiter auf das Bundle. Du legst ihn nicht neu an.
+
 4. Prüfe mit `a38 version` und `a38 doctor`, und starte den Daemon neu.
 
 Der Eintrag im Schlüsselbund bleibt gültig, weil jeder Build des Release mit derselben Developer ID signiert ist.

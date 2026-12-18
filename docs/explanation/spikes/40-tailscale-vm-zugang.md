@@ -519,6 +519,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: Der erste Start zeigt eine Anmelde-URL. Nach der Anmeldung trägt der Knoten `tag:a38-host`.
+
 4. Auf dem Mac prüfen, dass kein Listener im Betriebssystem entsteht:
 
     ```sh
@@ -526,6 +527,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: keine Ausgabe.
+
 5. Die Test-VM tritt bei:
 
     ```sh
@@ -536,6 +538,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: `tailscale status` zeigt nur `a38-host-test`.
+
 6. Verbindung aus der VM:
 
     ```sh
@@ -543,6 +546,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: Die Verbindung gelingt. Das Wegwerfprogramm zeigt `Node.Tags` mit `tag:agent-vm`. Festhalten: `Node.StableID`, `Node.Name`, `Node.User`, `Node.Sharer`, Inhalt von `UserProfile`, Inhalt von `CapMap`.
+
 7. Gesperrte Ziele aus der VM:
 
     ```sh
@@ -553,6 +557,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: Jede TCP-Verbindung läuft in die Zeitüberschreitung. Der Name des Mac löst sich nicht auf.
+
 8. Verbindung vom Mac als lokaler Prozess:
 
     ```sh
@@ -560,6 +565,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: Zeitüberschreitung, weil kein Grant vom Benutzer zu `tag:a38-host` führt.
+
 9. Verbindung von einem eigenen Gerät (iPhone oder iPad) auf `a38-host-test:8438`. Erwartung: Zeitüberschreitung.
 10. Gegenprobe zur zweiten Sperre: Der Besitzer ergänzt vorübergehend den Grant `{ "src": ["autogroup:member"], "dst": ["tag:a38-host"], "ip": ["tcp:8438"] }` und entfernt den zugehörigen `deny`-Test. Schritt 8 wiederholen. Erwartung: Die TCP-Verbindung gelingt, `WhoIs` zeigt einen Knoten ohne Tags, das Wegwerfprogramm schließt die Verbindung. Danach den Grant wieder entfernen.
 11. Name fälschen in der VM:
@@ -570,6 +576,7 @@ Der Test findet nur nach Rücksprache mit dem Besitzer statt. Der Test nutzt ein
     ```
 
     Erwartung: `Node.StableID` und `Node.Tags` bleiben gleich. Festhalten, welche Felder sich ändern.
+
 12. Neustart und neuer Beitritt: Die VM neu starten und Schritt 6 wiederholen. Danach `sudo tailscale logout`, mit einem neuen Auth-Key beitreten und Schritt 6 wiederholen. Festhalten, wann sich `Node.StableID` und die Adresse ändern.
 13. Klon: Die VM mit dem Zustand von Tailscale klonen und beide starten. Festhalten: Verhalten beider Knoten, Anzeige in der Admin-Konsole, Antwort von `WhoIs`. Danach im Klon den Zustand löschen und mit einem eigenen Auth-Key beitreten:
 
