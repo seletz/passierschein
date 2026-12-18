@@ -21,11 +21,13 @@ The report is in `docs/explanation/spikes/81-app-fuer-die-freigabe-auf-dem-gerae
 | `browser_check.py`, `cmd/demo` | Runs the app in a headless Chromium; hands the push event to the service worker locally |
 | `swift/softsign.swift` | Makes `testdata/cryptokit.json` with CryptoKit and a software key in memory |
 | `swift/ApprovalKey.sketch.swift` | Sketch for the Secure Enclave, not built, not run |
+| `knoten/` | Own Go module: a tsnet node as the app would use it (join, restart from state, state file, two tailnets), against the test control server of Tailscale on 127.0.0.1 |
 
 ## Run
 
 ```sh
 go test -count=1 -v . 2>&1 | grep measured
 go build -o /tmp/a38-spike-demo ./cmd/demo
+go -C knoten test -count=1 -v . 2>&1 | grep measured
 uvx --with playwright==1.66.0 python browser_check.py /tmp/a38-spike-demo /tmp/a38-spike-app.png
 ```

@@ -1,6 +1,6 @@
 ---
 title: "Spike: App für die Freigabe auf dem Gerät"
-description: "Der Spike vergleicht eine native App, eine installierte Web-App und eine Mischform für die Freigabe auf einem eigenen Gerät (Weg W2). Er misst, was eine Mitteilung nach außen gibt, und prüft in Go eine Signatur im Format der Secure Enclave."
+description: "Der Spike vergleicht eine native App, eine installierte Web-App und eine Mischform für die Freigabe auf einem eigenen Gerät (Weg W2). Er misst, was eine Mitteilung nach außen gibt, prüft in Go eine Signatur im Format der Secure Enclave und untersucht einen eigenen Tailnet-Knoten in der App."
 render_macros: true
 tags:
   - Spike
@@ -25,6 +25,8 @@ Der Rahmen des Eigentümers:
 - Die App kann auch eine Web-App sein. Der Daemon liefert sie über das Tailnet aus. Der Eigentümer installiert sie auf dem Home-Bildschirm.
 - Die Tendenz geht zur nativen App für iPhone und iPad.
 - Mitteilungen sind Pflicht. Eine App für watchOS ist ein Wunsch.
+- App und Daemon hängen in genau einem Tailnet. Die App hängt nicht in jeder Welt ([Entscheidung vom 2026-12-18](https://github.com/seletz/passierschein/issues/197)).
+- Wunsch: Die App ist unabhängig von der App von Tailscale. Sie hat einen eigenen Knoten. Dieser Bericht prüft das im Abschnitt [Tailnet und Herkunft](#tailnet-und-herkunft).
 - Der Personal Assistant hält nie einen Wert, gibt nie frei und liegt nie im Weg einer Freigabe ({{ ref("D82") }}).
 - Der Daemon liest die Werte auf dem Mac ({{ ref("D53") }}).
 
@@ -40,6 +42,8 @@ Die Formen in diesem Bericht:
 
 - **[Gemessen]** Ein Test oder ein Skript unter `spikes/app-auf-geraet/` belegt die Aussage. Umgebung: macOS 27.2, arm64, Go 1.27.5, Swift 6.4.4. Für die Web-App: Chromium ohne Fenster aus Playwright 1.66.0.
 - **[Doku]** Eine Dokumentation belegt die Aussage. Die Quelle steht dabei. Der Spike hat alle Quellen am 2026-12-18 abgerufen. Das Datum der Quelle steht in der [Liste der Quellen](#quellen).
+- **[Quelltext]** Der Spike hat die Stelle im Quelltext gelesen: `libtailscale` vom 2026-12-08 (Commit `6e39932`) und `tailscale.com` v1.106.3.
+- **[Meldung]** Ein Nutzer berichtet es im Issue-Tracker von Tailscale. Der Spike hat es nicht nachgestellt.
 - **[Bericht 80]** Der Vorbericht belegt die Aussage.
 - **[Annahme]** Ableitung ohne Beleg.
 - **[Offen, Test des Eigentümers]** Die Aussage braucht ein echtes Gerät, ein echtes Entwicklerkonto oder ein echtes Tailnet.
@@ -55,6 +59,7 @@ Die wichtigsten Befunde:
 - **[Doku]** Apple sieht trotzdem Zeitpunkt, Gerät und Absender. Die Verschlüsselung verbirgt das nicht.
 - **[Gemessen]** Go prüft eine Signatur von CryptoKit mit der Standardbibliothek. Wiederholung, veränderter Hash, andere Anfrage und fremdes Gerät scheitern.
 - **[Gemessen]** Swift und Go schreiben dieselbe Bindung als verschiedene Bytes. Der Daemon muss deshalb die empfangenen Bytes prüfen, nicht eine eigene Kodierung.
+- **Ein eigener Knoten in der App trägt, mit einer Auflage.** **[Gemessen]** Er startet auf dem Mac in 0,4 s aus dem gespeicherten Zustand und braucht dazu rund sechs Umläufe zum Koordinationsserver. **[Meldung]** Hält iOS die App an, erholt sich der Knoten nicht von selbst. Die App muss ihn deshalb bei jedem Öffnen neu starten. Das braucht einen Test mit echtem Gerät.
 - **Keine Form hilft, wenn der Mac schläft.** Der Daemon sendet dann keine Mitteilung.
 - **Die Frist von zwei Minuten ({{ ref("D30") }}) ist für unterwegs kurz.** Der Mensch muss in dieser Zeit die Mitteilung sehen, die App öffnen, lesen und bestätigen.
 
@@ -73,7 +78,7 @@ Die wichtigsten Befunde:
 | Dialog des Systems beim Bestätigen | eigener Text der App bei Touch ID; bei Face ID kein Text (**[Annahme]**) | Name des Knotens (**[Bericht 80]**) | je Form |
 | Herkunft der App | Codesignatur und Verteilung durch Apple | Zertifikat des Knotens | beide |
 | Name im öffentlichen Log | vermeidbar (**[Annahme]**) | unvermeidbar (**[Doku]**) | ja |
-| Zugang zum Tailnet | App von Tailscale oder eigener Knoten in der App | nur App von Tailscale | je Form |
+| Zugang zum Tailnet | eigener Knoten in der App (Wunsch des Eigentümers) oder App von Tailscale | nur App von Tailscale | je Form |
 | Entwicklerkonto | nötig (**[Doku]**) | nicht nötig (**[Doku]**) | nötig |
 | Ablauf der Installation | 90 Tage (TestFlight), etwa ein Jahr (Ad hoc) | keiner | je Form |
 | Update | neuer Build und neue Verteilung | mit dem Daemon | beide |
@@ -96,10 +101,12 @@ Die wichtigsten Befunde:
 | `browser_check.py` | Start der Web-App in Chromium ohne Fenster |
 | `swift/softsign.swift` | Signatur von CryptoKit mit einem Schlüssel in Software |
 | `swift/ApprovalKey.sketch.swift` | Skizze für die Secure Enclave; **nicht gebaut, nicht ausgeführt** |
+| `knoten/node_test.go` | Eigener Knoten, eigenes Go-Modul: `TestRestartFromState`, `TestRestartWithControlDelay`, `TestStateIsPlainText`, `TestTwoTailnetsInOneProcess` |
 
 Grenzen der Testumgebung:
 
 - Der Push-Dienst ist ein eigener Server auf `127.0.0.1`. Er speichert die Bytes nach dem Ende von TLS. Ob Apple die Nachrichten annimmt, ist **[Offen, Test des Eigentümers]**.
+- Das Tailnet ist der Testserver von Tailscale im Testprozess auf `127.0.0.1`. Der Knoten läuft auf dem Mac, nicht auf iOS.
 - Der Schlüssel des Geräts liegt in Software. CryptoKit gibt für die Secure Enclave denselben Typ `P256.Signing.ECDSASignature` zurück (**[Doku]**).
 - Chromium ist nicht Safari. Der Lauf zeigt, dass der Code läuft. Er zeigt nicht, wie sich iOS verhält.
 - Der Spike wiederholt die Freigabe mit einem Passkey nicht. Bericht 80 hat sie gemessen.
@@ -227,10 +234,11 @@ sequenceDiagram
     participant G as App auf geraet-beispiel
     participant E as Secure Enclave
     participant P as APNs
-    H->>F: „Gerät aufnehmen“, Touch ID
+    H->>F: „Gerät aufnehmen“, Beitrittsschlüssel<br/>für das Tailnet (einmalig), Touch ID
     F->>D: Fenster öffnen
-    D-->>F: QR-Code: Adresse des Knotens, Code (5 min, einmal),<br/>Fingerabdruck des Schlüssels des Daemons
+    D-->>F: QR-Code: Beitrittsschlüssel, Adresse des Knotens,<br/>Code (5 min, einmal), Fingerabdruck des Schlüssels des Daemons
     H->>G: QR-Code am Mac scannen
+    G->>G: eigener Knoten tritt dem Tailnet bei,<br/>Beitrittsschlüssel verwerfen
     G->>E: Schlüssel erzeugen: P-256, biometryCurrentSet
     E-->>G: öffentlicher Schlüssel
     G->>P: für Mitteilungen anmelden
@@ -246,7 +254,7 @@ sequenceDiagram
     Note over D: Audit: enrol_open, enrol_registered, enrol_confirmed
 ```
 
-Die Aufnahme folgt Bericht 80. Neu ist der QR-Code. Er trägt den Fingerabdruck des Daemons auf das Gerät, ohne das Netz zu benutzen.
+Die Aufnahme folgt Bericht 80. Neu ist der QR-Code. Er trägt den Fingerabdruck des Daemons auf das Gerät, ohne das Netz zu benutzen. Er trägt auch den Beitrittsschlüssel für den eigenen Knoten. Wer den QR-Code in diesem Moment abfotografiert, kann dem Tailnet beitreten. Er kann nichts freigeben, weil der Mensch das Gerät am Mac bestätigt.
 
 ### Eine Freigabe mit Mitteilung
 
@@ -266,6 +274,7 @@ sequenceDiagram
     P-)G: Mitteilung
     G-->>H: „Eine Anfrage wartet.“
     H->>G: öffnet die App
+    G->>G: eigenen Knoten neu starten
     G->>D: Anfrage abholen (Tailnet)
     D-->>G: Anzeige, Frist und Einmalwert, vom Daemon signiert
     G->>G: Signatur des Daemons prüfen
@@ -341,17 +350,108 @@ Die Bindung behält alle Felder: Anfrage-ID, Hash der Anzeige, Entscheidung, Umf
 
 ### Tailnet und Herkunft
 
+Der Eigentümer hat entschieden: App und Daemon hängen in genau einem Tailnet. Der Daemon bedient alle Welten in einem Prozess. Der Weg vom Gerät zum Daemon führt deshalb nicht durch die Welt der Anfrage.
+
 | Weg ins Tailnet | Was nötig ist | Bewertung |
 |---|---|---|
-| App von Tailscale | Die App läuft als VPN des Geräts. | kleinster Aufwand; Vorschlag für den Anfang |
+| Eigener Knoten in der App (TailscaleKit) | Framework aus `libtailscale`, Beitritt des Knotens | **Wunsch des Eigentümers**; trägt nach Quelltext und Messung auf dem Mac; Verhalten auf iOS offen |
+| App von Tailscale | Die App läuft als VPN des Geräts. | Ersatz, wenn der eigene Knoten im Test scheitert |
 | VPN je App | verwaltetes Gerät (MDM) | scheidet aus: **[Doku]** Apple nennt VPN je App für verwaltete Geräte; Tailscale bietet es laut App Store auf iOS nicht an |
-| Eigener Knoten in der App (TailscaleKit) | Framework aus `libtailscale`, Anmeldung des Knotens | möglich; mehr Code und ein Beitrittsschlüssel mehr; später prüfen |
 
-- **[Doku]** iOS erlaubt nur ein aktives VPN ([Tailscale](https://tailscale.com/kb/1105/other-vpns)). Die App von Tailscale hat immer nur ein aktives Konto ([Tailscale](https://tailscale.com/kb/1225/fast-user-switching)). Das Gerät muss in dem Tailnet aktiv sein, in dem der Knoten `a38-freigabe` hängt. Sonst kommt die Mitteilung an, aber die App erreicht den Daemon nicht.
-- **[Doku]** VPN On Demand kann Tailscale bei einem Namen unter `*.ts.net` selbst verbinden. Die Regel der Schnittstelle muss dafür auf „Do Nothing“ stehen ([Tailscale](https://tailscale.com/docs/features/client/ios-vpn-on-demand)).
-- **[Doku]** TailscaleKit baut für iOS und erweitert `URLSession`. Es braucht Xcode 16.1 oder neuer ([libtailscale](https://github.com/tailscale/libtailscale/tree/main/swift)). Die App braucht dann kein VPN des Geräts (**[Annahme]**). Das löst auch den Konflikt mit einem zweiten VPN.
+Warum die App von Tailscale nicht genügt:
+
+- **[Doku]** iOS erlaubt nur ein aktives VPN ([Tailscale](https://tailscale.com/kb/1105/other-vpns)). Die App von Tailscale hat immer nur ein aktives Konto ([Tailscale](https://tailscale.com/kb/1225/fast-user-switching)).
+- Der Eigentümer arbeitet oft in einem anderen Tailnet als dem der Freigabe. Die Mitteilung kommt dann an, aber die App erreicht den Daemon nicht.
+- **[Doku]** VPN On Demand kann Tailscale bei einem Namen unter `*.ts.net` selbst verbinden ([Tailscale](https://tailscale.com/docs/features/client/ios-vpn-on-demand)). Das wechselt nicht das Konto.
+
+#### Eigener Knoten: Befunde
+
+| Frage | Befund | Kennzeichen |
+|---|---|---|
+| Braucht er ein VPN des Geräts? | Nein. Der Knoten läuft mit einem eigenen Netzwerk-Stack im Prozess der App. `URLSession` erreicht ihn über einen SOCKS5-Proxy auf `127.0.0.1`. | **[Quelltext]** |
+| Wo liegt der Schlüssel des Knotens? | In der Datei `tailscaled.state` im Verzeichnis, das die App nennt. | **[Quelltext]** |
+| Ist die Datei verschlüsselt? | Nein. Schlüssel der Maschine und Schlüssel des Knotens stehen im Klartext, Rechte `0600`. | **[Gemessen]** |
+| Geht der Schlüsselbund von iOS? | Nicht mit TailscaleKit. `tsnet` nimmt einen eigenen Speicher an (`Server.Store`). `libtailscale` reicht diese Option nicht durch. | **[Quelltext]** |
+| Wie tritt der Knoten bei? | Mit einem Auth-Key oder mit einer Anmeldung im Browser. Die App erhält dafür eine Adresse (`BrowseToURL`). | **[Quelltext]** |
+| Braucht jeder Start den Auth-Key? | Nein. Der Knoten ignoriert den Schlüssel, wenn er schon beigetreten ist. | **[Quelltext]** |
+| Wie lange dauert der Start? | Auf dem Mac 0,38 s bis zur ersten Antwort des Daemons, ohne Verzögerung im Netz. | **[Gemessen]** |
+| Wie groß ist das Framework? | 22,9 MB für iOS arm64, ohne lokale Symbole 20,5 MB. Als ZIP 8,4 MB. | **[Gemessen]** |
+| Gehen mehrere Knoten in einer App? | Ja. Jeder braucht ein eigenes Verzeichnis. Zwei Knoten in zwei Tailnets laufen in einem Prozess. | **[Quelltext]**, **[Gemessen]** |
+| Ab welchem iOS? | Das gebaute Framework verlangt iOS 18.1. | **[Gemessen]** |
+| Läuft er im Hintergrund weiter? | Nein. Siehe unten. | **[Doku]**, **[Meldung]** |
+
+Mehrere Knoten braucht die App nach der Entscheidung des Eigentümers nicht.
+
+#### Start und Dauer
+
+`TestRestartFromState` und `TestRestartWithControlDelay`, auf dem Mac gegen den Testserver:
+
+| Umlaufzeit zum Koordinationsserver | Start bis zur ersten Antwort des Daemons (Median) | Läufe |
+|---|---|---|
+| 0 ms | 0,38 s | 20 |
+| 50 ms | 0,69 s | 7 |
+| 100 ms | 1,00 s | 7 |
+| 200 ms | 1,60 s | 7 |
+
+- **[Gemessen]** Jeder Start aus dem Zustand behält dieselbe Adresse. Das Gerät bleibt derselbe Knoten.
+- **[Gemessen]** Der Start braucht rund sechs Umläufe zum Koordinationsserver.
+- Die Werte sind eine untere Grenze. Es fehlen TLS zum Koordinationsserver, der Weg zum DERP-Server, die CPU des Geräts und der Wechsel zwischen WLAN und Mobilfunk.
+- **[Annahme]** Unterwegs dauert es 1 bis 3 s. Das ist kurz gegen die Frist von zwei Minuten.
+- **[Quelltext]** Der Client kann die Karte des Netzes auf der Platte behalten und damit schneller starten. Der Koordinationsserver schaltet das je Knoten ein (`NodeAttrCacheNetworkMaps`). Ob das für diesen Knoten gilt, ist **[Offen, Test des Eigentümers]**.
+- **[Quelltext]** `up()` hat keine eigene Zeitgrenze. Die App muss selbst abbrechen und „Keine Verbindung“ zeigen.
+
+#### Verhalten im Hintergrund
+
+- **[Doku]** iOS hält eine App im Hintergrund an. Das System darf dann ihre Sockets entziehen. Danach scheitert jeder Zugriff auf den Socket ([TN2277](https://developer.apple.com/library/archive/technotes/tn2277/_index.html)).
+- **[Meldung]** Nach etwa 30 s mit gesperrtem Gerät verliert der Knoten seine Sockets und erholt sich nicht. Ein zweiter Nutzer berichtet dasselbe mit v1.104.1 auf iOS 27: Nur ein neuer `tsnet.Server` hilft ([Issue 21353](https://github.com/tailscale/tailscale/issues/21353), offen).
+- **[Quelltext]** v1.106.3, die neueste Version v1.106.7 und `main` öffnen den Socket der Netzüberwachung nur einmal (`net/netmon/netmon_darwin.go`, gelesen 2026-12-18). **[Annahme]** Der Fehler besteht also noch.
+- **[Meldung]** In demselben Issue brauchte `Close` des alten Knotens nach dem Anhalten 9 min 28 s. Der neue Knoten war danach in 1,8 s bereit. **[Gemessen]** Auf dem Mac, ohne Anhalten, braucht `Close` 0,16 s.
+- **[Quelltext]** Auch der Proxy auf `127.0.0.1` ist nach dem Anhalten tot. TailscaleKit merkt sich seine Adresse und erneuert sie nicht.
+
+Daraus folgt der Vorschlag für die App:
+
+1. Die App schließt den Knoten, wenn sie in den Hintergrund geht. **[Doku]** iOS gibt ihr dafür fünf Sekunden ([Apple](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)).
+2. Die App startet bei jedem Öffnen einen neuen Knoten aus dem Zustand. Sie benutzt nie einen Knoten von vor dem Anhalten.
+3. Kehrt `Close` nicht zurück, wartet die App nicht darauf. Ob ein neuer Knoten neben dem alten mit demselben Zustand sauber läuft, ist **[Offen, Test des Eigentümers]**.
+
+Der Knoten muss im Hintergrund nichts tun: Die Mitteilung kommt über APNs.
+
+#### Ablage und Beitritt
+
+- Ein Dieb der Datei wird zum Knoten des Geräts. Er erreicht den Knoten `a38-freigabe` und sieht ohne weitere Prüfung offene Anzeigen. Er gibt nichts frei, weil ihm der Schlüssel in der Secure Enclave fehlt.
+- Vorschlag: Der Daemon gibt eine Anzeige nur gegen eine Signatur eines bestätigten Geräts heraus. **[Annahme]** Das braucht einen zweiten Schlüssel ohne Biometrie in der Secure Enclave. Sonst verlangt schon das Lesen Face ID.
+- **[Doku]** Die App kann die Datei mit der Schutzklasse `complete` ablegen. Sie ist dann bei gesperrtem Gerät nicht lesbar ([Apple](https://developer.apple.com/documentation/foundation/fileprotectiontype/complete)). Sie kann das Verzeichnis auch vom Backup ausnehmen ([Apple](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup)). **[Quelltext]** TailscaleKit tut beides nicht selbst.
+- Vorschlag für den Beitritt: ein Auth-Key, der nur einmal gilt, mit Tag und vorab genehmigt. Er kommt mit dem QR-Code auf das Gerät. Die App verwirft ihn nach dem Beitritt.
+- **[Doku]** Ein Auth-Key gilt höchstens 90 Tage. Der Schlüssel eines Knotens läuft im Standard nach 180 Tagen ab. Bei einem Knoten mit Tag ist der Ablauf abgeschaltet ([Auth keys](https://tailscale.com/kb/1085/auth-keys), [Key expiry](https://tailscale.com/kb/1028/key-expiry)). Ohne Tag muss sich der Eigentümer also etwa zweimal im Jahr neu anmelden.
+- **[Doku]** Ein Knoten mit Tag trägt keine Identität eines Benutzers. `WhoIs` nennt dem Daemon dann Knoten und Tag. Das genügt: Die Freigabe hängt am Schlüssel in der Secure Enclave.
+
+#### Was der eigene Knoten kostet
+
+- **[Quelltext]** `tsnet` sendet im Standard Logs an `log.tailscale.com`. TailscaleKit hat keinen Schalter dagegen. **[Gemessen]** Ein eigener Bau der Go-Bibliothek für iOS mit dem Build-Tag `ts_omit_logtail` gelingt. Er enthält die Adresse nicht mehr. Vorschlag: nur dieser Bau.
+- **[Gemessen]** Der Bau gelingt mit Xcode 27.3 und Go 1.27.5 ohne Signatur. Die Go-Bibliothek braucht rund 16 s.
+- Es gibt kein fertiges Framework zum Laden. Der Bau der App braucht deshalb Go und den Quelltext von `libtailscale`, an einen Commit gebunden (`libtailscale` hat keine Versionen).
+- Updates von `tsnet` kommen nur mit einem neuen Build der App. Bisher übernimmt das die App von Tailscale.
+- **[Meldung]** Der App Store weist das Framework ab, weil die Datei `PrivacyInfo.xcprivacy` fehlt ([Issue 20992](https://github.com/tailscale/tailscale/issues/20992), offen). **[Gemessen]** Im Bau fehlt sie tatsächlich. Ad hoc und Xcode laden nichts in App Store Connect hoch. TestFlight schon.
+- **[Quelltext]** Der Client für die LocalAPI ist laut README „functional, but experimental“.
+
+#### Welches Tailnet
+
+| Option | Vorteil | Nachteil |
+|---|---|---|
+| TN1: eigenes Tailnet nur für die Freigabe | Nur der Daemon und die Geräte hängen darin. Die Policy ist eine Zeile. Kein anderer Knoten erreicht `a38-freigabe`. Ein gestohlener Knotenschlüssel öffnet sonst nichts. | ein Tailnet, eine Anmeldung und ein Beitrittsschlüssel mehr |
+| TN2: vorhandenes Tailnet des Eigentümers | keine neue Anmeldung | Die Policy muss das Gerät auf `a38-freigabe` begrenzen und andere Knoten fernhalten. Ein Fehler dort öffnet mehr. |
+| TN3: vorhandenes Tailnet einer Welt | der Daemon ist schon dort | Verwalter der Welt sehen das Gerät und können es entfernen. Endet die Welt, endet die Freigabe. |
+
+Vorschlag: TN1. Der eigene Knoten macht TN1 erst praktisch: Das Gerät muss das Tailnet nie in der App von Tailscale wählen.
+
+- Der Daemon erhält dafür einen Knoten mehr. **[Gemessen]** Mehrere Knoten in einem Prozess tragen ([Bericht 70](70-anfrage-ueber-das-tailnet.md)).
+- **[Doku]** Der Plan „Personal“ kostet nichts und reicht für sechs Benutzer ([Preise](https://tailscale.com/pricing)). Mehrere Tailnets in einer Organisation sind eine geschlossene Alpha und brauchen einen Vertrag ([Tailscale](https://tailscale.com/docs/features/multiple-tailnets)). **[Annahme]** TN1 braucht deshalb ein eigenes Konto zur Anmeldung.
+
+#### Herkunft
+
 - Die Herkunft der App steht durch die Codesignatur fest. iOS startet nur signierten Code. Die Herkunft der Anfrage steht durch die Signatur des Daemons fest.
-- **[Annahme]** N braucht kein öffentliches Zertifikat. Das Tailnet verschlüsselt, und der Daemon signiert. iOS verlangt für HTTP ohne TLS eine Ausnahme in der App. Der Name des Knotens bleibt dann aus dem öffentlichen Log. **[Offen, Test des Eigentümers]**
+- **[Annahme]** N braucht kein öffentliches Zertifikat. Das Tailnet verschlüsselt, und der Daemon signiert. Der Name des Knotens bleibt dann aus dem öffentlichen Log.
+- **[Quelltext]** iOS verlangt für HTTP ohne TLS eine Ausnahme in der App. Das Beispiel von TailscaleKit trägt sie für `ts.net` ein (`Info_iOS.plist`). Ob sie genügt, ist **[Offen, Test des Eigentümers]**.
 
 ### Aufwand und Betrieb
 
@@ -547,7 +647,7 @@ Vorschlag: U0 jetzt, U1 später nach Wunsch, U2 nicht.
 | {{ ref("D40") }} echtes Backend nur mit `--ui app` | ergänzt: zusätzlich ein am Mac bestätigtes Gerät | wie N |
 | {{ ref("D44") }} Admin-Socket | bleibt: eigener Listener ohne Admin-Befehle | wie N |
 | {{ ref("D53") }} nur macOS | **ersetzt**: Daemon nur auf macOS, Freigabe auch in der App auf iOS und iPadOS | bleibt |
-| {{ ref("D81") }} Knoten je Welt | ergänzt: eigener Knoten für die Freigabe | wie N |
+| {{ ref("D81") }} Knoten je Welt | ergänzt: eigener Knoten für die Freigabe, in genau einem Tailnet, unabhängig von den Welten | wie N |
 | {{ ref("D82") }} Personal Assistant nicht im Weg | bleibt: Der Daemon sendet Mitteilungen selbst | wie N |
 | {{ ref("D88") }} Umgebungen je Welt | ergänzt: Umgebungen, die ein Gerät freigeben darf | wie N |
 | {{ ref("D90") }} Felder im Audit-Log | ergänzt: Gerät, Fingerabdruck, Bindung, Mitteilung gesendet | wie N |
@@ -572,6 +672,7 @@ Z10 und B9 sind die Vorschläge aus Bericht 80. Neu ist die Grenze zum Push-Dien
 | Der Schlüssel bleibt auf einem Gerät. | inherited | **not-provided** | offen, echtes Gerät |
 | Die Anzeige stammt vom Daemon. | enforced | inherited: Zertifikat des Knotens | Spike: `TestDeviceRefusesChangedOffer` (N) |
 | Die Entscheidung gilt nur für diese Anfrage, diesen Umfang, dieses Gerät und einmal. | enforced | enforced | Spike: `TestDecide` (N); Bericht 80 (P) |
+| Der Schlüssel des Knotens auf dem Gerät ist geschützt. | inherited: Sandbox und Schutzklasse von iOS; die Datei selbst ist Klartext | inherited: App von Tailscale | Spike: `TestStateIsPlainText` |
 | Der Mensch sieht, was er signiert. | **not-provided** gegen ein kompromittiertes Gerät | **not-provided** | – |
 
 ### Entwürfe für Entscheidungen
@@ -586,11 +687,14 @@ Z10 und B9 sind die Vorschläge aus Bericht 80. Neu ist die Grenze zum Push-Dien
 8. Der APNs-Schlüssel gilt nur für diese App und eine Umgebung. Er liegt im Schlüsselbund.
 9. Die Uhr zeigt nur die Mitteilung.
 10. Die CI baut und testet die App ohne Signatur. Der Eigentümer signiert und verteilt.
+11. App und Daemon hängen für die Freigabe in genau einem Tailnet. Die App hat dort einen eigenen Knoten, ohne Upload von Logs.
+12. Die App startet den Knoten bei jedem Öffnen neu und schließt ihn im Hintergrund.
 
 ### Entwürfe für Gaps
 
 - Die Frist von zwei Minuten ist für eine Freigabe unterwegs nicht geprüft ({{ ref("D30") }}, {{ ref("G36") }}).
-- Das Gerät ist in einem anderen Tailnet aktiv als der Knoten der Freigabe.
+- Der eigene Knoten erholt sich nach dem Anhalten durch iOS nicht ([Issue 21353](https://github.com/tailscale/tailscale/issues/21353)).
+- TailscaleKit legt den Schlüssel des Knotens nur in einer Datei ab.
 - Eine Mitteilung bleibt sichtbar, obwohl die Anfrage schon entschieden ist.
 - Verlust, Wechsel und Widerruf eines Geräts sind offen.
 - Der Ablauf des Builds oder des Profils sperrt die Freigabe auf dem Gerät.
@@ -604,6 +708,7 @@ Z10 und B9 sind die Vorschläge aus Bericht 80. Neu ist die Grenze zum Push-Dien
 - Ein gestohlener APNs-Schlüssel erlaubt falsche Mitteilungen.
 - Ein Prozess desselben Benutzers trägt ein eigenes Gerät in die Liste ein ({{ ref("RI5") }}).
 - Die zweite Plattform bindet Pflege: neue Versionen von iOS, Profile, Geräte.
+- TailscaleKit ist jung und hat offene Fehler für iOS. Sicherheitsupdates von `tsnet` brauchen einen neuen Build der App.
 
 ## Empfehlung
 
@@ -623,12 +728,17 @@ Was für P spricht:
 - Der Push-Dienst liest bei P nicht einmal den festen Text.
 - P ist die richtige Wahl, wenn der Eigentümer den Gerätecode und den synchronisierten Passkey hinnimmt.
 
-**Kleinster erster Schritt:** eine Test-App mit einem Bildschirm, gebaut aus Xcode, auf einem Gerät des Eigentümers, gegen den Daemon des Spikes mit erfundenen Daten. Sie beantwortet vier Fragen:
+**Kleinster erster Schritt:** eine Test-App mit einem Bildschirm, gebaut aus Xcode, auf einem Gerät des Eigentümers, gegen den Daemon des Spikes mit erfundenen Daten. Die App enthält den eigenen Knoten. Der Eigentümer legt dafür ein Tailnet zum Test an. Sie beantwortet sieben Fragen:
 
 1. Verlangt der Schlüssel Biometrie, ohne den Gerätecode anzubieten?
 2. Prüft Go die Signatur der echten Secure Enclave?
-3. Erreicht die App den Knoten über die App von Tailscale, auch direkt nach dem Antippen einer Mitteilung?
-4. Wie lange dauert es von der Anfrage bis zur Mitteilung und bis zur Entscheidung?
+3. Erreicht die App den Daemon über den eigenen Knoten, während die App von Tailscale in einem anderen Tailnet aktiv ist?
+4. Wie lange dauert es vom Antippen der Mitteilung bis zur Anzeige der Anfrage, im WLAN und im Mobilfunk, nach einem Kaltstart und nach dem Hintergrund?
+5. Startet der Knoten nach 1 min, 10 min und einer Nacht mit gesperrtem Gerät sauber neu? Kehrt `Close` zurück?
+6. Bleibt der Zustand des Knotens mit der Schutzklasse `complete` nutzbar, und fehlt er im Backup?
+7. Wie lange dauert es von der Anfrage bis zur Mitteilung und bis zur Entscheidung?
+
+Scheitert Frage 3 oder 5, bleibt die App von Tailscale als Ersatz. Das Gerät muss dann im Tailnet der Freigabe aktiv sein.
 
 Danach folgt der Teil im Daemon: Knoten, signierte Anfrage, Prüfung, Aufnahme. Ein Gerät in Software testet ihn ohne Apple. Die App und APNs kommen zuletzt.
 
@@ -644,8 +754,8 @@ Danach folgt der Teil im Daemon: Knoten, signierte Anfrage, Prüfung, Aufnahme. 
 | 6 | Wann sendet der Daemon? | immer; nur bei gesperrtem Mac; nach einer Wartezeit ohne Antwort am Mac | nur bei gesperrtem Mac, sonst nach 20 s |
 | 7 | Wie kommt die App auf das Gerät? | Xcode; Ad hoc; TestFlight | Xcode für den Test, dann Ad hoc |
 | 8 | Welches Entwicklerkonto? | Konto der Developer ID; eigenes Konto | Konto der Developer ID |
-| 9 | Wie kommt das Gerät ins Tailnet? | App von Tailscale; eigener Knoten in der App | App von Tailscale |
-| 10 | In welchem Tailnet hängt der Knoten der Freigabe? | eigenes Tailnet des Eigentümers; Tailnet einer Welt | eigenes Tailnet, wenn das Gerät dort dauerhaft aktiv ist |
+| 9 | Wie kommt das Gerät ins Tailnet? | eigener Knoten in der App; App von Tailscale | eigener Knoten in der App: **Wunsch des Eigentümers** (2026-12-18), zu prüfen im ersten Schritt; App von Tailscale nur als Ersatz |
+| 10 | Welches Tailnet: ein eigenes nur für die Freigabe oder ein vorhandenes? | TN1 eigenes nur für die Freigabe; TN2 vorhandenes des Eigentümers; TN3 vorhandenes einer Welt | TN1 |
 | 11 | Was leistet die Uhr? | U0 Mitteilung; U1 Anzeige und Ablehnung; U2 Freigabe | U0 |
 | 12 | Welche Umgebungen gibt ein Gerät frei? | nur dev; dev und test; alle | nur dev |
 | 13 | Wer signiert die App? | Eigentümer auf seinem Mac; CI | Eigentümer |
@@ -659,7 +769,9 @@ Diese Punkte braucht ein Test des Eigentümers:
 - Schlüssel mit `biometryCurrentSet`: Dialog, Verhalten nach Fehlversuchen und nach neuer Einrichtung von Face ID.
 - Signatur der echten Secure Enclave, geprüft in Go.
 - Annahme der Mitteilung durch APNs und Dauer bis zur Anzeige, auch im Fokus.
-- Zugriff der App auf den Knoten über die App von Tailscale und VPN On Demand.
+- Eigener Knoten auf iOS: Dauer bis zur Verbindung, Verhalten nach dem Anhalten, `Close`, neuer Knoten neben dem alten, Betrieb neben der aktiven App von Tailscale.
+- Eigener Knoten: Schutzklasse und Backup der Zustandsdatei, Speicherbedarf, Größe der fertigen App.
+- Eigener Knoten: Speicher für die Karte des Netzes, ein- oder ausgeschaltet.
 - Ausnahme von iOS für HTTP im Tailnet, oder Zertifikat über `ListenTLS`.
 - Weiterleitung der Mitteilung auf die Uhr.
 - Verhalten des Daemons bei gesperrtem Mac und nach dem Schlaf ({{ ref("G55") }}).
@@ -667,7 +779,7 @@ Diese Punkte braucht ein Test des Eigentümers:
 
 ## Quellen
 
-Alle Quellen hat der Spike am 2026-12-18 abgerufen. Seiten der Entwicklerdokumentation von Apple nennen meist kein eigenes Datum.
+Alle Quellen hat der Spike am 2026-12-18 abgerufen. Ein Datum hinter einer Quelle ist das Datum der Quelle selbst, nicht das Datum des Abrufs. Seiten der Entwicklerdokumentation von Apple nennen meist kein eigenes Datum. Tailscale nennt auf seinen Seiten, wann es sie zuletzt geprüft hat („Last validated“).
 
 Mitteilungen:
 
@@ -675,8 +787,8 @@ Mitteilungen:
 - [WebKit: Meet Web Push](https://webkit.org/blog/12945/meet-web-push/), 2022-06-07
 - [WebKit: Web Push for Web Apps on iOS and iPadOS](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), 2023-02-16
 - [WebKit: Meet Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/), 2025-03-27
-- [WebKit: Updates to Storage Policy](https://webkit.org/blog/14403/updates-to-storage-policy/), gilt ab Safari 17
-- [WebKit: News from WWDC25](https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/), Safari 26
+- [WebKit: Updates to Storage Policy](https://webkit.org/blog/14403/updates-to-storage-policy/), 2023-08-10, gilt ab Safari 17
+- [WebKit: News from WWDC25](https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/), 2025-06-09, Safari 26
 - [Safari 27 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-27-release-notes), [Safari 27.3 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes)
 - [Apple: Generating a remote notification](https://developer.apple.com/documentation/usernotifications/generating-a-remote-notification), [Sending notification requests to APNs](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns), [Establishing a token-based connection to APNs](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns)
 - [Apple: Modifying content in newly delivered notifications](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications), [UNNotificationInterruptionLevel](https://developer.apple.com/documentation/usernotifications/unnotificationinterruptionlevel)
@@ -696,15 +808,26 @@ Verteilung:
 
 - [Apple: Developer account overview](https://developer.apple.com/support/compare-memberships/), [Supported capabilities (iOS)](https://developer.apple.com/help/account/reference/supported-capabilities-ios/), [Devices overview](https://developer.apple.com/help/account/devices/devices-overview/)
 - [Apple: TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview), [Create a private key](https://developer.apple.com/help/account/keys/create-a-private-key/)
-- [TN3125: Inside Code Signing: Provisioning Profiles](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles)
+- [TN3125: Inside Code Signing: Provisioning Profiles](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles), 2024-02-06
+
+Hintergrund und Ablage auf iOS:
+
+- [TN2277: Networking and Multitasking](https://developer.apple.com/library/archive/technotes/tn2277/_index.html), Archiv
+- [Extending your app’s background execution time](https://developer.apple.com/documentation/uikit/extending-your-app-s-background-execution-time)
+- [FileProtectionType.complete](https://developer.apple.com/documentation/foundation/fileprotectiontype/complete), [isExcludedFromBackup](https://developer.apple.com/documentation/foundation/urlresourcevalues/isexcludedfrombackup)
 
 Tailscale:
 
-- [Using VPN On Demand](https://tailscale.com/docs/features/client/ios-vpn-on-demand), geprüft 2026-01-05
-- [Enabling HTTPS](https://tailscale.com/kb/1153/enabling-https), geprüft 2025-12-10
-- [Fast user switching](https://tailscale.com/kb/1225/fast-user-switching), geprüft 2025-12-04
-- [Other VPNs](https://tailscale.com/kb/1105/other-vpns)
-- [TailscaleKit in libtailscale](https://github.com/tailscale/libtailscale/tree/main/swift)
+- [Using VPN On Demand](https://tailscale.com/docs/features/client/ios-vpn-on-demand), von Tailscale zuletzt geprüft 2026-01-05
+- [Enabling HTTPS](https://tailscale.com/kb/1153/enabling-https), von Tailscale zuletzt geprüft 2025-12-10
+- [Fast user switching](https://tailscale.com/kb/1225/fast-user-switching), von Tailscale zuletzt geprüft 2025-12-04
+- [Other VPNs](https://tailscale.com/kb/1105/other-vpns), von Tailscale zuletzt geprüft 2026-01-12
+- [Auth keys](https://tailscale.com/kb/1085/auth-keys), von Tailscale zuletzt geprüft 2026-06-30
+- [Key expiry](https://tailscale.com/kb/1028/key-expiry), von Tailscale zuletzt geprüft 2026-01-05
+- [Manage multiple tailnets](https://tailscale.com/docs/features/multiple-tailnets), von Tailscale zuletzt geprüft 2026-11-13; [Preise](https://tailscale.com/pricing)
+- [TailscaleKit in libtailscale](https://github.com/tailscale/libtailscale/tree/6e39932dde8ba75d13a79281cb0792d78e74e79f/swift), Commit vom 2026-12-08: `TailscaleNode.swift`, `URLSession+Tailscale.swift`, `tailscale.go`, `tailscale.h`
+- `tailscale.com` v1.106.3: `tsnet/tsnet.go`, `ipn/store/stores.go`, `ipn/ipnlocal/diskcache.go`, `net/netmon/netmon_darwin.go`
+- [Issue 21353: App wird angehalten](https://github.com/tailscale/tailscale/issues/21353), 2026-09-17, offen; [Issue 20992: App Store](https://github.com/tailscale/tailscale/issues/20992), 2026-08-26, offen
 - [Tailscale im App Store](https://apps.apple.com/app/id1470499037) und [Apple: VPN für verwaltete Geräte](https://support.apple.com/guide/deployment/depae3d361d0), über ein Suchergebnis gelesen
 
 Projekt:
