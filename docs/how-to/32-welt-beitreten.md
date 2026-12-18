@@ -54,6 +54,15 @@ Gib den Schlüssel nie als Argument an. Er steht sonst in der Prozessliste und i
 
 5. Wiederhole die Anfrage in der VM.
 
+Kennst du die VM nicht, verwirf den Versuch:
+
+```sh
+a38 world discard welt-a nBeispiel1CNTRL
+```
+
+Die VM wartet dann 24 Stunden lang nicht neu ({{ ref("D139") }}).
+Ohne Antwort verlässt ein Versuch die Liste nach 24 Stunden.
+
 `a38 world remove` entfernt eine VM. Entferne den Knoten danach auch in der Verwaltung des Tailnets.
 
 ## Beitritt wiederholen

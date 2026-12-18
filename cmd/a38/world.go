@@ -29,6 +29,7 @@ const worldUsage = `Usage:
   a38 world admit  WORLD NODE-ID --name NAME --project PROJECT [--config FILE] [--json]
   a38 world update WORLD NODE-ID --name NAME --project PROJECT [--config FILE] [--json]
   a38 world remove WORLD NODE-ID [--config FILE] [--json]
+  a38 world discard WORLD NODE-ID [--config FILE] [--json]
 
 A world is a tailnet with VMs of agents. The daemon has its own node with
 the tag tag:a38-host in each world of the configuration (worlds).
@@ -49,6 +50,10 @@ VM waits after its first attempt. "admit" confirms a waiting VM, "update"
 changes its name and project, and "remove" removes it. The daemon writes
 the change into the configuration file and applies it without a restart.
 "update" and "remove" end the sessions and the grants of the VM.
+
+A waiting VM leaves the list 24 hours after its first attempt; a later
+attempt waits again. "discard" rejects a waiting VM: its attempts do not
+wait for 24 hours. "vms" shows it as rejected, and "admit" still works.
 `
 
 // maxJoinKey is the longest join key that "join" reads.
@@ -93,7 +98,7 @@ func runWorldWith(args []string, stdout, stderr io.Writer, deps worldDeps) int {
 		return runWorldStatus(args[1:], stdout, stderr)
 	case "vms":
 		return runWorldVMs(args[1:], stdout, stderr)
-	case protocol.VMAdmit, protocol.VMUpdate, protocol.VMRemove:
+	case protocol.VMAdmit, protocol.VMUpdate, protocol.VMRemove, protocol.VMDiscard:
 		return runWorldChange(args[0], args[1:], stdout, stderr)
 	case "-h", "--help", "help":
 		_, _ = fmt.Fprint(stdout, worldUsage)
