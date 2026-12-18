@@ -264,6 +264,8 @@ func TestParseRejects(t *testing.T) {
 		{"vault name with a control character", vault("  - {name: \"beispiel\\tdev\", environment: dev, account: privat}\n"), "control character"},
 
 		{"project without name", project("  - paths: [/home/beispiel/develop/beispielprojekt]\n"), "name"},
+		// D135: a notice never has an empty name.
+		{"project name of control characters only", project("  - {name: \"\\u202e\\u200b\", paths: [/home/beispiel/a]}\n"), "control character"},
 		{"project twice", project("  - {name: beispielprojekt, paths: [/home/beispiel/a]}\n  - {name: beispielprojekt, paths: [/home/beispiel/b]}\n"), `"beispielprojekt"`},
 		{"project without paths", project("  - {name: beispielprojekt, vaults: [beispiel.app.k8s-dev]}\n"), `"beispielprojekt"`},
 		{"project with a relative path", project("  - {name: beispielprojekt, paths: [develop/beispielprojekt]}\n"), "absolute"},
