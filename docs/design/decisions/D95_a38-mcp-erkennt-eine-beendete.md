@@ -10,14 +10,15 @@ headless: true
 status: gueltig
 use_cases: [UC1]
 beleg:
-  notiz: zu bestätigen durch Stefan
-  annahme: true
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#198']
 ---
 # D95 — a38 mcp erkennt eine beendete Verbindung vor dem Senden und verbindet sich im selben Aufruf neu
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):**
+**Entscheidung:**
 
 1. `a38 mcp` prüft vor jeder Anfrage, ob der Daemon die Verbindung beendet hat.
 2. Ist sie beendet, verbindet sich `a38 mcp` im selben Aufruf neu und sendet dann die Anfrage.
@@ -30,4 +31,4 @@ Eine neue Verbindung bleibt eine neue Sitzung ohne Grants ({{ ref("D33") }}). De
 
 Diese Entscheidung ändert die Annahme in {{ ref("G32") }}: Nicht erst der nächste, sondern schon derselbe Aufruf baut die neue Verbindung auf. Die Frage in {{ ref("G32") }}, ob `a38 mcp` sich beenden soll, bleibt offen.
 
-**Quelle:** [Issue 198](https://github.com/seletz/passierschein/issues/198), Beobachtung im Betrieb. Vorschlag aus der Entwicklung; Stefan bestätigt ihn im Pull Request.
+**Quelle:** [Issue 198](https://github.com/seletz/passierschein/issues/198), Beobachtung im Betrieb. Vorschlag aus der Entwicklung; Stefan hat ihn am 2026-12-18 im Pull Request bestätigt.

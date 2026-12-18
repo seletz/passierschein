@@ -10,14 +10,15 @@ headless: true
 status: gueltig
 use_cases: [UC1, UC2]
 beleg:
-  notiz: zu bestätigen durch Stefan
-  annahme: true
+  wer: Stefan
+  datum: '2026-12-18'
+  quelle: ['#198']
 ---
 # D94 — Das 1Password-Backend ersetzt einen verlorenen Client des SDK selbst, höchstens einmal je Wartezeit
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):**
+**Entscheidung:**
 
 1. **Neuer Client:** Das 1Password-Backend ersetzt einen verlorenen Client des SDK selbst. Ein Neustart des Daemons ist nicht nötig. Die Regel gilt je Konto ({{ ref("D73") }}).
 2. **Wartezeit:** Das Backend meldet sich höchstens einmal in 30 Sekunden an. Die Wartezeit gilt nach einer gescheiterten und nach einer gelungenen Anmeldung.
@@ -41,4 +42,4 @@ Die Anfrage, die den Verlust bemerkt, scheitert. Das Backend wiederholt sie nich
 
 **Verworfen:** Ein neuer Client nach jedem Fehler: Ohne Netz entsteht eine Schleife von Anmeldungen. Ein neuer Client nur nach `sdk_core`: Die Liste der Fehler eines toten Clients ist nicht vollständig bekannt. Ein Ende des Daemons mit Neustart durch launchd: Das beendet alle Grants.
 
-**Quelle:** [Issue 198](https://github.com/seletz/passierschein/issues/198). Vorschlag aus der Entwicklung; Stefan bestätigt ihn im Pull Request.
+**Quelle:** [Issue 198](https://github.com/seletz/passierschein/issues/198). Vorschlag aus der Entwicklung; Stefan hat ihn am 2026-12-18 im Pull Request bestätigt.
