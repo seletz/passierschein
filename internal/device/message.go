@@ -24,4 +24,8 @@ type Challenge struct {
 type Result struct {
 	// Decision is the accepted decision.
 	Decision string `json:"decision"`
+	// Credentials is the number of approved entries.
+	Credentials int `json:"credentials"`
+	// Lifetime is the lifetime of the grant.
+	Lifetime int64 `json:"lifetime_seconds"`
 }

@@ -1,0 +1,115 @@
+---
+title: Protokoll des Geräts
+description: "Nachrichten zwischen der App auf dem Gerät und dem Daemon: Aufrufe, Signaturen, Aufnahme, Abholen, Entscheidung, Prüfungen und Fehler."
+render_macros: true
+tags:
+  - Thema/Freigabe
+---
+# Protokoll des Geräts
+
+Die App auf dem Gerät spricht mit dem Knoten der Freigabe ({{ ref("D105") }}).
+Das Format ist eine Annahme ({{ ref("D134") }}).
+Der Weg ist HTTP mit JSON im Tailnet. Der Standardport ist `8439`.
+
+| Aufruf | Antwort |
+|---|---|
+| `POST /v1/enrol` | signierte Quittung |
+| `POST /v1/challenge` | `{"challenge": "…"}` |
+| `POST /v1/pending` | signierte Anfrage, oder `204` ohne wartende Anfrage |
+| `POST /v1/requests/<id>/decision` | `{"decision": "approve", "credentials": 1, "lifetime_seconds": 900}` |
+
+Der Daemon erkennt das Gerät an der Knoten-ID aus `WhoIs`. Der Pfad nennt kein Gerät.
+Jede Nachricht ist höchstens 64 KiB groß. Ein unbekanntes Feld ist ein Fehler.
+
+## Signaturen
+
+Eine signierte Nachricht hat die Form `{"payload": "<base64>", "signature": "<base64>"}`.
+`payload` ist der JSON-Text. Keine Seite kodiert ihn neu.
+Die Signatur ist ECDSA P-256 mit SHA-256 in der Form ASN.1 DER.
+Sie deckt die Kennung und danach die Bytes von `payload` ab.
+
+| Kennung | Schlüssel | Verwendung |
+|---|---|---|
+| `a38-enrol-v1\n` | Daemon | Quittung der Aufnahme |
+| `a38-offer-v1\n` | Daemon | Anfrage für genau ein Gerät |
+| `a38-fetch-v1\n` | Gerät, ohne Biometrie | Abholen |
+| `a38-reject-v1\n` | Gerät, ohne Biometrie | Ablehnung |
+| `a38-approval-v1\n` | Gerät, mit Biometrie | Freigabe |
+
+Ein öffentlicher Schlüssel hat die Form X9.63 mit 65 Bytes.
+Ein Fingerabdruck sind die ersten 16 Bytes des SHA-256, als Hex-Text.
+Der Fingerabdruck des Geräts deckt beide Schlüssel ab: erst den Schlüssel der Freigabe, dann den Schlüssel ohne Biometrie.
+
+## Aufnahme
+
+Der QR-Code enthält `v`, `url`, `auth_key`, `code` und `fingerprint` (Daemon).
+Der Code sind 16 Bytes in Base32 ohne Füllzeichen.
+Das Gerät sendet `key`, `plain_key`, `proof` und bei Bedarf `push_token`.
+`proof` ist HMAC-SHA-256 mit dem Code über `a38-enrol-v1\n`, `key` und `plain_key`.
+Die Quittung enthält `v`, `daemon_key`, `key`, `plain_key` und `device`; die letzten drei sind Fingerabdrücke.
+Die App vergleicht den Fingerabdruck von `daemon_key` mit dem QR-Code. Danach prüft sie die Signatur.
+
+## Abholen
+
+1. Das Gerät holt eine Zufallszahl. Sie gilt eine Minute und einmal.
+2. Es signiert `{"v": 1, "device": "<fingerabdruck>", "challenge": "…"}`.
+3. Der Daemon antwortet mit der signierten Anfrage.
+
+| Feld der Anfrage | Inhalt |
+|---|---|
+| `v`, `device`, `request_id` | Version, Gerät und Anfrage |
+| `facts` | geprüfte Fakten: `world`, `vm_name`, `node_id`, `tags`, `process`, `cwd`, `project`, `environment`, `session_id`, `credentials`, `command`, `lifetimes`, `existing_grant` |
+| `claims` | Angaben des Agents: `session_name`, `agent`, `task`, `reason` |
+| `issued_at`, `expires_at` | Sekunden seit 1970 |
+| `nonce` | gilt für eine Entscheidung |
+
+Ein Eintrag in `credentials` hat `id`, `account`, `vault`, `title`, `field`, `variables` und `deviation`.
+`command` hat `program`, `args`, `directory` und `binding`.
+`lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando.
+Ein leeres Feld fehlt in der Nachricht, außer `world`, `vm_name` und den Feldern von `claims`.
+
+## Entscheidung
+
+Das Gerät signiert diese Bindung:
+
+| Feld | Regel |
+|---|---|
+| `v` | `1` |
+| `request_id` | wie in der Anfrage und im Pfad |
+| `view_hash` | SHA-256 über die empfangenen Bytes von `payload`, als Hex-Text |
+| `decision` | `approve` oder `deny` |
+| `scope` | IDs der freigegebenen Einträge, leer bei `deny`; ein Kommando braucht jeden Eintrag |
+| `lifetime_seconds` | eine angebotene Laufzeit; `0` bei `deny` und ohne Angebot |
+| `expires_at`, `nonce`, `device` | wie in der Anfrage |
+
+Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, Frist, Mindestzeit von 1,5 Sekunden, Umgebung, Umfang, Laufzeit ({{ ref("D107") }}, {{ ref("D106") }}).
+Eine ungültige Signatur verbraucht `nonce` nicht. Eine gültige verbraucht ihn immer.
+Eine abgelehnte Nachricht beendet die Anfrage nicht. Das Gerät holt die Anfrage dann neu ab.
+Je Gerät sind höchstens 16 Einmalwerte offen. Der älteste entfällt zuerst.
+
+## Fehler
+
+Eine Fehlerantwort hat die Form `{"error": "<code>"}`. Sie nennt keinen Namen und keinen genauen Grund.
+Der Grund steht im Log und bei einer Entscheidung im Audit-Log.
+
+| Code | Status | Bedeutung |
+|---|---|---|
+| `rejected` | 403 | Der Daemon nimmt Knoten, Signatur oder Bindung nicht an. |
+| `enrolment_closed` | 403 | Kein Fenster der Aufnahme ist offen. |
+| `invalid_request` | 400 | Die Nachricht hat nicht das Format. |
+| `not_found` | 404 | Den Aufruf gibt es nicht. |
+| `decided` | 409 | Schon entschieden ({{ ref("D114") }}). |
+| `expired` | 409 | Die Frist ist abgelaufen. |
+| `unavailable` | 503 | Der Daemon kann gerade nicht antworten. |
+
+## Unterschiede zum Prototyp
+
+Der Prototyp aus Bericht 83 weicht in diesen Punkten ab:
+
+- Der Pfad nennt das Gerät nicht mehr.
+- Das Abholen signiert eine Zufallszahl des Daemons statt der Uhrzeit ({{ ref("D123") }}).
+- Der Fingerabdruck des Geräts deckt beide Schlüssel ab ({{ ref("D123") }}).
+- Die Nachricht der Aufnahme hat kein Feld `name`. Den Namen vergibt der Mensch am Mac ({{ ref("UC21") }}).
+- Ein Zugangsdatum nennt `variables` als Liste, weil mehrere Variablen denselben Wert erhalten können.
+- `node_id`, `tags`, `process`, `cwd`, `deviation` und `existing_grant` sind neu. Mac und Gerät zeigen dieselbe Anfrage ({{ ref("D114") }}).
+- Fehler haben feste Codes statt eines Satzes.

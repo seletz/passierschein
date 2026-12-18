@@ -15,5 +15,6 @@ Die Referenz beschreibt Fakten zum Nachschlagen.
 - [Fake-Backend](70-fake-backend.md)
 - [Befehle für den Menschen](80-befehle-fuer-den-menschen.md)
 - [Freigabe-App](85-freigabe-app.md)
+- [Protokoll des Geräts](87-protokoll-des-geraets.md)
 - [Testabdeckung](90-testabdeckung.md)
 - [Offene Gaps](95-offene-gaps.md)

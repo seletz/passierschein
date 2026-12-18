@@ -151,7 +151,7 @@ func enrolProof(code, key, plainKey []byte) []byte {
 func (d *Desk) EnrolOpen() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.window != nil && d.clock.Now().Before(d.window.expires)
+	return d.window != nil && !passed(d.clock.Now(), d.window.expires)
 }
 
 // Enrol handles the message of a device that enrols. It is the only call
@@ -160,7 +160,7 @@ func (d *Desk) EnrolOpen() bool {
 func (d *Desk) Enrol(n Node, r EnrolRequest) (Signed, error) {
 	d.mu.Lock()
 	w := d.window
-	if w == nil || !d.clock.Now().Before(w.expires) {
+	if w == nil || passed(d.clock.Now(), w.expires) {
 		d.mu.Unlock()
 		return Signed{}, ErrEnrolClosed
 	}
@@ -296,7 +296,7 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 	dev := reg.device
 	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
 	naming, err := d.ui.Confirm(ctx, Candidate{Fingerprint: fp, ClaimedName: reg.claimed})
-	if ctx.Err() != nil || !d.clock.Now().Before(expires) {
+	if ctx.Err() != nil || passed(d.clock.Now(), expires) {
 		return config.Device{}, ErrEnrolExpired
 	}
 	if err != nil {
@@ -361,9 +361,13 @@ func (d *Desk) Remove(name string) (Removal, error) {
 	}
 	dev := d.devices[i]
 	d.devices = slices.Delete(slices.Clone(d.devices), i, i+1)
+	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
+	d.challenges = slices.DeleteFunc(d.challenges, func(c challenge) bool { return c.device == fp })
+	if d.ticket != nil {
+		d.ticket.offers = slices.DeleteFunc(d.ticket.offers, func(o openOffer) bool { return o.Device == fp })
+	}
 	d.mu.Unlock()
 
-	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
 	var r Removal
 	if d.endGrants != nil {
 		r.EndedGrants = d.endGrants(fp)
