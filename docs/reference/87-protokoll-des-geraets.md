@@ -119,14 +119,27 @@ Je Gerät sind höchstens 16 Einmalwerte offen. Der älteste entfällt zuerst.
 
 ## Mitteilung
 
-Der Inhalt ist immer gleich ({{ ref("D111") }}):
+Die Mitteilung trägt den Schlüssel des Textes, die Zahl der wartenden Anfragen und einen Namen ({{ ref("D111") }}, {{ ref("D135") }}):
 
 ```json
-{"aps":{"alert":{"loc-key":"REQUEST_WAITS"}}}
+{"aps":{"alert":{"loc-key":"REQUESTS_WAIT","loc-args":["2","beispielprojekt"]}}}
 ```
 
-Die App hält den Text zu `REQUEST_WAITS`: „Eine Anfrage wartet.“
-Die Mitteilung nennt keine Anfrage. Die App holt die wartende Anfrage nach dem Öffnen ab.
+| `loc-key` | Wann | Text in der App |
+|---|---|---|
+| `REQUEST_WAITS` | Zahl ist 1 | „Eine Anfrage wartet.“, darunter der Name |
+| `REQUESTS_WAIT` | Zahl ist größer als 1 | „2 Anfragen warten.“, darunter der Name |
+
+`loc-args` hat bei beiden Schlüsseln dieselben zwei Texte: zuerst die Zahl, dann den Namen.
+Im Text der App sind das `%1$@` und `%2$@`. `REQUEST_WAITS` nutzt nur `%2$@`.
+iOS wählt den Satz in der Sprache des Geräts. Der Daemon kennt die Sprache nicht. Ob die App dieselbe Sprache hat, ist offen ({{ ref("G85") }}).
+
+- **Zahl:** die offene Anfrage und jede Anfrage in der Warteschlange, beim Senden gezählt. Eine spätere Anfrage ändert die Mitteilung nicht.
+- **Name:** die Welt bei einer Anfrage aus einer VM, sonst das Projekt. Er hat 1 bis 64 Zeichen und keine Steuerzeichen. Er ist nie leer: Die Konfiguration verbietet einen leeren Namen, und der Daemon lehnt eine Anfrage ohne Projekt oder mit unbekannter Welt vor der Freigabe ab. Ein Schlüssel ohne Namen ist deshalb nicht nötig.
+- **Nie enthalten:** VM, Referenz, Vault, Kommando, Umgebung, Grund, Sitzung, Anfrage-ID.
+
+Apple liest Zahl und Name, und der Sperrbildschirm zeigt sie ({{ ref("RI30") }}).
+Die App holt die wartende Anfrage nach dem Öffnen ab.
 
 ## Fehler
 

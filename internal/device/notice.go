@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/clock"
+	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
 	"github.com/seletz/passierschein/internal/token"
 )
 
@@ -19,10 +21,44 @@ import (
 // the notice on an unlocked Mac (D112). The value is not measured.
 const NoticeDelay = 20 * time.Second
 
-// Notifier sends the fixed notice to one device. It gets no fact of the
-// request (D111).
+// maxNoticeName is the maximum length of the name in a notice, in characters
+// (D135).
+const maxNoticeName = 64
+
+// Notice is everything that a notice says (D111). It leaves the tailnet and is
+// readable on the lock screen (RI30): it has no field for another fact of the
+// request.
+type Notice struct {
+	// Waiting is the number of the requests that wait, with the open one.
+	Waiting int
+	// Name is the world of a request from a VM, else the project (D135).
+	Name string
+	// Expires is the deadline of the request.
+	Expires time.Time
+}
+
+// Notifier sends a notice to one device.
 type Notifier interface {
-	Notify(ctx context.Context, to token.Token, expires time.Time) error
+	Notify(ctx context.Context, to token.Token, n Notice) error
+}
+
+// noticeName returns the one name that a notice gives away (D135, assumption).
+// Both names come from the daemon, never from the agent.
+func noticeName(f session.Facts) string {
+	name := f.World
+	if f.Origin == session.OriginLocal {
+		name = f.Project
+	}
+	clean := make([]rune, 0, maxNoticeName)
+	for _, r := range name {
+		if len(clean) == maxNoticeName {
+			break
+		}
+		if !protocol.IsControl(r) {
+			clean = append(clean, r)
+		}
+	}
+	return string(clean)
 }
 
 // pushToken is the form of a device token.
@@ -67,10 +103,15 @@ func (d *Desk) notify(t *Ticket) {
 	}
 	d.mu.Unlock()
 
+	// The request itself waits too, whatever the count says.
+	n := Notice{Waiting: 1, Name: noticeName(t.req.Verified), Expires: t.deadline}
+	if d.waiting != nil {
+		n.Waiting = max(1, d.waiting())
+	}
 	var wg sync.WaitGroup
 	for _, g := range targets {
 		wg.Go(func() {
-			if err := d.notifier.Notify(ctx, g.token, t.deadline); err != nil {
+			if err := d.notifier.Notify(ctx, g.token, n); err != nil {
 				if ctx.Err() == nil {
 					d.log.Warn("the notice for a device was not sent", "device", g.name, "reason", err)
 				}
