@@ -1,0 +1,9 @@
+id: T55
+zustand: eingeloest
+titel: Die Welt folgt aus dem annehmenden Knoten, und dieselbe Knoten-ID in zwei Welten verwechselt keine VM
+bezug: '#183'
+schluessel: '#183/welt-aus-knoten'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

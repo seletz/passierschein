@@ -1,0 +1,9 @@
+id: D92
+zustand: eingeloest
+titel: Das Projekt einer Anfrage aus der VM folgt aus der Zuordnung der VM, und eine Welt nennt die Projekte, die sie erreicht
+bezug: '#183'
+schluessel: '#183/projekt-aus-zuordnung'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

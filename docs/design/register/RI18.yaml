@@ -1,0 +1,9 @@
+id: RI18
+zustand: eingeloest
+titel: Der Personal Assistant und jeder Prozess desselben macOS-Benutzers lesen die Dateien des Daemons und den Zustand seiner Knoten
+bezug: '#183'
+schluessel: '#183/gleicher-benutzer'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

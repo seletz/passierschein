@@ -1,0 +1,9 @@
+id: G53
+zustand: eingeloest
+titel: Für die Arbeit am Weg über das Tailnet fehlt ein eigener Teilstand des Designlaufs
+bezug: '#183'
+schluessel: '#183/teilstand'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

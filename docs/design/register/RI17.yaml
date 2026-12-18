@@ -1,0 +1,9 @@
+id: RI17
+zustand: eingeloest
+titel: Ein kopierter Knotenschlüssel einer VM wirkt weiter, bis der Mensch die VM entfernt
+bezug: '#183'
+schluessel: '#183/kopierter-knotenschluessel'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

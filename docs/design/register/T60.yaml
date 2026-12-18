@@ -1,0 +1,9 @@
+id: T60
+zustand: eingeloest
+titel: Beide Builds enthalten tsnet ohne Upload von Logs, und der linux-Build bleibt ohne Code für 1Password
+bezug: '#183'
+schluessel: '#183/build'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

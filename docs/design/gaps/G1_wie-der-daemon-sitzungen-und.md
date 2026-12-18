@@ -3,19 +3,19 @@ render_macros: true
 id: 'G1'
 titel: 'Wie der Daemon Sitzungen und VMs erkennt und welcher Transport in die VM führt, ist offen'
 bereich: 'Grenzen und Identität'
-lauf: '2.0'
-stand: '2026-11-12'
+lauf: '2.1'
+stand: '2026-12-12'
 order: 1
 headless: true
 type: Gap
 kind: design
-status: vertagt
+status: geschlossen
 beleg:
-  wer: Koordinator
-  fuer: Stefan
-  datum: '2026-11-12'
-  quelle: ['#11', '#58']
-  notiz: Stufe 5 (Transport in die VM); wartet auf die Entscheidung über die Empfehlung des Spikes 40 (Tailscale) und den Praxistest; nichts in den Stufen 1 bis 3 hängt davon ab (D23, D24)
+  wer: Stefan
+  datum: '2026-12-12'
+  durch: [D81, D83, D84]
+  quelle: ['#181']
+  notiz: 'Transport (tsnet-Knoten je Welt) und Kennung der VM (WhoIs, Welt und Knoten-ID, Zuordnung) entschieden; offen bleibt die Trennung von Sitzungen innerhalb einer VM: die VM ist die Sitzung (D81)'
 register:
   owner: Stefan
 ---

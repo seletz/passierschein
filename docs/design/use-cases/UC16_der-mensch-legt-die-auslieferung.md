@@ -3,12 +3,14 @@ render_macros: true
 id: 'UC16'
 titel: 'Der Mensch legt die Auslieferung je Umgebung fest und schaltet den Hook für alle Projekte ein'
 bereich: 'Betrieb und Release'
-lauf: '2.0'
-stand: '2026-11-15'
+lauf: '2.1'
+stand: '2026-12-12'
 order: 2
 headless: true
 status: aktiv
 stufe: 4
+redaktion:
+  - {datum: '2026-12-12', issue: '#183'}
 ---
 # UC16 — Der Mensch legt die Auslieferung je Umgebung fest und schaltet den Hook für alle Projekte ein
 
@@ -28,3 +30,5 @@ stufe: 4
 6. Ein Agent ruft `op` auf. Der Hook blockiert und nennt `run_with_credentials`. Der Agent nimmt den exec-Weg ({{ ref("UC15") }}).
 
 **Ergebnis:** Die Agenten erreichen dev, test und prod nur über `a38`, solange sie dem Hook folgen. Der Hook ist ein Hinweis und kein Schutz ({{ ref("D15") }}).
+
+**Welten ([Issue 183](https://github.com/seletz/passierschein/issues/183)):** Eine Welt begrenzt die Umgebungen, die ihre VMs erreichen ({{ ref("D88") }}). Der Mensch öffnet test oder prod für eine Welt nur bewusst: Er nennt die Umgebung in der Konfiguration der Welt. Ein Vault aus test oder prod und `environments.prod.delivery` allein öffnen keine Welt. Die Welt richtet der Mensch nach {{ ref("UC18") }} ein.

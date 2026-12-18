@@ -1,0 +1,9 @@
+id: RI19
+zustand: eingeloest
+titel: Ein Wert aus test oder prod liegt beim exec-Weg in der VM in der Umgebung eines Prozesses
+bezug: '#183'
+schluessel: '#183/wert-in-vm'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

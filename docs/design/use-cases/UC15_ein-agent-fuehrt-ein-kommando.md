@@ -3,12 +3,14 @@ render_macros: true
 id: 'UC15'
 titel: 'Ein Agent führt ein Kommando mit Zugangsdaten aus, ohne den Wert zu sehen'
 bereich: 'Grants und Auslieferung'
-lauf: '2.0'
-stand: '2026-11-15'
+lauf: '2.1'
+stand: '2026-12-12'
 order: 4
 headless: true
 status: aktiv
 stufe: 4
+redaktion:
+  - {datum: '2026-12-12', issue: '#183'}
 ---
 # UC15 — Ein Agent führt ein Kommando mit Zugangsdaten aus, ohne den Wert zu sehen
 
@@ -74,3 +76,5 @@ sequenceDiagram
 **Ergebnis:** Das Kommando lief mit dem Zugangsdatum. Der Agent kennt Exit-Code und maskierte Ausgabe, nicht den Wert. Das Audit-Log nennt Kommando, Zugangsdatum und Ergebnis.
 
 **Grenze:** Der Agent wählt das Kommando. Ein Kommando wie `printenv` gibt den Wert aus; die Maskierung erkennt nur den exakten Wert ({{ ref("RI13") }}). Der Mensch sieht das Kommando in der Freigabeanfrage, außer ein Grant passt.
+
+**In der VM ([Issue 183](https://github.com/seletz/passierschein/issues/183)):** Der Vertrag bleibt gleich. `a38 mcp` und das Kommando laufen in der VM; die Anfrage kommt über das Tailnet der Welt ({{ ref("UC17") }}). Der Wert erreicht die VM ({{ ref("RI19") }}). Eine Welt erreicht test nur mit der Bindung `command` und prod nur auf ausdrückliche Nennung ({{ ref("D88") }}). Pfad des Programms und Arbeitsverzeichnis sind in der VM Angaben von `a38 mcp` ({{ ref("D92") }}, {{ ref("G48") }}).

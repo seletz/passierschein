@@ -1,0 +1,9 @@
+id: D81
+zustand: eingeloest
+titel: Der Daemon hat in jeder konfigurierten Welt einen eigenen tsnet-Knoten, und ein Agent in der VM fragt ihn direkt an
+bezug: '#183'
+schluessel: '#183/knoten-je-welt'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

@@ -1,0 +1,9 @@
+id: T53
+zustand: eingeloest
+titel: Der Beitritt einer Welt liest den Schlüssel von stdin und schreibt ihn weder in den Zustand noch in ein Log noch in eine Ausgabe
+bezug: '#183'
+schluessel: '#183/beitritt-stdin'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

@@ -1,0 +1,9 @@
+id: D85
+zustand: eingeloest
+titel: Der Listener einer Welt bedient nur das Agent-Protokoll, Admin-Befehle bleiben auf dem Admin-Socket
+bezug: '#183'
+schluessel: '#183/nur-agent-protokoll'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'

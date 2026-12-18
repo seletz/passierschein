@@ -1,0 +1,9 @@
+id: T56
+zustand: eingeloest
+titel: Ein Admin-Befehl über den Listener einer Welt endet mit invalid_request
+bezug: '#183'
+schluessel: '#183/admin-ueber-tailnet'
+lauf: '2.1'
+branch: docs/183-designlauf-tailnet
+reserviert_am: '2026-12-12'
+eingeloest_am: '2026-12-12'
