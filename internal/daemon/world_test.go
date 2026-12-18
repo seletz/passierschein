@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -227,5 +229,144 @@ func TestWorldStatusAndStop(t *testing.T) {
 		default:
 			t.Errorf("the stop did not close the node of %s", w.name)
 		}
+	}
+}
+
+// D84: the daemon does not keep a connection of a VM without hello.
+func TestWorldHelloTimeout(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) {
+		s.worlds = []World{w}
+		s.helloTimeout = 200 * time.Millisecond
+	})
+	dial := func() net.Conn {
+		t.Helper()
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		_ = c.SetDeadline(time.Now().Add(testTimeout))
+		return c
+	}
+	// Single bytes do not extend the time.
+	for _, text := range []string{"", "{"} {
+		c := dial()
+		if _, err := c.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.ReadAll(c); err != nil {
+			t.Errorf("after %q the daemon keeps the connection without hello: %v", text, err)
+		}
+	}
+	// A session has no such limit.
+	c := client.NewAgent(dial())
+	t.Cleanup(func() { _ = c.Close() })
+	if _, err := c.Hello(testCtx(t), "beispiel", "coding-agent"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if _, err := c.GrantStatus(testCtx(t)); err != nil {
+		t.Errorf("the session ended after the time for hello: %v", err)
+	}
+}
+
+// G60: a rejected node that connects again and again does not fill the log.
+func TestWorldRejectedLog(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel9CNTRL", Tags: []string{"tag:agent"}}
+	var buf bytes.Buffer
+	r := startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) {
+		s.worlds = []World{w}
+		s.log = slog.New(slog.NewTextHandler(&buf, nil))
+	})
+	for range 20 {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(c)
+		_ = c.Close()
+	}
+	r.stop(t)
+	if n := strings.Count(buf.String(), "connection of a world rejected"); n != 1 {
+		t.Errorf("20 attempts of one node wrote %d log lines, want 1", n)
+	}
+}
+
+func TestRejectLog(t *testing.T) {
+	l := newRejectLog()
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	key := rejectKey{"welt-a", "nBeispiel1CNTRL", "no tag"}
+	for i, tt := range []struct {
+		key     rejectKey
+		after   time.Duration
+		write   bool
+		skipped int
+	}{
+		{key, 0, true, 0},
+		{key, time.Second, false, 0},
+		{key, 59 * time.Second, false, 0},
+		{rejectKey{"welt-b", "nBeispiel1CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{rejectKey{"welt-a", "nBeispiel2CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{rejectKey{"welt-a", "nBeispiel1CNTRL", "shared"}, 59 * time.Second, true, 0},
+		{key, time.Minute, true, 2},
+		{key, time.Minute + time.Second, false, 0},
+	} {
+		if write, skipped := l.note(tt.key, now.Add(tt.after)); write != tt.write || skipped != tt.skipped {
+			t.Errorf("step %d: note() = %v, %d, want %v, %d", i, write, skipped, tt.write, tt.skipped)
+		}
+	}
+
+	// Many nodes at the same time share one line, and the memory has a limit.
+	l = newRejectLog()
+	lines := 0
+	for i := range 3 * maxRejectKeys {
+		if write, _ := l.note(rejectKey{"welt-a", fmt.Sprintf("nBeispiel%dCNTRL", i), "no tag"}, now); write {
+			lines++
+		}
+	}
+	if lines != maxRejectKeys+1 || len(l.entries) > maxRejectKeys+1 {
+		t.Errorf("%d lines and %d entries, want %d", lines, len(l.entries), maxRejectKeys+1)
+	}
+	if write, _ := l.note(rejectKey{"welt-a", "nNeuCNTRL", "no tag"}, now.Add(time.Hour)); !write || len(l.entries) != 1 {
+		t.Errorf("old entries stay: %d", len(l.entries))
+	}
+}
+
+// D25, D132: a session name conflicts only with a session of the same origin. A
+// VM cannot stop a local session or another VM with a guessed name.
+func TestWorldSessionNameOfOtherOrigin(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	r := startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) { s.worlds = []World{w} })
+	local, _ := r.agent(t, "beispiel-koordinator")
+	vm := func() *client.Conn {
+		t.Helper()
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		if _, err := c.Hello(testCtx(t), "beispiel-koordinator", "coding-agent"); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	first := vm()
+	for name, c := range map[string]*client.Conn{"local session": local, "VM": first} {
+		if _, err := request(t, c, "datenbank-dev"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Two sessions of one VM conflict as before; the local one goes on.
+	second := vm()
+	for _, c := range []*client.Conn{first, second} {
+		_, err := request(t, c, "datenbank-dev")
+		wantCode(t, err, protocol.CodeSessionNameConflict)
+	}
+	if _, err := request(t, local, "datenbank-dev"); err != nil {
+		t.Errorf("local session: %v", err)
 	}
 }

@@ -35,6 +35,7 @@ Ohne beide Quellen hat die Sitzung keinen Namen.
 Der Daemon prüft den Namen gegen die Regeln der Konfiguration.
 Ein ungültiger Name endet mit dem Code `invalid_request`.
 Zwei verbundene Sitzungen mit demselben Namen enden mit `session_name_conflict`.
+Das gilt je Herkunft: Alle lokalen Sitzungen zählen zusammen, jede VM zählt für sich ({{ ref("D132") }}).
 
 ## Anmelden in Claude Code
 

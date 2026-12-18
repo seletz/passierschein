@@ -72,13 +72,15 @@ func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 	defer s.closeConn(ctx, c)
 	facts, node, reason := s.identify(ctx, w, c.RemoteAddr().String())
 	if reason != "" {
-		s.log.Warn("connection of a world rejected", "world", w.World(), "reason", reason, "node_id", node.NodeID, "tags", node.Tags)
+		if write, skipped := s.rejects.note(rejectKey{w.World(), node.NodeID, reason}, s.clock.Now()); write {
+			s.log.Warn("connection of a world rejected", "world", w.World(), "reason", reason, "node_id", node.NodeID, "tags", node.Tags, "skipped", skipped)
+		}
 		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}
 		out.send("", &protocol.ErrorResponse{Error: *protocol.Errorf(protocol.CodePeerRejected,
 			"the daemon does not accept this node; the human must admit the VM first")})
 		return
 	}
-	s.serveAgent(ctx, c, facts)
+	s.serveVM(ctx, c, facts)
 }
 
 // identify asks the node of the world for the peer of a connection and

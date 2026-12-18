@@ -8,26 +8,32 @@ import (
 	"github.com/seletz/passierschein/internal/session"
 )
 
-// registry holds the connected sessions of the agent socket. It finds a
-// session name conflict (D25): two connected sessions with the same name.
-// A session without a name never conflicts.
+// sessionName is a session name with its origin. The world and the node ID
+// are empty for a local session.
+type sessionName struct{ world, nodeID, name string }
+
+// registry holds the connected sessions of the agent socket and of the
+// worlds. It finds a session name conflict (D25): two connected sessions
+// with the same name and the same origin. A VM can thus not stop a local
+// session or another VM with a guessed name (D132). A session without a name
+// never conflicts.
 type registry struct {
 	mu       sync.Mutex
-	sessions map[session.ID]string
-	names    map[string]int
+	sessions map[session.ID]sessionName
+	names    map[sessionName]int
 }
 
 // newRegistry returns an empty registry.
 func newRegistry() *registry {
-	return &registry{sessions: map[session.ID]string{}, names: map[string]int{}}
+	return &registry{sessions: map[session.ID]sessionName{}, names: map[sessionName]int{}}
 }
 
 // add registers a session with its name.
-func (r *registry) add(id session.ID, name string) {
+func (r *registry) add(id session.ID, name sessionName) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessions[id] = name
-	if name != "" {
+	if name.name != "" {
 		r.names[name]++
 	}
 }
@@ -41,7 +47,7 @@ func (r *registry) remove(id session.ID) {
 		return
 	}
 	delete(r.sessions, id)
-	if name == "" {
+	if name.name == "" {
 		return
 	}
 	if r.names[name]--; r.names[name] <= 0 {
@@ -50,12 +56,12 @@ func (r *registry) remove(id session.ID) {
 }
 
 // conflict reports whether the session has a name that another connected
-// session also has.
+// session of the same origin also has.
 func (r *registry) conflict(id session.ID) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	name, ok := r.sessions[id]
-	return ok && name != "" && r.names[name] > 1
+	return ok && name.name != "" && r.names[name] > 1
 }
 
 // count returns the number of connected sessions.
