@@ -38,6 +38,13 @@ func TestTUIWorlds(t *testing.T) {
 		len(a.Waiting) != 1 || a.Waiting[0].NodeID != id || len(a.Admitted) != 1 || a.Admitted[0].Name != "vm-beispiel" {
 		t.Errorf("welt-a = %+v", a)
 	}
+	if _, err := change(ctx, tui.VMChange{Action: tui.VMDiscard, World: "welt-a", NodeID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = worlds(ctx); err != nil || len(got[0].Waiting) != 0 || len(got[0].Rejected) != 1 ||
+		got[0].Rejected[0].NodeID != id || got[0].Rejected[0].Until.IsZero() {
+		t.Errorf("after the discard: %+v, %v", got, err)
+	}
 	c := tui.VMChange{Action: tui.VMAdmit, World: "welt-a", NodeID: id, Name: "vm-neu", Project: "fremdprojekt"}
 	if _, err := change(ctx, c); err == nil || !strings.Contains(err.Error(), "project") {
 		t.Errorf("error = %v, want a refusal of the project", err)
