@@ -22,6 +22,26 @@ const canonicalVersion = "a38-audit-v1"
 // stay valid.
 const canonicalVersionExec = "a38-audit-v2"
 
+// canonicalVersionAccount is the first field of the canonical form of an
+// entry with at least one account (D93). The form has the fields of
+// "a38-audit-v2" and the accounts after them. An entry without account
+// keeps "a38-audit-v1" or "a38-audit-v2".
+const canonicalVersionAccount = "a38-audit-v3"
+
+// form says which version of the canonical form an entry uses. The choice
+// is in this one place: to extend "a38-audit-v2" with the accounts
+// instead of the version "a38-audit-v3" (G52), change only this function.
+func form(e audit.Entry) (version string, withExec, withAccounts bool) {
+	switch {
+	case e.HasAccount():
+		return canonicalVersionAccount, true, true
+	case e.Command != nil || e.Execution != nil:
+		return canonicalVersionExec, true, false
+	default:
+		return canonicalVersion, false, false
+	}
+}
+
 // canonical returns the canonical form of an entry. The hash covers it.
 //
 // The form is a sequence of fields. Each field is written as an unsigned
@@ -64,6 +84,15 @@ const canonicalVersionExec = "a38-audit-v2"
 //     DurationMS, StdoutBytes, StderrBytes, StdoutTruncated,
 //     StderrTruncated and Masked
 //
+// An entry with at least one account (D93) starts with the version text
+// "a38-audit-v3", has the fields 2 to 23 of "a38-audit-v2" (also without
+// a command), and adds:
+//
+//  24. "accounts", the number of references, then the account of each
+//     reference (the empty text for a reference without account)
+//  25. the number of variables of the command (0 without a command), then
+//     the account of each variable
+//
 // The length prefix makes the form unambiguous: no text of one field can
 // move into the next field. The form does not contain PrevHash and Hash;
 // [entryHash] adds PrevHash.
@@ -82,12 +111,8 @@ func canonical(e audit.Entry) []byte {
 			put("0")
 		}
 	}
-	exec := e.Command != nil || e.Execution != nil
-	if exec {
-		put(canonicalVersionExec)
-	} else {
-		put(canonicalVersion)
-	}
+	version, exec, accounts := form(e)
+	put(version)
 	put(strconv.FormatUint(e.Seq, 10))
 	num(e.Time.UTC().UnixNano())
 	put(string(e.Type))
@@ -153,6 +178,22 @@ func canonical(e audit.Entry) []byte {
 		flag(x.StdoutTruncated)
 		flag(x.StderrTruncated)
 		num(int64(x.Masked))
+	}
+	if !accounts {
+		return b
+	}
+	put("accounts")
+	num(int64(len(e.References)))
+	for i := range e.References {
+		put(e.AccountOf(i))
+	}
+	if e.Command == nil {
+		num(0)
+		return b
+	}
+	num(int64(len(e.Command.Env)))
+	for _, v := range e.Command.Env {
+		put(v.Account)
 	}
 	return b
 }

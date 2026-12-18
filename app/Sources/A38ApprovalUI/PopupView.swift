@@ -319,7 +319,8 @@ struct PopupView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Image(systemName: "lock.rectangle.stack")
-                Text(DisplayText.clean(group.vault)).font(.callout.monospaced().bold())
+                // D74: the account before the vault, "privat · vault".
+                Text(group.title).font(.callout.monospaced().bold())
                 Text("\(group.items.count)").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 if group.offersSelectAll {

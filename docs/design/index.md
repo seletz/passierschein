@@ -70,7 +70,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | Familie | Bereich |
 |---|---|
 | UC | {{ ref("UC1") }}–{{ ref("UC20") }} |
-| D | {{ ref("D1") }}–{{ ref("D92") }} |
+| D | {{ ref("D1") }}–{{ ref("D93") }} |
 | F | {{ ref("F1") }}–{{ ref("F32") }} |
 | T | {{ ref("T1") }}–{{ ref("T60") }} |
 | G | {{ ref("G1") }}–{{ ref("G61") }} |
