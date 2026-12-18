@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 9
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F35, D107]
 ---
 # T70 — Eine Entscheidung für eine andere Anfrage scheitert

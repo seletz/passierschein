@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 6
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F35, D98, D107]
 ---
 # T67 — Eine gültige Freigabe auf dem Gerät liefert genau den signierten Umfang aus
