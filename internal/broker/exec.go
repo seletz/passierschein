@@ -188,7 +188,7 @@ func (b *Broker) admitExec(c *call, req *protocol.RequestExec) (*execCall, *prot
 	if x.timeout == 0 {
 		x.timeout = int(b.cfg.Exec.DefaultTimeout / time.Second)
 	}
-	x.env, x.binding, x.ttl = b.execTerms(c.refs, program)
+	x.env, x.binding, x.ttl = b.execTerms(c.s.Facts.Origin, c.refs, program)
 	// The events from here on name the resolved program, the time limit
 	// and the binding.
 	cmd := *c.command
@@ -254,8 +254,10 @@ func (b *Broker) inProject(project, cwd string) bool {
 // strictest binding and the shortest lifetime of their environments (D62,
 // D63). prod has the lifetime 0. The lifetime 0 has the binding command,
 // also in dev and test (D76). For a program
-// without a statement the binding program becomes command.
-func (b *Broker) execTerms(refs []protocol.Reference, program string) (config.Environment, config.Binding, time.Duration) {
+// without a statement the binding program becomes command. A request from a
+// VM for test or prod always has the binding command (D88): in the VM, the
+// path of the program is only a statement.
+func (b *Broker) execTerms(origin session.Origin, refs []protocol.Reference, program string) (config.Environment, config.Binding, time.Duration) {
 	env := policy.Strictest(b.cfg, refs)
 	binding := config.BindingNone
 	ttl := time.Duration(-1)
@@ -274,6 +276,9 @@ func (b *Broker) execTerms(refs []protocol.Reference, program string) (config.En
 	if ttl < 0 {
 		// No reference: the strictest terms.
 		ttl, binding = 0, config.BindingCommand
+	}
+	if origin != session.OriginLocal && env != config.EnvDev {
+		binding = config.BindingCommand
 	}
 	if binding == config.BindingProgram && withoutStatement(program) {
 		binding = config.BindingCommand

@@ -7,8 +7,7 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T57") }} und {{ ref("T60") }} bis {{ ref("T62") }}) den Tests zu.
-Die Testfälle {{ ref("T58") }} und {{ ref("T59") }} gehören zum Weg über das Tailnet ([Issue 205](https://github.com/seletz/passierschein/issues/205)) und sind noch zu bauen.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T62") }}) den Tests zu.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -28,7 +27,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 60 Testfällen sind 53 umgesetzt, 5 teilweise und 2 zu bauen.
+Von 62 Testfällen sind 55 umgesetzt, 5 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -113,6 +112,8 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T55") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts` | Issue 205; zwei Tailnets im Testprozess mit gleicher Knoten-ID |
 | {{ ref("T56") }} | umgesetzt | `daemon`: `TestWorldRejectsAdmin`; `tailnet`: `TestNodeListens` | Issue 205 |
 | {{ ref("T57") }} | teilweise | `cmd/a38`: `TestWorldAdmission`; `config`: `TestEditVMs`, `TestEditVMsRejects`; `daemon`: `TestWaitingVMs` | Issue 205; Schritt 7 fehlt: die Ansicht in `a38 tui` |
+| {{ ref("T58") }} | umgesetzt | `broker`: `TestWorldEnvironments`, `TestWorldBinding` | Issue 205 |
+| {{ ref("T59") }} | umgesetzt | `cmd/a38`: `TestWorldAudit`; `broker`: `TestWorldAuditFacts`; `sqlite`: `TestCanonicalVersionOfVM`, `TestCanonicalOfVMUnambiguous`, `TestVMRoundTrip`, `TestAppendRejectsIncompleteVM`, `TestOpenFileWithoutTailnet`; `tui`: `TestVMInDetail`, `TestSearchFindsVM`. Freigabeanfrage: `TestWorldExecPaths`, Swift `vmRows` | Die kanonische Form `a38-audit-v4` legt {{ ref("D126") }} fest. |
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |

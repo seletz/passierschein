@@ -1,0 +1,9 @@
+id: D126
+zustand: eingeloest
+titel: Ein Eintrag aus einer VM nutzt die kanonische Form a38-audit-v4
+bezug: '#205'
+schluessel: '#205/audit-form-tailnet'
+lauf: '2.2'
+branch: feat/205-tailnet-4-umgebungen
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

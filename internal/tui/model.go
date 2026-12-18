@@ -224,6 +224,7 @@ func matchText(e audit.Entry, q string) bool {
 	q = strings.ToLower(q)
 	fields := []string{
 		string(e.Type), string(e.Verified.SessionID), e.Verified.Project, e.Verified.Process, e.Verified.Cwd,
+		e.Verified.World, e.Verified.VMName, e.Verified.NodeID,
 		e.Claims.SessionName, e.Claims.Agent, e.Claims.Task, e.Claims.Reason,
 		string(e.Result.Code), e.Result.RequestID, e.Result.GrantID, e.Result.Detail,
 	}

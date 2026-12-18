@@ -829,12 +829,21 @@ func (m *Model) detailLines(w int) []string {
 	add(field("Session ID", dash(string(e.Verified.SessionID)))...)
 	add(field("Project", dash(e.Verified.Project))...)
 	origin := dash(string(e.Verified.Origin))
-	if e.Verified.SessionID != "" {
-		origin += fmt.Sprintf(", user %d, process %d", e.Verified.PeerUID, e.Verified.PeerPID)
+	if e.Transport() == audit.TransportTailnet {
+		// D90: the daemon does not know the user and the process in a VM.
+		add(field("Origin", origin+", way "+string(e.Transport()))...)
+		add(field("World", dash(e.Verified.World))...)
+		add(field("VM", dash(e.Verified.VMName))...)
+		add(field("Node ID", dash(e.Verified.NodeID))...)
+		add(field("Tags", dash(strings.Join(e.Verified.Tags, ", ")))...)
+	} else {
+		if e.Verified.SessionID != "" {
+			origin += fmt.Sprintf(", user %d, process %d", e.Verified.PeerUID, e.Verified.PeerPID)
+		}
+		add(field("Origin", origin)...)
+		add(field("Program", dash(e.Verified.Process))...)
+		add(field("Directory", dash(e.Verified.Cwd))...)
 	}
-	add(field("Origin", origin)...)
-	add(field("Program", dash(e.Verified.Process))...)
-	add(field("Directory", dash(e.Verified.Cwd))...)
 	add(m.commandLines(e.Command, m.hidden[e.Seq], full)...)
 	add("", m.th.Title.Render(" CLAIMS OF THE AGENT (NOT VERIFIED)"))
 	add(field("Session name", dash(e.Claims.SessionName))...)

@@ -78,18 +78,21 @@ func CheckWay(cfg *config.Config, project string, refs []protocol.Reference, way
 
 // CheckOrigin checks the references against the limit of the origin of the
 // session (D88). A local session has no limit here. A session from a VM
-// reaches only vaults of dev. The answer is not_allowed with the text of
-// [CheckWay].
+// reaches only the environments that its world names; an unknown world
+// reaches none. The limit is in addition to the rules of [CheckWay]. The
+// answer is not_allowed with the text of [CheckWay].
 func CheckOrigin(cfg *config.Config, facts session.Facts, refs []protocol.Reference) *protocol.Error {
 	if facts.Origin == session.OriginLocal {
 		return nil
 	}
-	if cfg != nil && facts.Origin == session.OriginVM && facts.World != "" && len(refs) > 0 &&
-		!slices.ContainsFunc(refs, func(ref protocol.Reference) bool {
+	if cfg != nil && facts.Origin == session.OriginVM && len(refs) > 0 {
+		world, ok := cfg.World(facts.World)
+		if ok && !slices.ContainsFunc(refs, func(ref protocol.Reference) bool {
 			v, ok := cfg.Vault(ref.Vault)
-			return !ok || v.Environment != config.EnvDev
+			return !ok || !slices.Contains(world.Environments, v.Environment)
 		}) {
-		return nil
+			return nil
+		}
 	}
 	return protocol.Errorf(protocol.CodeNotAllowed, notAllowedMessage)
 }
