@@ -1,0 +1,9 @@
+id: G72
+zustand: eingeloest
+titel: Das Verhalten von Schlüssel, Biometrie und Mitteilung ist auf keinem echten Gerät geprüft
+bezug: '#207'
+schluessel: '#207/secure-enclave-test'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

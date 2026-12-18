@@ -1,0 +1,9 @@
+id: D107
+zustand: eingeloest
+titel: Der Daemon signiert jede Anfrage für genau ein Gerät, und das Gerät signiert seine Entscheidung für genau diese Anfrage
+bezug: '#207'
+schluessel: '#207/signierte-bindung'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

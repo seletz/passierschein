@@ -1,0 +1,9 @@
+id: T72
+zustand: eingeloest
+titel: Eine Entscheidung nach der Frist oder vor der Mindestzeit scheitert
+bezug: '#207'
+schluessel: '#207/abgelaufene-anfrage'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
