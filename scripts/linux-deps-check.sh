@@ -57,7 +57,9 @@ if [ "${1:-}" = "--self-test" ]; then
     for pkg in "${MODULE}/internal/backend/onepassword" "github.com/1password/onepassword-sdk-go" \
       "${MODULE}/internal/keychain" "github.com/ebitengine/purego" "${MODULE}/internal/service" \
       "${MODULE}/internal/tui" "charm.land/bubbletea/v2"; do
-      if ! printf '%s\n' "$found" | grep -qxF "$pkg"; then
+      # No pipe: grep -q ends at the first match, and with pipefail a
+      # writer that is still writing then fails the pipe (issue 202).
+      if ! grep -qxF "$pkg" <<<"$found"; then
         echo "self-test '$1': $pkg is not found; the check would guard nothing" >&2
         fail=1
       fi
