@@ -1,0 +1,9 @@
+id: T64
+zustand: eingeloest
+titel: Warten 64 Auslieferungen, lehnt der Daemon ein weiteres request_exec ab und verwirft keine Auslieferung
+bezug: '#158'
+schluessel: '#158/ablehnung-64'
+lauf: '2.2'
+branch: feat/158-grenzen-exec-result
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

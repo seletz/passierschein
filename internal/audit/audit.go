@@ -104,6 +104,17 @@ const (
 	// DetailNotStarted marks the event execution of a command that "a38
 	// mcp" did not start after the delivery (exec_failed, G39).
 	DetailNotStarted = "not_started"
+	// DetailNoResult marks the event execution of a delivery of the exec
+	// way whose session ended before exec_result came (D97). The event
+	// has the command and the grant and no result.
+	DetailNoResult = "no_result"
+	// DetailExecResultLimit marks the one error event that names the
+	// limit of errors for an exec_result without a delivery (D96).
+	DetailExecResultLimit = "exec_result_limit_reached"
+	// DetailExecResultSuppressed starts the detail of the error event at
+	// the end of a session. The text after ": " is the number of results
+	// without a delivery after the limit (D96).
+	DetailExecResultSuppressed = "exec_result_suppressed"
 )
 
 // Event is what the daemon gives to the store. The store adds the number,

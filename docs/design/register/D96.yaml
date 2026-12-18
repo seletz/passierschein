@@ -1,0 +1,9 @@
+id: D96
+zustand: eingeloest
+titel: Je Sitzung schreibt der Daemon höchstens 10 Fehler für exec_result ohne Auslieferung
+bezug: '#158'
+schluessel: '#158/grenze-exec-result'
+lauf: '2.2'
+branch: feat/158-grenzen-exec-result
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
