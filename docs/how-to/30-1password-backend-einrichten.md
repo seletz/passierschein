@@ -193,18 +193,24 @@ Die Zeile davor (`the 1password backend failed`) nennt das Konto (`account=`) un
 |---|---|
 | `authentication` | 1Password lehnt das Token ab. |
 | `network`, `timeout` | 1Password antwortet nicht. |
+| `sdk_core` | Der Client des SDK ist ausgefallen. Der Daemon baut selbst einen neuen. |
 | `rate_limit` | 1Password begrenzt die Zahl der Anfragen. |
 | `integration_info` | Das SDK lehnt Namen oder Version ab, die `a38` sendet. Das ist ein Fehler von `a38` ([Issue 89](https://github.com/seletz/passierschein/issues/89)). |
 | `input` | Das SDK lehnt eine andere Eingabe von `a38` ab. |
 | `unknown` | Eine Meldung, die `a38` nicht kennt. |
 
-Bei `integration_info`, `input` und `unknown` nennt das Feld `hint` die Wörter der Meldung des SDK, die auf einer festen Liste stehen.
+Bei `integration_info`, `input`, `sdk_core` und `unknown` nennt das Feld `hint` die Wörter der Meldung des SDK, die auf einer festen Liste stehen.
 Es nennt nie das Token, einen Wert oder ein anderes Wort der Meldung.
 Mit diesen Wörtern meldest du den Fehler.
 
 Bei einem ungültigen Token oder ohne Netz läuft der Daemon weiter.
 Jede Anfrage endet dann mit `backend_locked` oder `backend_unavailable`.
 Der Daemon versucht es frühestens nach 30 Sekunden erneut.
+
+Verliert der Daemon die Verbindung im Betrieb, zum Beispiel nach dem Aufwachen des Macs, scheitert eine Anfrage.
+Danach verbindet er sich selbst neu, höchstens einmal in 30 Sekunden ({{ ref("D94") }}).
+Das Log meldet `the 1password backend is connected again`.
+Ein Neustart ist nur nach einem neuen Token nötig.
 
 ### Dialog nach einem neuen Build
 

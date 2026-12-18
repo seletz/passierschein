@@ -80,6 +80,11 @@ func (c *Conn) Close() error {
 	return err
 }
 
+// Done returns a channel that closes when the connection has ended, for
+// example because the daemon stopped. A request on an ended connection
+// always fails with [ErrClosed] and never reaches the daemon.
+func (c *Conn) Done() <-chan struct{} { return c.done }
+
 // Hello sends the hello message and returns the welcome of the daemon. A
 // rejection is a *protocol.Error, for example invalid_request for a session
 // name that the configuration does not allow. Call Hello once, before each

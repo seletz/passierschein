@@ -444,6 +444,75 @@ func TestDaemonUnavailableThenReachable(t *testing.T) {
 	}
 }
 
+func TestFirstCallAfterDaemonRestart(t *testing.T) {
+	// T62: the daemon restarts while a38 mcp runs. a38 mcp sees the end of
+	// the old connection and connects again in the same call, so the first
+	// call after the restart succeeds. The new connection is a new session.
+	tests := []struct {
+		tool string
+		args map[string]any
+	}{
+		{"request_credentials", request(refOK)},
+		{"grant_status", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.tool, func(t *testing.T) {
+			cfg := testConfig(t)
+			b := &fakeBroker{creds: valueFor, grants: &protocol.Grants{Grants: []protocol.Grant{}}}
+			conns := make(chan *client.Conn, 4)
+			srv := a38mcp.New(a38mcp.Options{Version: "test", Dial: func(ctx context.Context) (*client.Conn, error) {
+				c, err := client.DialAgent(ctx, cfg.AgentSocket())
+				if err == nil {
+					conns <- c
+				}
+				return c, err
+			}})
+			st, ct := mcp.NewInMemoryTransports()
+			ctx, cancel := context.WithCancel(context.Background())
+			served := make(chan struct{})
+			go func() { _ = srv.Run(ctx, st); close(served) }()
+			cs, err := mcp.NewClient(&mcp.Implementation{Name: "coding-agent", Version: "1"}, nil).Connect(ctx, ct, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = cs.Close(); cancel(); <-served })
+
+			d, err := daemon.New(daemon.Options{Config: cfg, Agent: b, Admin: b})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Listen(); err != nil {
+				t.Fatal(err)
+			}
+			dctx, stop := context.WithCancel(context.Background())
+			done := make(chan error, 1)
+			go func() { done <- d.Serve(dctx) }()
+			if res := call(t, cs, tt.tool, tt.args); res.IsError {
+				t.Fatalf("before the restart: %s", text(res))
+			}
+			old := b.lastSession().Facts.SessionID
+
+			stop()
+			if err := <-done; err != nil {
+				t.Fatalf("Serve() error = %v", err)
+			}
+			select {
+			case <-(<-conns).Done():
+			case <-time.After(testTimeout):
+				t.Fatal("the connection did not end with the daemon")
+			}
+			startDaemon(t, cfg, b)
+
+			if res := call(t, cs, tt.tool, tt.args); res.IsError {
+				t.Fatalf("first call after the restart: %s", text(res))
+			}
+			if now := b.lastSession().Facts.SessionID; now == old {
+				t.Errorf("session = %s, want a new session", now)
+			}
+		})
+	}
+}
+
 func TestSessionName(t *testing.T) {
 	// T21 (part): the name reaches the daemon; the daemon rejects a bad
 	// name with invalid_request and a38 mcp reports it.

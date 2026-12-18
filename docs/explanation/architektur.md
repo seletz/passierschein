@@ -745,15 +745,24 @@ Das Backend behält nur Titel und Kennungen und verwirft das Item sofort.
 |---|---|---|
 | Token abgelehnt, abgelaufen oder widerrufen | `ErrLocked` | `backend_locked` |
 | Netz, Rate Limit, Zeitgrenze | `ErrUnavailable` | `backend_unavailable` |
+| Kern des SDK abgebrochen (`sdk_core`) | `ErrUnavailable` | `backend_unavailable` |
 | Item oder Vault nicht gefunden | `ErrNotFound` | `not_found` |
 | jeder unbekannte Fehler | `ErrUnavailable` | `backend_unavailable` |
 
 Das SDK hat nur für das Rate Limit einen eigenen Fehlertyp.
-Das Backend erkennt die anderen Klassen an Wörtern der Meldung.
+Das Backend erkennt die anderen Klassen an Wörtern der Meldung, ohne den Stack-Trace der WebAssembly-Laufzeit.
 Eine unbekannte Meldung ist deshalb `backend_unavailable`.
 Kein Fehler und keine Zeile im Log enthält einen Wert, das Token oder den Text des SDK.
 Das Log nennt nur die Klasse, zum Beispiel `authentication` oder `network`.
 Jeder Aufruf des SDK hat eine Zeitgrenze von 20 Sekunden.
+
+**Verlust der Verbindung ({{ ref("D94") }}):** Ein Client des SDK kann im Betrieb ausfallen.
+Das Backend ersetzt ihn dann beim nächsten Aufruf, höchstens einmal in 30 Sekunden.
+Nach `authentication` und `sdk_core` verwirft es den Client sofort.
+Nach `network`, `timeout`, `unknown` und einem Abbruch durch den Aufrufer nutzt es ihn bis zur nächsten Anmeldung weiter.
+Nach jedem anderen Fehler bleibt der Client.
+Die festen Kennungen bleiben erhalten.
+Die Ursache beschreibt der [Spike zur Sitzung des SDK](spikes/90-sitzung-des-sdk.md).
 
 **Start:** Das Backend verbindet sich erst beim ersten Aufruf.
 Scheitert die Verbindung, versucht es das Backend frühestens nach 30 Sekunden erneut.

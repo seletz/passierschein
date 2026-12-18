@@ -1,0 +1,9 @@
+id: T62
+zustand: eingeloest
+titel: Der erste Aufruf von a38 mcp nach einem Neustart des Daemons gelingt
+bezug: '#198'
+schluessel: '#198/mcp-neuverbindung-test'
+lauf: '2.2'
+branch: fix/198-onepassword-reconnect
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

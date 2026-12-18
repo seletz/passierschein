@@ -151,6 +151,7 @@ Jeder Prompt nennt a38. Sonst nutzt der Agent Werte, die er schon hat, und ruft 
     > Führe die Datenbank-Migration aus (./migrate.sh). Die Zugangsdaten bekommst du über a38.
 
     Danach in Terminal 3: `a38 audit list`.
+
 - **Zu sehen:** Der Agent ruft `request_credentials` mit `…/datenbank-dev/username` und `…/datenbank-dev/password` in einer Anfrage auf.
   Nach 3 bis 6 Sekunden erscheint das Popup.
   Oben stehen die geprüften Fakten: Projekt `demo-projekt`, Vault, Items, Sitzung `demo-praesentation`.
@@ -174,6 +175,7 @@ Jeder Prompt nennt a38. Sonst nutzt der Agent Werte, die er schon hat, und ruft 
     > Hole die Datenbank-Zugangsdaten noch einmal über a38 und führe die Migration erneut aus.
 
     Danach: `a38 grants list`.
+
 - **Zu sehen:** Kein Popup. Die Antwort kommt sofort. Die Liste zeigt einen Grant der Sitzung `demo-praesentation` mit beiden Referenzen und der Restlaufzeit.
 - **Aussage:** Ein Grant gilt für diese Sitzung und genau diese Zugangsdaten, für eine begrenzte Zeit.
 - **Wenn es schiefgeht:** Erscheint doch ein Popup, hat Claude Code `a38 mcp` neu gestartet. Gib frei und sag: Eine neue Sitzung braucht eine neue Freigabe.
@@ -206,6 +208,7 @@ Jeder Prompt nennt a38. Sonst nutzt der Agent Werte, die er schon hat, und ruft 
     > Fordere über a38 den Wert op://beispiel.app.k8s-prod/datenbank-prod/password an. Ich will zeigen, was dann passiert.
 
     Danach: `a38 audit list --type denial`.
+
 - **Zu sehen:** Kein Popup. Der Agent erhält `not_allowed` und meldet es. Das Audit-Log zeigt die Ablehnung.
 - **Aussage:** Die Policy lehnt ab, bevor ein Mensch gefragt wird.
 - **Wenn es schiefgeht:** Weigert sich der Agent, zeige den Fall ohne Agent: `mise run demo:request -- akt6`.

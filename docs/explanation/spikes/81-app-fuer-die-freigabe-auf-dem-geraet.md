@@ -374,7 +374,7 @@ Warum die App von Tailscale nicht genügt:
 | Geht der Schlüsselbund von iOS? | Nicht mit TailscaleKit. `tsnet` nimmt einen eigenen Speicher an (`Server.Store`). `libtailscale` reicht diese Option nicht durch. | **[Quelltext]** |
 | Wie tritt der Knoten bei? | Mit einem Auth-Key oder mit einer Anmeldung im Browser. Die App erhält dafür eine Adresse (`BrowseToURL`). | **[Quelltext]** |
 | Braucht jeder Start den Auth-Key? | Nein. Der Knoten ignoriert den Schlüssel, wenn er schon beigetreten ist. | **[Quelltext]** |
-| Wie lange dauert der Start? | Auf dem Mac 0,38 s bis zur ersten Antwort des Daemons, ohne Verzögerung im Netz. | **[Gemessen]** |
+| Wie lange dauert der Start? | Auf dem Mac 0,34 bis 0,38 s bis zur ersten Antwort des Daemons, ohne Verzögerung im Netz. | **[Gemessen]** |
 | Wie groß ist das Framework? | 22,9 MB für iOS arm64, ohne lokale Symbole 20,5 MB. Als ZIP 8,4 MB. | **[Gemessen]** |
 | Gehen mehrere Knoten in einer App? | Ja. Jeder braucht ein eigenes Verzeichnis. Zwei Knoten in zwei Tailnets laufen in einem Prozess. | **[Quelltext]**, **[Gemessen]** |
 | Ab welchem iOS? | Das gebaute Framework verlangt iOS 18.1. | **[Gemessen]** |
@@ -384,14 +384,14 @@ Mehrere Knoten braucht die App nach der Entscheidung des Eigentümers nicht.
 
 #### Start und Dauer
 
-`TestRestartFromState` und `TestRestartWithControlDelay`, auf dem Mac gegen den Testserver:
+`TestRestartFromState` und `TestRestartWithControlDelay`, auf dem Mac gegen den Testserver, zwei Durchgänge:
 
-| Umlaufzeit zum Koordinationsserver | Start bis zur ersten Antwort des Daemons (Median) | Läufe |
+| Umlaufzeit zum Koordinationsserver | Start bis zur ersten Antwort des Daemons (Median) | Starts je Durchgang |
 |---|---|---|
-| 0 ms | 0,38 s | 20 |
-| 50 ms | 0,69 s | 7 |
-| 100 ms | 1,00 s | 7 |
-| 200 ms | 1,60 s | 7 |
+| 0 ms | 0,34 bis 0,38 s | 20 |
+| 50 ms | 0,64 bis 0,69 s | 7 |
+| 100 ms | 0,98 bis 1,00 s | 7 |
+| 200 ms | 1,57 bis 1,60 s | 7 |
 
 - **[Gemessen]** Jeder Start aus dem Zustand behält dieselbe Adresse. Das Gerät bleibt derselbe Knoten.
 - **[Gemessen]** Der Start braucht rund sechs Umläufe zum Koordinationsserver.
@@ -405,7 +405,7 @@ Mehrere Knoten braucht die App nach der Entscheidung des Eigentümers nicht.
 - **[Doku]** iOS hält eine App im Hintergrund an. Das System darf dann ihre Sockets entziehen. Danach scheitert jeder Zugriff auf den Socket ([TN2277](https://developer.apple.com/library/archive/technotes/tn2277/_index.html)).
 - **[Meldung]** Nach etwa 30 s mit gesperrtem Gerät verliert der Knoten seine Sockets und erholt sich nicht. Ein zweiter Nutzer berichtet dasselbe mit v1.104.1 auf iOS 27: Nur ein neuer `tsnet.Server` hilft ([Issue 21353](https://github.com/tailscale/tailscale/issues/21353), offen).
 - **[Quelltext]** v1.106.3, die neueste Version v1.106.7 und `main` öffnen den Socket der Netzüberwachung nur einmal (`net/netmon/netmon_darwin.go`, gelesen 2026-12-18). **[Annahme]** Der Fehler besteht also noch.
-- **[Meldung]** In demselben Issue brauchte `Close` des alten Knotens nach dem Anhalten 9 min 28 s. Der neue Knoten war danach in 1,8 s bereit. **[Gemessen]** Auf dem Mac, ohne Anhalten, braucht `Close` 0,16 s.
+- **[Meldung]** In demselben Issue brauchte `Close` des alten Knotens nach dem Anhalten 9 min 28 s. Der neue Knoten war danach in 1,8 s bereit. **[Gemessen]** Auf dem Mac, ohne Anhalten, braucht `Close` 0,16 bis 0,19 s.
 - **[Quelltext]** Auch der Proxy auf `127.0.0.1` ist nach dem Anhalten tot. TailscaleKit merkt sich seine Adresse und erneuert sie nicht.
 
 Daraus folgt der Vorschlag für die App:
