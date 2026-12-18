@@ -24,7 +24,7 @@ register:
 
 **Auslöser:** Viele Mitteilungen in kurzer Zeit oder lange Referenzen auf dem Bildschirm.
 
-**Maßnahme:** Nur dev ({{ ref("D115") }}). Kein Häkchen vorab und 1,5 Sekunden Verzögerung ({{ ref("D106") }}). Kein Knopf in der Mitteilung ({{ ref("D111") }}). Keine Freigabe auf der Uhr ({{ ref("D118") }}). Das Audit-Log zeigt Entscheidungen je Ort ({{ ref("D119") }}).
+**Maßnahme:** Nur dev ({{ ref("D115") }}). Kein Häkchen vorab und 1,5 Sekunden Verzögerung ({{ ref("D106") }}). Eine Sekunde Halten vor der Biometrie ({{ ref("D127") }}). Ablehnen ohne Biometrie ({{ ref("D123") }}). Kein Knopf in der Mitteilung ({{ ref("D111") }}). Keine Freigabe auf der Uhr ({{ ref("D118") }}). Das Audit-Log zeigt Entscheidungen je Ort ({{ ref("D119") }}).
 
 **Revisit:** nach vier Wochen Betrieb mit dem Vergleich von Mac und Gerät im Audit-Log.
 

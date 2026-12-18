@@ -27,7 +27,9 @@ Für das Gerät gilt:
 - Der Schlüssel der Freigabe entsteht in der Secure Enclave des Geräts. Er verlässt das Gerät nicht.
 - Der Schlüssel verlangt die aktuelle Biometrie (`biometryCurrentSet`). Der Gerätecode ist kein Ersatz.
 - Ändert sich die Biometrie des Geräts, wird der Schlüssel ungültig. Der Mensch nimmt das Gerät neu auf.
-- Kein Häkchen ist vorab gesetzt. „Freigeben“ ist erst nach 1,5 Sekunden aktiv. Der Daemon prüft die 1,5 Sekunden zusätzlich selbst.
+- Kein Häkchen ist vorab gesetzt. „Freigeben“ ist erst 1,5 Sekunden nach der Anzeige aktiv. Der Daemon prüft die 1,5 Sekunden selbst, ab dem Abruf und mit seiner Uhr. Eine frühere Freigabe scheitert.
+- Vor der Biometrie steht eine bewusste Geste ({{ ref("D127") }}).
+- Eine Ablehnung braucht weder Biometrie noch Wartezeit ({{ ref("D123") }}). Am Mac braucht sie auch kein Touch ID.
 - Ein Häkchen je Zugangsdatum bleibt.
 
 **Diese Entscheidung würde {{ ref("D7") }} und {{ ref("D31") }} ersetzen.** {{ ref("D7") }} und {{ ref("D31") }} nennen nur Touch ID. Beide bleiben gültig, bis Stefan die Ersetzung bestätigt. Die Regeln von {{ ref("D31") }} für das Fenster am Mac gelten dann unverändert weiter.

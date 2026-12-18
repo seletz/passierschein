@@ -19,7 +19,7 @@ beweist: [F36, F35, D113, D106]
 
 **Schritte:**
 
-1. Das Gerät entscheidet 1,4 Sekunden nach dem Abholen.
+1. Das Gerät sendet eine gültig signierte Freigabe 1,4 Sekunden nach dem Abholen.
 2. Das Gerät entscheidet eine Sekunde nach der Frist.
 3. Das Gerät nennt in der Bindung einen späteren Ablauf als der Daemon.
 4. Die Uhr des Tests springt während einer offenen Anfrage über die Frist, wie nach einem Schlaf des Mac.

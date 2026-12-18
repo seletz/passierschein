@@ -24,7 +24,7 @@ register:
 
 **Auslöser:** Eine Sicherung des Geräts, Schadcode mit Zugriff auf die Dateien der App oder ein entsperrtes Gerät in fremder Hand.
 
-**Maßnahme:** Schutzklasse `complete` und keine Sicherung ({{ ref("D104") }}). Signatur zum Lesen ({{ ref("D123") }}). Eigenes Tailnet, in dem der Schlüssel sonst nichts öffnet ({{ ref("D105") }}). Entfernen des Knotens in der Admin-Konsole ({{ ref("UC24") }}).
+**Maßnahme:** Schutzklasse `complete` und keine Sicherung ({{ ref("D104") }}). Signatur ohne Biometrie ({{ ref("D123") }}). Eigenes Tailnet, in dem der Schlüssel sonst nichts öffnet ({{ ref("D105") }}). Entfernen des Knotens in der Admin-Konsole ({{ ref("UC24") }}).
 
 **Revisit:** nach dem Test am echten Gerät ({{ ref("G64") }}).
 

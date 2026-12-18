@@ -41,16 +41,16 @@ sequenceDiagram
     G-->>H: „Eine Anfrage wartet.“
     H->>G: öffnet die App
     G->>G: eigenen Knoten neu starten
-    G->>D: Anfrage abholen (Tailnet),<br/>Signatur zum Lesen
+    G->>D: Anfrage abholen (Tailnet),<br/>Signatur ohne Biometrie
     D-->>G: Anzeige, Frist, Einmalwert,<br/>vom Daemon signiert
     G->>G: Signatur des Daemons prüfen
     G-->>H: geprüfte Fakten und<br/>Angaben des Agents getrennt
-    H->>G: Häkchen, „Freigeben“ nach 1,5 s
+    H->>G: Häkchen, Laufzeit,<br/>nach 1,5 s „Freigeben“ 1 s halten
     G->>E: Bindung signieren
     H->>E: Face ID oder Touch ID
     E-->>G: Signatur
     G->>D: Bindung und Signatur
-    D->>D: Gerät, Signatur, Einmalwert, Anfrage,<br/>Hash, Frist, Umfang prüfen
+    D->>D: Gerät, Signatur, Einmalwert, Anfrage,<br/>Hash, Frist, 1,5 s, Umfang, Laufzeit prüfen
     Note over D: Audit: Entscheidung, Grant
     D->>D: Popup am Mac schließen,<br/>Werte lesen
     Note over D: Audit: Auslieferung
@@ -62,9 +62,9 @@ sequenceDiagram
 1. Der Agent fragt an. Der Daemon prüft und bündelt wie in {{ ref("UC1") }} oder {{ ref("UC17") }}.
 2. Der Daemon zeigt das Popup am Mac. Er sendet die Mitteilung sofort, wenn der Mac gesperrt ist, sonst nach 20 Sekunden ohne Antwort ({{ ref("D112") }}).
 3. Die Mitteilung nennt keinen Namen ({{ ref("D111") }}). Der Mensch tippt sie an. Die App öffnet sich.
-4. Die App startet ihren Knoten neu ({{ ref("D122") }}). Sie holt die Anfrage beim Daemon ab und weist sich mit dem Schlüssel zum Lesen aus ({{ ref("D123") }}). Sie prüft die Signatur des Daemons ({{ ref("D107") }}).
+4. Die App startet ihren Knoten neu ({{ ref("D122") }}). Sie holt die Anfrage beim Daemon ab und weist sich mit dem Schlüssel ohne Biometrie aus ({{ ref("D123") }}). Sie prüft die Signatur des Daemons ({{ ref("D107") }}).
 5. Die App zeigt oben die geprüften Fakten und unten die Angaben des Agents ({{ ref("D4") }}). Kein Häkchen ist gesetzt.
-6. Der Mensch wählt die Zugangsdaten aus. Er bestätigt einmal mit Face ID oder Touch ID ({{ ref("D106") }}).
+6. Der Mensch wählt die Zugangsdaten und bei Bedarf eine kürzere Laufzeit aus. Er hält „Freigeben“ eine Sekunde ({{ ref("D127") }}). Er bestätigt einmal mit Face ID oder Touch ID ({{ ref("D106") }}).
 7. Der Daemon prüft die Entscheidung. Er nimmt die erste gültige Entscheidung und schließt das Popup am Mac ({{ ref("D114") }}).
 8. Der Daemon vergibt den Grant, liest die Werte und liefert sie an den Agent aus.
 

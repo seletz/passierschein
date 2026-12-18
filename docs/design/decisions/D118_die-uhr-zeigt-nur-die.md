@@ -29,6 +29,6 @@ beleg:
 
 **Begründung:** watchOS bietet keine Prüfung mit Biometrie. Eine Freigabe auf der Uhr hieße: Eine entsperrte Uhr am Handgelenk gibt frei. Das widerspricht {{ ref("D106") }}. Der Bildschirm zeigt lange Referenzen schlecht.
 
-**Grenze:** Eine Ablehnung auf der Uhr (U1) braucht eine Signatur ({{ ref("D107") }}). U1 braucht deshalb eine eigene Aufnahme oder den Weg über das iPhone.
+**Grenze:** Eine Ablehnung auf der Uhr (U1) braucht eine Signatur ({{ ref("D123") }}). U1 braucht deshalb eine eigene Aufnahme oder den Weg über das iPhone.
 
 **Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „watchOS“.

@@ -37,7 +37,7 @@ sequenceDiagram
     D-->>F: QR-Code: Auth-Key, Knoten,<br/>Code (5 min, einmal), Fingerabdruck des Daemons
     H->>G: QR-Code scannen
     G->>G: Knoten tritt dem Tailnet bei,<br/>Auth-Key verwerfen
-    G->>E: Schlüssel der Freigabe (nur Biometrie)<br/>und Schlüssel zum Lesen anlegen
+    G->>E: Schlüssel der Freigabe (nur Biometrie)<br/>und Schlüssel ohne Biometrie anlegen
     E-->>G: zwei öffentliche Schlüssel
     G->>P: für Mitteilungen anmelden
     P-->>G: Gerätetoken
@@ -58,7 +58,7 @@ sequenceDiagram
 1. Der Mensch startet die Aufnahme in `a38 tui` oder über den Admin-Socket. Der Daemon startet die Freigabe-App mit der Ansicht für die Aufnahme ({{ ref("D6") }}).
 2. Der Mensch gibt den Auth-Key für das Gerät ein und bestätigt mit Touch ID. Erst danach öffnet der Daemon das Fenster der Aufnahme ({{ ref("D108") }}).
 3. Die Freigabe-App zeigt einen QR-Code. Der Code darin gilt fünf Minuten und einmal.
-4. Der Mensch scannt den QR-Code mit der App. Der Knoten der App tritt dem Tailnet bei ({{ ref("D121") }}). Die App legt den Schlüssel der Freigabe ({{ ref("D106") }}) und den Schlüssel zum Lesen ({{ ref("D123") }}) in der Secure Enclave an.
+4. Der Mensch scannt den QR-Code mit der App. Der Knoten der App tritt dem Tailnet bei ({{ ref("D121") }}). Die App legt den Schlüssel der Freigabe ({{ ref("D106") }}) und den Schlüssel ohne Biometrie ({{ ref("D123") }}) in der Secure Enclave an.
 5. Die App meldet sich für Mitteilungen an. Sie sendet Code, beide öffentlichen Schlüssel und Gerätetoken an den Daemon.
 6. Der Daemon prüft den Code und verbraucht ihn. Er speichert das Gerät als unbestätigt.
 7. Die App prüft den Schlüssel des Daemons gegen den Fingerabdruck aus dem QR-Code.

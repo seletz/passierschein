@@ -22,10 +22,13 @@ beweist: [F35, D98, D107]
 1. Ein Bündel enthält zwei Referenzen aus `beispiel.app.k8s-dev`: `datenbank-dev/username` und `datenbank-dev/password`.
 2. Das Gerät holt die Anfrage ab und signiert eine Freigabe nur für `datenbank-dev/password`.
 3. Der Test sucht die erfundenen Werte in der Nachricht an das Gerät, im Log und im Audit-Log.
-4. Das Gerät signiert Bindungen mit einer Referenz außerhalb der Anfrage, mit einer doppelten Referenz und mit leerem Umfang.
+4. Der Daemon bietet Laufzeiten an. Das Gerät signiert eine kürzere Laufzeit als die Konfiguration.
+5. Das Gerät signiert eine Laufzeit, die der Daemon nicht angeboten hat.
+6. Der Test ändert die Laufzeit nach der Signatur.
+7. Das Gerät signiert Bindungen mit einer Referenz außerhalb der Anfrage, mit einer doppelten Referenz und mit leerem Umfang.
 
-**Erwartung:** 2 vergibt einen Grant für genau eine Referenz. Der Agent erhält einen Wert und für den Rest `denied`. 3 findet keinen Wert. 4 endet je mit einer Ablehnung ohne Grant.
+**Erwartung:** 2 vergibt einen Grant für genau eine Referenz. Der Agent erhält einen Wert und für den Rest `denied`. 3 findet keinen Wert. 4 vergibt einen Grant mit der kürzeren Laufzeit. 5, 6 und 7 enden je mit einer Ablehnung ohne Grant.
 
-**Scheitert, wenn:** der Grant mehr als den signierten Umfang enthält, oder ein Wert das Gerät, ein Log oder das Audit-Log erreicht.
+**Scheitert, wenn:** der Grant mehr als den signierten Umfang enthält oder länger als die signierte Laufzeit gilt, oder ein Wert das Gerät, ein Log oder das Audit-Log erreicht.
 
 Belegt: {{ ref("F35") }}, {{ ref("D98") }}, {{ ref("D107") }}.

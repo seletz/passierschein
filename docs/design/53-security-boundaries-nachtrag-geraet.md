@@ -19,8 +19,8 @@ trägt keine eigene Nummer. Die Klassen sind dieselben: **enforced**,
 **Stand:** Designlauf 2, Teilstand 2.3,
 [Issue 207](https://github.com/seletz/passierschein/issues/207). Stefan hat
 {{ ref("D98") }}, {{ ref("D99") }}, {{ ref("D100") }} und {{ ref("D101") }} am 2026-12-18 entschieden.
-{{ ref("D102") }} bis {{ ref("D120") }} und {{ ref("D121") }} bis {{ ref("D123") }} sind Annahmen. Die
-Testfälle {{ ref("T67") }} bis {{ ref("T88") }} sind zu bauen. Eine Klasse **enforced** gilt erst, wenn ihr
+{{ ref("D102") }} bis {{ ref("D123") }} und {{ ref("D127") }} sind Annahmen. Die
+Testfälle {{ ref("T67") }} bis {{ ref("T89") }} sind zu bauen. Eine Klasse **enforced** gilt erst, wenn ihr
 Testfall grün ist.
 
 ## Was dieser Nachtrag ersetzt
@@ -72,13 +72,15 @@ Testfall grün ist.
 |---|---|---|---|
 | Das Gerät erhält keinen Secret-Wert. | enforced | Die Anzeige hat kein Feld für einen Wert ({{ ref("D34") }}, {{ ref("D107") }}). | {{ ref("T67") }} |
 | Nur ein aufgenommenes Gerät erreicht eine Anfrage. | inherited und enforced | Policy des Tailnets; im Daemon `WhoIs` gegen die Liste der Geräte ({{ ref("D105") }}) | {{ ref("T71") }} |
-| Die Knoten-ID allein genügt nicht zum Lesen einer Anfrage. | enforced | Signatur mit dem Schlüssel zum Lesen ({{ ref("D123") }}) | {{ ref("T86") }} |
+| Die Knoten-ID allein genügt nicht zum Lesen einer Anfrage. | enforced | Signatur mit dem Schlüssel ohne Biometrie ({{ ref("D123") }}) | {{ ref("T86") }} |
 | Ein Gerät kommt nur am Mac mit Touch ID in die Liste. | enforced | zweimal Touch ID, Einmalcode, verglichener Fingerabdruck ({{ ref("D108") }}) | {{ ref("T75") }} |
 | Der Auth-Key für das Gerät bleibt nicht zurück. | enforced | einmal, verworfen nach dem Beitritt ({{ ref("D121") }}) | {{ ref("T87") }} |
 | Der Knoten der App sendet keine Logs an Tailscale. | enforced | eigener Bau mit `ts_omit_logtail` ({{ ref("D104") }}) | {{ ref("T85") }} |
-| Eine Entscheidung gilt nur für diese Anfrage, diese Anzeige, diesen Umfang und dieses Gerät. | enforced | signierte Bindung, Prüfung der empfangenen Bytes ({{ ref("D107") }}) | {{ ref("T69") }}, {{ ref("T70") }}, {{ ref("T71") }} |
+| Eine Entscheidung gilt nur für diese Anfrage, diese Anzeige, diesen Umfang, diese Laufzeit und dieses Gerät. | enforced | signierte Bindung, Prüfung der empfangenen Bytes ({{ ref("D107") }}) | {{ ref("T67") }}, {{ ref("T69") }}, {{ ref("T70") }}, {{ ref("T71") }} |
 | Eine Entscheidung gilt nur einmal. | enforced | Einmalwert ({{ ref("D107") }}) | {{ ref("T68") }} |
 | Eine Entscheidung nach der Frist gilt nicht. | enforced | Uhr des Daemons ({{ ref("D113") }}) | {{ ref("T72") }} |
+| Eine Freigabe vor 1,5 Sekunden gilt nicht. | enforced | Uhr des Daemons ab dem Abruf ({{ ref("D106") }}) | {{ ref("T72") }} |
+| Der Schlüssel ohne Biometrie gibt nie frei. | enforced | getrennte Schlüssel und Kennungen ({{ ref("D123") }}) | {{ ref("T86") }} |
 | Zu einer Anfrage gibt es nur eine Entscheidung. | enforced | erste gültige Entscheidung, in einem Schritt ({{ ref("D114") }}) | {{ ref("T78") }} |
 | Eine Ablehnung liefert nichts aus und wird nie zur Freigabe. | enforced | Entscheidung in der Bindung ({{ ref("D107") }}) | {{ ref("T79") }}, {{ ref("T69") }} |
 | Ein Gerät gibt nur dev frei. | enforced | Grenze im Daemon ({{ ref("D115") }}) | {{ ref("T76") }} |
@@ -91,6 +93,8 @@ Testfall grün ist.
 | Der Schlüssel bleibt auf einem Gerät. | inherited | Secure Enclave ({{ ref("D106") }}) | {{ ref("T84") }} |
 | Der Zustand des Knotens der App ist vor anderen Apps geschützt. | inherited | Trennung der Apps und Schutzklasse von iOS; die Datei selbst ist Klartext ({{ ref("D104") }}, {{ ref("RI27") }}) | {{ ref("T84") }} |
 | Keine VM erreicht den Knoten der Freigabe. | inherited | eigenes Tailnet ohne VM ({{ ref("D105") }}) | {{ ref("T77") }} für den Daemon; Tailnet: – |
+| Der Daemon erkennt, ob der Mensch die Geste ausgeführt hat. | **not-provided** | Nur die App prüft das Halten ({{ ref("D127") }}, {{ ref("T89") }}). | – |
+| Eine Ablehnung stammt sicher vom Eigentümer. | **not-provided** | Wer das entsperrte Gerät hält, lehnt ab ({{ ref("D123") }}). Das liefert nichts aus. | – |
 | Der Daemon erkennt, ob ein Schlüssel in einer Secure Enclave liegt. | **not-provided** | Der Daemon vertraut der Aufnahme ({{ ref("D106") }}). | – |
 | Der Mensch sieht, was er signiert. | **not-provided** gegen ein kompromittiertes Gerät | Schadcode auf dem Gerät zeigt andere Fakten ({{ ref("RI25") }}). | – |
 | Der QR-Code der Aufnahme ist vor fremden Blicken geschützt. | **not-provided** | Er trägt den Auth-Key und den Einmalcode. Er nimmt allein kein Gerät auf ({{ ref("RI28") }}). | – |
@@ -129,4 +133,6 @@ Testfall grün ist.
 [Issue 197](https://github.com/seletz/passierschein/issues/197); Bericht
 [Freigabe auf einem eigenen Gerät](../explanation/spikes/80-freigabe-auf-einem-geraet.md);
 Bericht „App für die Freigabe auf dem Gerät“
-([Pull Request 199](https://github.com/seletz/passierschein/pull/199)).
+([Pull Request 199](https://github.com/seletz/passierschein/pull/199)); Bericht
+„Prototyp der Geräte-App“
+([Pull Request 219](https://github.com/seletz/passierschein/pull/219)).

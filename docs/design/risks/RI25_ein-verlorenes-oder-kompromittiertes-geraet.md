@@ -20,7 +20,7 @@ register:
 
 **Beschreibung:** Zwei Fälle sind möglich. Ein Dieb hat das Gerät. Oder Schadcode läuft auf dem Gerät und zeigt andere Fakten, als die App signiert.
 
-**Bewertung:** Im ersten Fall schützt die Biometrie. Der Gerätecode allein genügt nicht, wenn die Annahme aus {{ ref("D106") }} trägt. Im zweiten Fall schützt nichts in `a38`: Der Mensch sieht nicht, was er signiert. Der Umfang bleibt auf die echte Anfrage begrenzt.
+**Bewertung:** Im ersten Fall schützt die Biometrie. Der Gerätecode allein genügt nicht, wenn die Annahme aus {{ ref("D106") }} trägt. Im zweiten Fall schützt nichts in `a38`: Der Mensch sieht nicht, was er signiert. Der Umfang bleibt auf die echte Anfrage begrenzt. Wer das entsperrte Gerät hält, kann Anfragen lesen und ablehnen, aber nicht freigeben ({{ ref("D123") }}).
 
 **Auslöser:** Verlust, Zwang oder ein Gerät ohne Updates.
 

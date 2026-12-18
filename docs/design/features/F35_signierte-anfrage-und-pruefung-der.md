@@ -17,7 +17,7 @@ use_cases: [UC22, UC23]
 
 {{ design_kopf(page) }}
 
-Der Daemon gibt eine Anfrage nur gegen die Signatur zum Lesen heraus. Er signiert sie für genau ein Gerät und vergibt den Einmalwert. Er prüft die Entscheidung in der festgelegten Reihenfolge und vergibt danach den Grant für den signierten Umfang. Ein Gerät in Software dient dem Test ohne Apple und ohne echtes Gerät. Die Prüfung nutzt nur die Standardbibliothek von Go.
+Der Daemon gibt eine Anfrage nur gegen die Signatur ohne Biometrie heraus. Er signiert sie für genau ein Gerät und vergibt den Einmalwert. Er prüft die Entscheidung in der festgelegten Reihenfolge und vergibt danach den Grant für den signierten Umfang und die signierte Laufzeit. Ein Gerät in Software dient dem Test ohne Apple und ohne echtes Gerät. Die Prüfung nutzt nur die Standardbibliothek von Go.
 
 Setzt auf: Freigabe-Schnittstelle ({{ ref("F4") }}), Grants ({{ ref("F5") }}), Knoten der Freigabe ({{ ref("F33") }}).
 

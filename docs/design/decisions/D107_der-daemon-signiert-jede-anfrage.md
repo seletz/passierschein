@@ -30,6 +30,7 @@ beleg:
 | Hash der signierten Nachricht des Daemons | Eine veränderte Anzeige scheitert. |
 | Entscheidung | „Ablehnen“ wird nie „Freigeben“. |
 | Umfang | Der Grant umfasst nur die gezeigten und angehakten Referenzen. |
+| Laufzeit des Grants | Der Grant gilt nur so lange, wie der Mensch gewählt hat ({{ ref("D63") }}). |
 | Ablauf | Eine alte Entscheidung scheitert. |
 | Einmalwert | Eine Wiederholung scheitert. |
 | Fingerabdruck des Geräts | Ein anderes Gerät scheitert. |
@@ -45,10 +46,13 @@ beleg:
 - Eine gültige Signatur verbraucht den Einmalwert, auch wenn eine spätere Prüfung scheitert.
 - Der Daemon erkennt eine Wiederholung am Einmalwert, nie an den Bytes der Signatur. Zu jeder ECDSA-Signatur gibt es eine zweite gültige Form.
 - Eine abgelehnte Entscheidung beendet die Anfrage nicht. Die Anfrage wartet bis zu ihrer Frist ({{ ref("D35") }}).
-- Eine Ablehnung braucht dieselbe Signatur wie eine Freigabe.
+- Der Daemon nimmt nur eine Laufzeit an, die er selbst angeboten hat. Das Angebot geht nie über die Laufzeit der Konfiguration hinaus.
+- Eine Freigabe braucht den Schlüssel mit Biometrie ({{ ref("D106") }}). Eine Ablehnung trägt dieselbe Bindung, signiert mit dem Schlüssel ohne Biometrie ({{ ref("D123") }}).
 
 **Begründung:** Der Spike hat diese Fälle in Go mit der Standardbibliothek gemessen, auch mit einer Signatur von CryptoKit. Swift und Go schreiben dieselbe Bindung als verschiedene Bytes. Deshalb zählen die empfangenen Bytes.
 
+**Option zur Laufzeit:** Die Bindung trägt die Laufzeit (**Vorschlag**). Oder auf dem Gerät gilt immer die Laufzeit der Konfiguration. Ohne das Feld ist die Wahl des Menschen nicht signiert; Bericht 81 nennt das Feld nicht.
+
 **Offen:** Ort und Schutz des Signaturschlüssels des Daemons ({{ ref("G68") }}).
 
-**Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Signatur“; Bericht [Freigabe auf einem eigenen Gerät](../../explanation/spikes/80-freigabe-auf-einem-geraet.md), Abschnitt „Was die Signatur trägt“.
+**Quelle:** Bericht 83 „Prototyp der Geräte-App“ ([Pull Request 219](https://github.com/seletz/passierschein/pull/219)), Abschnitt „Was sich gegenüber Bericht 81 ändert“; Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Signatur“; Bericht [Freigabe auf einem eigenen Gerät](../../explanation/spikes/80-freigabe-auf-einem-geraet.md), Abschnitt „Was die Signatur trägt“.

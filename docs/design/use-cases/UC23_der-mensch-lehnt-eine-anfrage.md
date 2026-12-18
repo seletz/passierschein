@@ -33,14 +33,13 @@ sequenceDiagram
     G-->>H: Fakten und Angaben des Agents
     alt Ablehnung
         H->>G: „Ablehnen“
-        H->>G: Face ID oder Touch ID
-        G->>D: Bindung mit „Ablehnen“ und Signatur
-        D->>D: prüfen wie eine Freigabe
+        G->>D: Bindung mit „Ablehnen“,<br/>Signatur ohne Biometrie
+        D->>D: Signatur, Einmalwert, Anfrage prüfen
         Note over D: Audit: Ablehnung, Gerät
         D->>D: Popup am Mac schließen
         D-->>A: Fehler denied
     else Teilauswahl
-        H->>G: Teil ausgewählt, Face ID oder Touch ID
+        H->>G: Teil ausgewählt, 1 s halten,<br/>Face ID oder Touch ID
         G->>D: Bindung mit dem Umfang und Signatur
         Note over D: Audit: Entscheidung, Grant, Auslieferung
         D-->>A: Werte für die Auswahl,<br/>denied für den Rest
@@ -54,8 +53,8 @@ sequenceDiagram
 **Ablauf:**
 
 1. Die App zeigt die Anfrage.
-2. Der Mensch tippt „Ablehnen“ und bestätigt mit Face ID oder Touch ID. Eine Ablehnung trägt dieselbe Signatur wie eine Freigabe ({{ ref("D107") }}).
-3. Der Daemon prüft die Ablehnung wie eine Freigabe. Die erste gültige Entscheidung gilt ({{ ref("D114") }}).
+2. Der Mensch tippt „Ablehnen“. Das geht sofort und ohne Face ID oder Touch ID. Die App signiert die Ablehnung mit dem Schlüssel ohne Biometrie ({{ ref("D123") }}).
+3. Der Daemon prüft Signatur und Bindung ({{ ref("D107") }}). Die erste gültige Entscheidung gilt ({{ ref("D114") }}).
 4. Der Agent erhält `denied` ({{ ref("D35") }}). Das Popup am Mac schließt sich.
 5. Reagiert der Mensch nicht, endet die Anfrage mit `timeout` ({{ ref("D113") }}).
 
