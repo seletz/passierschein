@@ -27,6 +27,10 @@ const (
 	drainTimeout = 500 * time.Millisecond
 )
 
+// defaultHelloTimeout is the time that a VM has for hello. "a38 mcp" sends
+// hello directly after it connects.
+const defaultHelloTimeout = 10 * time.Second
+
 // Options holds the parts of a [Server].
 type Options struct {
 	// Config is the loaded configuration. The server uses the socket
@@ -72,6 +76,10 @@ type Server struct {
 	log   *slog.Logger
 	clock clock.Clock
 	reg   *registry
+	// rejects limits the log lines for rejected nodes.
+	rejects *rejectLog
+	// helloTimeout limits the time for hello of a VM. A test can change it.
+	helloTimeout time.Duration
 	// readPeer reads the peer data of a connection. A test can replace it.
 	readPeer func(*net.UnixConn) (Peer, error)
 
@@ -94,18 +102,20 @@ func New(opts Options) (*Server, error) {
 		return nil, errors.New("daemon: the node of the approval and its state are necessary together")
 	}
 	s := &Server{
-		deviceNode: opts.DeviceNode,
-		devices:    opts.Devices,
-		cfg:        opts.Config,
-		agent:      opts.Agent,
-		admin:      opts.Admin,
-		worlds:     opts.Worlds,
-		vms:        newAdmission(opts.Config.Worlds, opts.ConfigFile),
-		log:        opts.Logger,
-		clock:      opts.Clock,
-		reg:        newRegistry(),
-		readPeer:   readPeer,
-		conns:      map[net.Conn]struct{}{},
+		deviceNode:   opts.DeviceNode,
+		devices:      opts.Devices,
+		cfg:          opts.Config,
+		agent:        opts.Agent,
+		admin:        opts.Admin,
+		worlds:       opts.Worlds,
+		vms:          newAdmission(opts.Config.Worlds, opts.ConfigFile),
+		log:          opts.Logger,
+		clock:        opts.Clock,
+		reg:          newRegistry(),
+		rejects:      newRejectLog(),
+		helloTimeout: defaultHelloTimeout,
+		readPeer:     readPeer,
+		conns:        map[net.Conn]struct{}{},
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.NewTextHandler(io.Discard, nil))
