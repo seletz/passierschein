@@ -140,6 +140,7 @@ func (m *Grants) Validate() error {
 		err := firstError(
 			checkID("grant_id", g.GrantID),
 			checkReferences(g.References, 0),
+			checkGrantAccounts(g),
 			checkText("session_name", g.SessionName, MaxSessionNameLength, false),
 			checkText("project", g.Project, MaxClaimLength, false),
 		)
@@ -248,4 +249,25 @@ func (m *FaultClear) Validate() error { return checkID("id", m.ID) }
 // Validate checks the message.
 func (m *FaultClearResult) Validate() error {
 	return firstError(checkID("id", m.ID), checkText("finding", m.Finding, MaxClaimLength, true))
+}
+
+// MaxAccountLength is the longest name of a 1Password account in a
+// message. The configuration has the same limit (config.MaxAccountName).
+const MaxAccountLength = 32
+
+// checkGrantAccounts checks the accounts of a grant: none, or exactly one
+// per reference, each a short text without control characters (D74).
+func checkGrantAccounts(g Grant) error {
+	if len(g.Accounts) == 0 {
+		return nil
+	}
+	if len(g.Accounts) != len(g.References) {
+		return invalid("the field accounts has %d accounts for %d references; one account per reference is necessary", len(g.Accounts), len(g.References))
+	}
+	for _, a := range g.Accounts {
+		if err := checkText("accounts", a, MaxAccountLength, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -95,6 +95,8 @@ func Hide(e audit.Entry) audit.Entry {
 		e.Command = &c
 	}
 	e.References = append(e.References[:0:0], e.References...)
+	// The accounts stay visible (D93).
+	e.Accounts = append(e.Accounts[:0:0], e.Accounts...)
 	return e
 }
 

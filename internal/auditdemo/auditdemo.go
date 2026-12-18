@@ -16,6 +16,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"strings"
 	"time"
 
 	"github.com/seletz/passierschein/internal/audit"
@@ -35,6 +36,18 @@ type Options struct {
 	Location *time.Location
 	// Seed makes a different but still deterministic log.
 	Seed uint64
+	// Accounts gives each reference the 1Password account of its vault
+	// (D93): the vaults beispiel.* belong to privat, the vaults demo.* to
+	// firma. Without it the log has no accounts, as with the fake backend.
+	Accounts bool
+}
+
+// demoAccount returns the account of a vault of the demo.
+func demoAccount(vault string) string {
+	if strings.HasPrefix(vault, "demo.") {
+		return "firma"
+	}
+	return "privat"
 }
 
 // project is one project of the demo.
@@ -88,6 +101,7 @@ type gen struct {
 	sessions int
 	requests int
 	grants   int
+	accounts bool
 	err      error
 }
 
@@ -117,7 +131,7 @@ func Generate(ctx context.Context, store audit.Store, clk *clock.Fake, o Options
 	if loc == nil {
 		loc = time.UTC
 	}
-	g := &gen{ctx: ctx, store: store, clk: clk, rnd: rand.New(rand.NewPCG(o.Seed, 71)), end: o.End}
+	g := &gen{ctx: ctx, store: store, clk: clk, rnd: rand.New(rand.NewPCG(o.Seed, 71)), end: o.End, accounts: o.Accounts}
 	e := o.End.In(loc)
 	lastDay := time.Date(e.Year(), e.Month(), e.Day(), 0, 0, 0, 0, loc)
 	for d := 0; d < o.Days; d++ {
@@ -350,6 +364,12 @@ func (g *gen) append(s *demoSession, t audit.EventType, refs []protocol.Referenc
 		return
 	}
 	ev := audit.Event{Type: t, References: refs, Result: r}
+	if g.accounts && len(refs) > 0 {
+		ev.Accounts = make([]string, len(refs))
+		for i, ref := range refs {
+			ev.Accounts[i] = demoAccount(ref.Vault)
+		}
+	}
 	if s != nil {
 		ev.Verified = s.facts
 		ev.Claims = session.Claims{SessionName: s.name, Agent: "coding-agent"}

@@ -184,6 +184,12 @@ private func decodeClaims(_ r: Reader) throws(ProtocolError) -> Claims {
 
 private func decodeCredential(_ r: Reader) throws(ProtocolError) -> Credential {
     let id = try r.id("id")
+    // D74: the account of the vault. Go leaves out an empty account (fake
+    // backend). The name follows the rule of the configuration (D71).
+    let account = try r.optionalText("account")
+    if let account, !isAccountName(account) {
+        throw .invalid("\(r.path).account: the value is not a valid account name")
+    }
     let vault = try r.text("vault")
     let title = try r.text("title")
     let field = try r.text("field")
@@ -202,7 +208,17 @@ private func decodeCredential(_ r: Reader) throws(ProtocolError) -> Credential {
     }
     try r.finish()
     return Credential(id: id, vault: vault, title: title, field: field,
-                      environment: environment, deviation: deviation)
+                      environment: environment, deviation: deviation, account: account)
+}
+
+/// The rule of the configuration for the name of an account (D71): 1 to
+/// 32 characters from a to z, 0 to 9 and "-", with a letter or a digit
+/// first.
+func isAccountName(_ s: String) -> Bool {
+    let scalars = Array(s.unicodeScalars)
+    guard !scalars.isEmpty, scalars.count <= 32 else { return false }
+    func plain(_ c: Unicode.Scalar) -> Bool { ("a"..."z").contains(c) || ("0"..."9").contains(c) }
+    return plain(scalars[0]) && scalars.allSatisfy { plain($0) || $0 == "-" }
 }
 
 private func decodeScope(_ r: Reader) throws(ProtocolError) -> GrantScope {

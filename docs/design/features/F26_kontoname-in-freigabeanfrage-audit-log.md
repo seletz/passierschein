@@ -3,13 +3,13 @@ render_macros: true
 id: 'F26'
 titel: 'Kontoname in Freigabeanfrage, Audit-Log und a38 tui'
 bereich: 'Oberflächen'
-lauf: '2.0'
-stand: '2026-11-15'
+lauf: '2.1'
+stand: '2026-12-12'
 order: 6
 headless: true
 status: aktiv
 stufe: 3
-umsetzung: zu-bauen
+umsetzung: vorhanden
 implementiert: [D74]
 use_cases: [UC1, UC6]
 ---

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "type": "approval_request",
+  "request_id": "req-exec-accounts-0001",
+  "timeout_seconds": 120,
+  "verified": {
+    "session_id": "s-7f3a9c21",
+    "origin": "local",
+    "project": "beispielprojekt",
+    "peer_pid": 4242,
+    "peer_uid": 501,
+    "process": "/usr/local/bin/agent-cli",
+    "cwd": "/Users/beispiel/develop/beispielprojekt"
+  },
+  "claims": {
+    "session_name": "beispiel-koordinator",
+    "agent": "coding-agent",
+    "task": "Update the DNS record of the preview environment",
+    "reason": "The script reads the database and writes the DNS record."
+  },
+  "credentials": [
+    {
+      "id": "c1",
+      "account": "privat",
+      "vault": "beispiel.app.k8s-dev",
+      "title": "datenbank-dev",
+      "field": "password",
+      "environment": "dev"
+    },
+    {
+      "id": "c2",
+      "account": "firma",
+      "vault": "beispiel.infra.k8s-dev",
+      "title": "dns-dev",
+      "field": "api-token",
+      "environment": "dev"
+    }
+  ],
+  "grant": {
+    "ttl_seconds": 14400,
+    "scope": {
+      "project": "beispielprojekt",
+      "vaults": [
+        "beispiel.app.k8s-dev",
+        "beispiel.infra.k8s-dev"
+      ]
+    }
+  },
+  "exec": {
+    "environment": "dev",
+    "program": "/Users/beispiel/develop/beispielprojekt/scripts/preview-dns",
+    "args": [
+      "--environment",
+      "dev"
+    ],
+    "cwd": "/Users/beispiel/develop/beispielprojekt",
+    "env": [
+      {
+        "name": "PGPASSWORD",
+        "credential_id": "c1"
+      },
+      {
+        "name": "DNS_API_TOKEN",
+        "credential_id": "c2"
+      }
+    ],
+    "approval": {
+      "kind": "grant",
+      "binding": "none",
+      "lifetime_choices_seconds": [
+        14400,
+        7200,
+        900,
+        300
+      ]
+    }
+  }
+}

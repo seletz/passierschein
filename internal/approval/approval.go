@@ -109,6 +109,11 @@ type Credential struct {
 	// ID identifies the entry in this request. The decision names the
 	// approved entries by this ID.
 	ID string `json:"id"`
+	// Account is the name of the 1Password account of the vault from the
+	// configuration (D74, D70), never from the request of the agent. It is
+	// empty for a vault without account (fake backend); the JSON then has
+	// no key "account", and the app shows no account.
+	Account string `json:"account,omitempty"`
 	// Vault is the stored name of the vault.
 	Vault string `json:"vault"`
 	// Title is the stored title of the item.
