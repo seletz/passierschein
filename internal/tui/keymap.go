@@ -18,7 +18,7 @@ type keyMap struct {
 	Apply, Cancel key.Binding
 
 	// The view "worlds" and its dialogs (F29).
-	NextWorld, PrevWorld, SwitchWorld, OpenVM, Save, Remove key.Binding
+	NextWorld, PrevWorld, SwitchWorld, OpenVM, Save, Remove, Discard key.Binding
 
 	// Number opens a tab by its number. The tabs after the third depend on the
 	// configuration.
@@ -71,6 +71,7 @@ func newKeyMap() keyMap {
 		OpenVM:      b([]string{"enter"}, "enter", "admit or change the VM"),
 		Save:        b([]string{"ctrl+s"}, "^s", "confirm"),
 		Remove:      b([]string{"ctrl+d"}, "^d", "remove the VM"),
+		Discard:     b([]string{"ctrl+d"}, "^d", "reject the VM"),
 	}
 }
 

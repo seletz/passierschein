@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
 )
@@ -21,15 +22,25 @@ const maxWaiting = 16
 // the VM needs one.
 const maxVMConns = 32
 
-// Reasons why a VM cannot enter.
+// waitPeriod is the time from the first attempt of a VM to the end of its
+// place in the list. rejectPeriod is the time after a discard in which the
+// attempts of the VM do not wait again (D139).
+const (
+	waitPeriod   = 24 * time.Hour
+	rejectPeriod = 24 * time.Hour
+)
+
+// maxRejected is the maximum number of rejected VMs of one world that the
+// daemon remembers. The oldest one goes first.
+const maxRejected = 64
+
+// Reasons why a VM cannot enter or wait.
 var (
 	errNotAdmitted = errors.New("the VM is not admitted in this world")
 	errVMBusy      = errors.New("the VM has too many connections")
+	errWaitingFull = errors.New("the VM is not admitted in this world, and too many VMs wait")
+	errDiscarded   = errors.New("the human discarded the attempt of the VM; it does not wait again yet")
 )
-
-// endTimeout limits the time that a change waits for the end of the
-// sessions of a VM.
-const endTimeout = 5 * time.Second
 
 // vmKey names a VM: a node ID counts only together with its world (D83).
 type vmKey struct{ world, nodeID string }
@@ -46,19 +57,23 @@ type vmConn struct {
 // runs; it writes the configuration file first (D91).
 type admission struct {
 	// file is the configuration file.
-	file *config.File
+	file  *config.File
+	clock clock.Clock
 	// changes serializes the changes of the VMs.
 	changes sync.Mutex
 
-	mu      sync.Mutex
-	worlds  []config.World
-	waiting map[string][]protocol.WaitingVM
-	conns   map[vmKey][]*vmConn
+	mu     sync.Mutex
+	worlds []config.World
+	// waiting and rejected are the attempts by world, the oldest first. They
+	// live only in memory. Call expireLocked before a use.
+	waiting  map[string][]protocol.WaitingVM
+	rejected map[string][]protocol.RejectedVM
+	conns    map[vmKey][]*vmConn
 }
 
-func newAdmission(worlds []config.World, file *config.File) *admission {
-	return &admission{file: file, worlds: slices.Clone(worlds),
-		waiting: map[string][]protocol.WaitingVM{}, conns: map[vmKey][]*vmConn{}}
+func newAdmission(worlds []config.World, file *config.File, clk clock.Clock) *admission {
+	return &admission{file: file, clock: clk, worlds: slices.Clone(worlds),
+		waiting: map[string][]protocol.WaitingVM{}, rejected: map[string][]protocol.RejectedVM{}, conns: map[vmKey][]*vmConn{}}
 }
 
 // enter returns the assignment of a VM and registers its connection in one
@@ -101,21 +116,55 @@ func (a *admission) vmLocked(key vmKey) (config.VM, bool) {
 	return config.VM{}, false
 }
 
-// wait remembers the attempt of a VM that the human did not admit (D87). It
-// reports false if the world has too many waiting VMs.
-func (a *admission) wait(world string, node PeerNode, now time.Time) bool {
+// wait remembers the attempt of a VM that the human did not admit (D87).
+// The error is errWaitingFull or errDiscarded.
+func (a *admission) wait(world string, node PeerNode) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.expireLocked()
+	if slices.ContainsFunc(a.rejected[world], func(v protocol.RejectedVM) bool { return v.NodeID == node.NodeID }) {
+		return errDiscarded
+	}
 	list := a.waiting[world]
 	if slices.ContainsFunc(list, func(v protocol.WaitingVM) bool { return v.NodeID == node.NodeID }) {
-		return true
+		return nil
 	}
 	if len(list) >= maxWaiting {
-		return false
+		return errWaitingFull
 	}
 	a.waiting[world] = append(list, protocol.WaitingVM{NodeID: node.NodeID, ClaimedName: cleanName(node.Name),
-		Tags: slices.Clone(node.Tags), FirstSeen: now.UTC().Truncate(time.Second)})
-	return true
+		Tags: slices.Clone(node.Tags), FirstSeen: a.clock.Now().UTC().Truncate(time.Second)})
+	return nil
+}
+
+// expireLocked forgets each attempt and each rejection after its time.
+func (a *admission) expireLocked() {
+	now := a.clock.Now()
+	for world, list := range a.waiting {
+		a.waiting[world] = slices.DeleteFunc(list, func(v protocol.WaitingVM) bool { return now.Sub(v.FirstSeen) >= waitPeriod })
+	}
+	for world, list := range a.rejected {
+		a.rejected[world] = slices.DeleteFunc(list, func(v protocol.RejectedVM) bool { return !now.Before(v.Until) })
+	}
+}
+
+// discard moves a waiting VM to the rejected ones (D139). It does not touch
+// the configuration file: a restart of the daemon forgets the rejection.
+func (a *admission) discard(key vmKey) *protocol.Error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.expireLocked()
+	list := a.waiting[key.world]
+	i := slices.IndexFunc(list, func(v protocol.WaitingVM) bool { return v.NodeID == key.nodeID })
+	if i < 0 {
+		return protocol.Errorf(protocol.CodeNotFound, "no VM with this node ID waits in this world")
+	}
+	v := list[i]
+	a.waiting[key.world] = slices.Delete(list, i, i+1)
+	rejected := append(a.rejected[key.world], protocol.RejectedVM{NodeID: v.NodeID, ClaimedName: v.ClaimedName, Tags: v.Tags,
+		Until: a.clock.Now().UTC().Truncate(time.Second).Add(rejectPeriod)})
+	a.rejected[key.world] = slices.Delete(rejected, 0, max(len(rejected)-maxRejected, 0))
+	return nil
 }
 
 // cleanName keeps the characters of a DNS name. The node sets its name
@@ -135,10 +184,12 @@ func cleanName(name string) string {
 func (a *admission) list() []protocol.WorldVMs {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.expireLocked()
 	out := []protocol.WorldVMs{}
 	for _, w := range a.worlds {
 		v := protocol.WorldVMs{World: w.Name, Projects: append([]string{}, w.Projects...),
-			Waiting: append([]protocol.WaitingVM{}, a.waiting[w.Name]...), Admitted: []protocol.AdmittedVM{}}
+			Waiting: append([]protocol.WaitingVM{}, a.waiting[w.Name]...), Rejected: append([]protocol.RejectedVM{}, a.rejected[w.Name]...),
+			Admitted: []protocol.AdmittedVM{}}
 		for _, vm := range w.VMs {
 			v.Admitted = append(v.Admitted, protocol.AdmittedVM(vm))
 		}
@@ -150,12 +201,15 @@ func (a *admission) list() []protocol.WorldVMs {
 // change writes one change into the configuration file, applies it and ends
 // the sessions of the VM: their facts are no longer true. It returns the
 // number of these sessions. If the file changed since the daemon read it,
-// nothing changes.
+// nothing changes. A discard changes only the memory.
 func (a *admission) change(m *protocol.VMChange) (int, *protocol.Error) {
 	a.changes.Lock()
 	defer a.changes.Unlock()
 	key := vmKey{m.World, m.NodeID}
-	if m.Action == protocol.VMAdmit && !a.isWaiting(key) {
+	if m.Action == protocol.VMDiscard {
+		return 0, a.discard(key)
+	}
+	if m.Action == protocol.VMAdmit && !a.canAdmit(key) {
 		return 0, protocol.Errorf(protocol.CodeNotFound, "no VM with this node ID waits in this world; the VM must try to connect first")
 	}
 	vm := config.VM{NodeID: m.NodeID, Name: m.Name, Project: m.Project}
@@ -176,10 +230,14 @@ func (a *admission) change(m *protocol.VMChange) (int, *protocol.Error) {
 	return a.apply(key, cfg.Worlds), nil
 }
 
-func (a *admission) isWaiting(key vmKey) bool {
+// canAdmit reports whether the VM waits. The human can also admit a VM after
+// a discard.
+func (a *admission) canAdmit(key vmKey) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return slices.ContainsFunc(a.waiting[key.world], func(v protocol.WaitingVM) bool { return v.NodeID == key.nodeID })
+	a.expireLocked()
+	return slices.ContainsFunc(a.waiting[key.world], func(v protocol.WaitingVM) bool { return v.NodeID == key.nodeID }) ||
+		slices.ContainsFunc(a.rejected[key.world], func(v protocol.RejectedVM) bool { return v.NodeID == key.nodeID })
 }
 
 // apply takes the new VMs and ends the connections of the changed VM.
@@ -194,6 +252,7 @@ func (a *admission) apply(key vmKey, worlds []config.World) int {
 		}
 	}
 	a.waiting[key.world] = slices.DeleteFunc(a.waiting[key.world], func(v protocol.WaitingVM) bool { return v.NodeID == key.nodeID })
+	a.rejected[key.world] = slices.DeleteFunc(a.rejected[key.world], func(v protocol.RejectedVM) bool { return v.NodeID == key.nodeID })
 	conns := slices.Clone(a.conns[key])
 	a.mu.Unlock()
 
