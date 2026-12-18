@@ -45,13 +45,16 @@ func TestRegistryConflict(t *testing.T) {
 			{add: "a", name: "beispiel-koordinator"},
 			{add: "b", name: "beispiel-koordinator (2)", want: map[session.ID]bool{"a": false, "b": false}, count: 2},
 		}},
+		// A VM replaces its own old session (D138): only the old one is blocked.
 		{"same name in another origin", []step{
 			{add: "a", name: "beispiel-koordinator"},
 			{add: "b", name: "beispiel-koordinator", world: "welt-a", node: "nBeispiel1CNTRL"},
 			{add: "c", name: "beispiel-koordinator", world: "welt-b", node: "nBeispiel1CNTRL"},
 			{add: "d", name: "beispiel-koordinator", world: "welt-a", node: "nBeispiel2CNTRL", want: map[session.ID]bool{"a": false, "b": false, "c": false, "d": false}, count: 4},
-			{add: "e", name: "beispiel-koordinator", world: "welt-a", node: "nBeispiel1CNTRL", want: map[session.ID]bool{"a": false, "b": true, "c": false, "d": false, "e": true}, count: 5},
+			{add: "e", name: "beispiel-koordinator", world: "welt-a", node: "nBeispiel1CNTRL", want: map[session.ID]bool{"a": false, "b": true, "c": false, "d": false, "e": false}, count: 5},
 			{remove: "b", want: map[session.ID]bool{"e": false}, count: 4},
+			{add: "f", name: "beispiel-koordinator", world: "welt-a", node: "nBeispiel1CNTRL", want: map[session.ID]bool{"e": true, "f": false}, count: 5},
+			{remove: "f", want: map[session.ID]bool{"e": true}, count: 4},
 		}},
 		{"remove unknown", []step{
 			{remove: "x", want: map[session.ID]bool{"x": false}, count: 0},
@@ -62,7 +65,7 @@ func TestRegistryConflict(t *testing.T) {
 			r := newRegistry()
 			for i, s := range tt.steps {
 				if s.add != "" {
-					r.add(s.add, sessionName{world: s.world, nodeID: s.node, name: s.name})
+					r.add(s.add, sessionName{world: s.world, nodeID: s.node, name: s.name}, nil)
 				}
 				if s.remove != "" {
 					r.remove(s.remove)
