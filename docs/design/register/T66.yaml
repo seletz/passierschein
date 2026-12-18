@@ -1,0 +1,9 @@
+id: T66
+zustand: eingeloest
+titel: Wartende Aufrufe eines hängenden Kontos stehen nicht vor den Aufrufen der anderen Konten
+bezug: '#206'
+schluessel: '#206/warteschlange'
+lauf: '2.2'
+branch: fix/206-konten-ohne-gemeinsamen-kern
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

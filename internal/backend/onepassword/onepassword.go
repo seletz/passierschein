@@ -73,6 +73,14 @@
 //
 // The backend signs in at most once per RetryAfter. So a rejected token
 // stays locked and causes no loop of sign-ins.
+//
+// # Shared core (G62)
+//
+// The SDK has one core for each process, and the core runs one call after
+// the other. So a hanging call of one account delays the other accounts
+// until its time limit. The public API of the SDK gives no second core. The
+// backend only keeps the delay small: one call of a client is in the SDK,
+// the others wait outside (slotAPI).
 package onepassword
 
 import (
@@ -404,7 +412,11 @@ func (b *Backend) client(ctx context.Context) (api, error) {
 	b.mu.Unlock()
 
 	a, err := guard(ctx, b.timeout, func(ctx context.Context) (api, error) {
-		return b.connect(ctx, b.token, b.version)
+		a, err := b.connect(ctx, b.token, b.version)
+		if err != nil {
+			return nil, err
+		}
+		return newSlotAPI(a), nil
 	})
 	if err != nil && ctx.Err() != nil {
 		return nil, ctx.Err()

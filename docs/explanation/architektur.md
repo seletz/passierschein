@@ -785,6 +785,10 @@ Die Wahl folgt dem Wunsch nach einem ruhigen Dienst ({{ ref("D48") }}): Ein gesp
 `onepassword.Accounts` hält einen `onepassword.Backend` und damit einen Client des SDK je Konto.
 Es leitet jede Referenz über ihren Vault an das Konto des Vaults.
 Ein Konto ohne Token hat keinen Client; jede Anfrage an seine Vaults endet mit `backend_locked`.
+Die Clients teilen einen Kern des SDK, und der Kern führt einen Aufruf nach dem anderen aus.
+Ein hängendes Konto hält deshalb die anderen Konten auf ({{ ref("G62") }}).
+Das Backend gibt je Client höchstens einen Aufruf an das SDK; die weiteren Aufrufe des Clients warten davor.
+Ein gesundes Konto wartet so auf einen hängenden Aufruf und nicht auf alle.
 
 **Token ({{ ref("D72") }}):** Jedes Konto hat sein Token im Schlüsselbund von macOS, im Eintrag mit dem Dienst `a38.onepassword` und dem Konto `<name>` des Anmelde-Schlüsselbunds.
 Der Mensch legt es mit `a38 config onepassword-token set --account <name>` dort ab; `status` und `delete` ergänzen den Befehl.
