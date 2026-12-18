@@ -7,7 +7,7 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}) den Tests zu.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }} und {{ ref("T62") }}) den Tests zu.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -27,7 +27,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 52 Testfällen sind 47 umgesetzt, 3 teilweise und 2 zu bauen.
+Von 54 Testfällen sind 49 umgesetzt, 3 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -107,6 +107,8 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T50") }} | umgesetzt | `cmd/a38`: `TestOpenAccountsSideBySide`, `TestTokenSourceForAccount` | Mehrere Konten, Issue 119 |
 | {{ ref("T51") }} | umgesetzt | `config`: `TestParseYAMLRejects`, `TestParseYAMLAccepts` | Merge-Key ({{ ref("D80") }}) |
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
+| {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
+| {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
 
 ## Was die Lücken bedeuten
 

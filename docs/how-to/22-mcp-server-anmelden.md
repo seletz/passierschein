@@ -109,6 +109,7 @@ Die Anleitung [Befehl mit Zugangsdaten ausführen lassen](25-befehl-mit-zugangsd
 Ist `a38 serve` nicht erreichbar, endet jeder Aufruf mit dem Code `daemon_unavailable`.
 `a38 mcp` beendet sich dabei nicht.
 Es versucht den nächsten Aufruf erneut.
+Nach einem Neustart des Daemons verbindet es sich schon im ersten Aufruf neu ({{ ref("D95") }}).
 Eine neue Verbindung ist eine neue Sitzung.
 Die Grants der alten Sitzung sind dann weg.
 

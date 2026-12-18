@@ -1,0 +1,9 @@
+id: T61
+zustand: eingeloest
+titel: Nach einem Verlust der Verbindung liefert der Daemon ohne Neustart wieder aus
+bezug: '#198'
+schluessel: '#198/neuverbindung-test'
+lauf: '2.2'
+branch: fix/198-onepassword-reconnect
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
