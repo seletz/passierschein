@@ -2,9 +2,11 @@ package device
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -53,5 +55,52 @@ func TestHandlerRejects(t *testing.T) {
 				t.Errorf("the answer holds a name: %s", w.Body)
 			}
 		})
+	}
+}
+
+// T75 (steps 2 and 3), T71 (step 4), D108: a node without the code cannot
+// tell an open window from a closed one, and cannot close it. A listed device
+// enrols no device, also with the right code.
+func TestHandlerHidesWindow(t *testing.T) {
+	listed := newDevice(t, deviceNode)
+	h := newHarness(t, func(o *Options) { o.Devices = []config.Device{listed.entry("geraet-a")} })
+	call := func(node, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		Handler(h.desk, func(*http.Request) (Node, bool) { return Node{ID: node}, true }, nil).
+			ServeHTTP(w, httptest.NewRequest("POST", "/v1/enrol", strings.NewReader(body)))
+		return w
+	}
+	message := func(d *softDevice, code string) string {
+		b, err := json.Marshal(d.request(t, code))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	own := newDevice(t, "nEigen1CNTRL")
+	bodies := []string{"", "{", "{}", `{"x":1}`, strings.Repeat("A", maxBody+1), message(own, "AAAAAAAAAAAAAAAAAAAAAAAAAA")}
+	closed := map[string]*httptest.ResponseRecorder{}
+	for _, b := range bodies {
+		closed[b] = call("nFremd1CNTRL", b)
+	}
+	done := h.enrol()
+	code := recv(t, h.ui.qr).Code
+	for _, b := range bodies {
+		got, want := call("nFremd1CNTRL", b), closed[b]
+		if got.Code != http.StatusForbidden || got.Code != want.Code || got.Body.String() != want.Body.String() || !reflect.DeepEqual(got.Header(), want.Header()) {
+			t.Errorf("%.20q: open window %d %s %v, closed window %d %s %v", b, got.Code, got.Body, got.Header(), want.Code, want.Body, want.Header())
+		}
+	}
+	if w := call(deviceNode, message(newDevice(t, deviceNode), code)); w.Code != http.StatusForbidden {
+		t.Errorf("a listed device enrols: %d %s", w.Code, w.Body)
+	}
+	if !h.desk.EnrolOpen() {
+		t.Fatal("the window is closed")
+	}
+	if w := call("nEigen1CNTRL", message(own, code)); w.Code != http.StatusOK {
+		t.Errorf("the device of the owner: %d %s", w.Code, w.Body)
+	}
+	if res := recv(t, done); res.err != nil {
+		t.Errorf("RunEnrolment() = %v", res.err)
 	}
 }
