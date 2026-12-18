@@ -7,7 +7,7 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }} und {{ ref("T62") }}) den Tests zu.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }}, {{ ref("T62") }} und {{ ref("T66") }}) den Tests zu.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -109,6 +109,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
+| {{ ref("T66") }} | umgesetzt | `onepassword`: `TestHangingAccountDoesNotQueueInSharedCore`, `TestWaitingCallEndsOutsideTheSDK`, `TestNextCallAfterFailureComesLater` | Issue 206; gefälschtes SDK mit gemeinsamem Kern; {{ ref("G62") }} bleibt offen |
 
 ## Was die Lücken bedeuten
 

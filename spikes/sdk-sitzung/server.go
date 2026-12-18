@@ -45,6 +45,8 @@ type server struct {
 	a     *big.Int
 	// hangNext makes the next request wait for the end of its context.
 	hangNext atomic.Bool
+	// hangAll makes each request wait for the end of its context.
+	hangAll atomic.Bool
 }
 
 func hash(parts ...[]byte) []byte {
@@ -62,12 +64,16 @@ func num(b []byte) *big.Int { return new(big.Int).SetBytes(b) }
 var errNoNetwork = errors.New("dial tcp: lookup beispiel.1password.com: no such host")
 
 func (s *server) RoundTrip(req *http.Request) (*http.Response, error) {
+	// A real transport sends no request after the end of the context.
+	if err := req.Context().Err(); err != nil {
+		return nil, err
+	}
 	var body []byte
 	if req.Body != nil {
 		body, _ = io.ReadAll(req.Body)
 	}
 	path := req.URL.Path
-	if s.hangNext.CompareAndSwap(true, false) {
+	if s.hangAll.Load() || s.hangNext.CompareAndSwap(true, false) {
 		<-req.Context().Done()
 		return nil, req.Context().Err()
 	}
@@ -151,9 +157,11 @@ func userAuth() map[string]any {
 
 // syntheticToken returns a token in the form of a service account token. All
 // parts are zeros or repeated characters. It belongs to no account.
-func syntheticToken() string {
+func syntheticToken() string { return syntheticTokenFor("beispiel.1password.com") }
+
+func syntheticTokenFor(host string) string {
 	return "ops_" + b64.EncodeToString(marshal(map[string]any{
-		"signInAddress":  "beispiel.1password.com",
+		"signInAddress":  host,
 		"userAuth":       userAuth(),
 		"email":          "beispiel@1passwordserviceaccounts.com",
 		"srpX":           strings.Repeat("0", 63) + "1",

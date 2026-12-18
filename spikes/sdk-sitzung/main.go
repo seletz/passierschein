@@ -20,6 +20,10 @@ func main() {
 		twoClients()
 		return
 	}
+	if len(os.Args) == 3 && os.Args[1] == "accounts" {
+		accounts(os.Args[2])
+		return
+	}
 	if len(os.Args) == 3 {
 		scenario(os.Args[1], os.Args[2] == "new")
 		return
