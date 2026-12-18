@@ -50,7 +50,7 @@ private struct Banner: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline)
-                Text(UIText.environment(facts)).font(.subheadline.bold())
+                Text(UIText.banner(facts)).font(.subheadline.bold())
             }
             Spacer(minLength: 0)
         }
@@ -305,6 +305,7 @@ private struct LifetimeSection: View {
         VStack(alignment: .leading, spacing: 8) {
             if model.facts.lifetimes.isEmpty {
                 Text(model.isCommand ? UIText.approvalOnce : UIText.approvalOnceCredentials).font(.callout.bold())
+                    .accessibilityIdentifier("once")
             } else {
                 SectionHeading(text: UIText.lifetimeLabel)
                 if size.isAccessibilitySize {

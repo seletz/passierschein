@@ -113,6 +113,23 @@ struct ApprovalModelTests {
         }
     }
 
+    /// Without a lifetime the approval is for exactly this command, as for prod.
+    @Test func theBannerNamesAnApprovalForOneCommand() {
+        let once = FakeDaemon().offer(command: true, lifetimes: [], environment: "prod").facts
+        #expect(UIText.banner(once) == "Environment PROD. You approve only this one command.")
+        let grant = FakeDaemon().offer(command: true, environment: "test").facts
+        #expect(UIText.banner(grant) == "Environment TEST")
+    }
+
+    /// The daemon sets the time limit; the app has no own one.
+    @Test(arguments: [120, 300, 7] as [Int64])
+    func theTimeLimitComesFromTheRequest(limit: Int64) {
+        let o = FakeDaemon().offer()
+        let offer = Offer(v: 1, device: o.device, requestId: o.requestId, facts: o.facts, claims: o.claims,
+                          issuedAt: 1000, expiresAt: 1000 + limit, nonce: o.nonce)
+        #expect(ApprovalModel(offer: offer, hash: "", clock: { 0 }) { _, _ in }.secondsLeft == Int(limit))
+    }
+
     // T90, step 4: a command needs each variable.
     @Test func aCommandNeedsEachVariable() async {
         let m = model(command: true, lifetimes: [])

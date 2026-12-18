@@ -12,7 +12,8 @@ final class AccessibilityTests: XCTestCase {
         _ = app.descendants(matching: .any)["hold"].waitForExistence(timeout: 2)
         try app.performAccessibilityAudit { issue in
             if Self.isIntended(issue, in: app) { return true }
-            print("AUDIT \(demo): \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.identifier ?? "-")")
+            print("AUDIT \(demo): \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.identifier ?? "-") "
+                + "| \(issue.element?.frame ?? .zero)")
             return false
         }
     }
@@ -23,17 +24,21 @@ final class AccessibilityTests: XCTestCase {
         switch issue.auditType {
         case .dynamicType:
             // The footer stops to grow, so that the facts keep their room. The
-            // texts of the hold button have no own identifier.
+            // texts of the hold button and of the environment have no own
+            // identifier. The banner has the same words, and there they grow.
             let label = issue.element?.label ?? ""
             return ["deny", "closes", "message", "footer-environment"].contains(id) || label.hasPrefix("Hold to") || label.hasPrefix("Select ")
-                || label.hasPrefix("1 second, then")
+                || label.hasPrefix("1 second, then") || label.hasPrefix("Environment ")
         case .elementDetection:
             // The label of a fact is hidden: VoiceOver reads "World: welt-a"
             // as one element.
             return issue.element == nil
         case .contrast:
             guard let element = issue.element else { return false }
-            return !element.isEnabled || isUnderFooter(element, in: app)
+            // The audit measures the thin edges of the letters: it gives this
+            // grade also to black on white. ThemeTests computes the contrast.
+            if issue.compactDescription == "Contrast nearly passed" { return true }
+            return !element.isEnabled || isUnderFooter(element, in: app) || isUnderStatusBar(element, in: app)
         case .textClipped: return id == "line"  // a field with one line
         default: return false
         }
@@ -51,6 +56,12 @@ final class AccessibilityTests: XCTestCase {
         return !parts.contains(element.identifier) && element.frame.minY < deny.frame.minY && element.frame.maxY > top
     }
 
+    /// The system blurs the card under the status bar when the card scrolls.
+    private static func isUnderStatusBar(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let banner = app.descendants(matching: .any).matching(identifier: "banner").firstMatch
+        return banner.exists && banner.frame.minY < 0 && element.frame.minY < 62
+    }
+
     func testCard() throws {
         continueAfterFailure = true
         try audit("credentials")
@@ -63,7 +74,7 @@ final class AccessibilityTests: XCTestCase {
 
     func testStates() throws {
         continueAfterFailure = true
-        for state in ["enrol", "compare", "idle", "approved", "denied", "gone", "unreachable", "bad-offer", "unavailable",
+        for state in ["enrol", "compare", "idle", "approved", "denied", "decided", "gone", "unreachable", "bad-offer", "unavailable",
                       "incompatible", "removed"] {
             try audit(state)
         }

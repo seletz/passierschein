@@ -32,7 +32,9 @@ shot 04-command-selected -demo command -selected YES -end YES
 shot 05-once -demo once -selected YES -end YES
 shot 06-many -demo many -end YES
 shot 07-refused -demo refused
-for state in enrol compare idle approved denied expired decided unknown unreachable no-connection bad-offer removed; do
+shot 08-deviation -demo deviation
+shot 09-once-top -demo once
+for state in enrol compare idle approved denied expired decided gone unknown unreachable no-connection bad-offer unavailable incompatible removed; do
   shot "10-$state" -demo "$state"
 done
 echo "$out: $(find "$out" -name "$kind-$mode-*.png" | wc -l | tr -d ' ') pictures"

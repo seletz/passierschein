@@ -25,8 +25,8 @@ class AppTestCase: XCTestCase {
         return found
     }
 
-    func enrol(_ stub: Stub) -> XCUIApplication {
-        let app = launch(["-reset", "YES"])
+    func enrol(_ stub: Stub, _ arguments: [String] = []) -> XCUIApplication {
+        let app = launch(["-reset", "YES"] + arguments)
         let line = wait(app, "line")
         line.tap()
         line.typeText(stub.line)
@@ -43,7 +43,7 @@ class AppTestCase: XCTestCase {
         // The environment is the top of the footer, except for dev.
         let strip = element(app, "footer-environment")
         let footer = strip.exists ? strip : element(app, "deny")
-        for _ in 0..<8 where target.frame.maxY > footer.frame.minY - 12 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<40 where target.frame.maxY > footer.frame.minY - 12 { app.swipeUp(velocity: .slow) }
         XCTAssertLessThan(target.frame.maxY, footer.frame.minY, "\(id) is behind the footer")
         return target
     }
@@ -109,58 +109,78 @@ final class ApprovalTests: AppTestCase {
         XCTAssertEqual(try stub.decisions.count, 1)
     }
 
-    // T90.
-    func testTheCardShowsTheWholeCommand() throws {
-        let stub = try Stub("command")
-        let app = enrol(stub)
+    // T90, steps 2 to 4, for test and prod, at the default and at the largest
+    // text size.
+    func testTheCardShowsTheWholeCommandForTest() throws { try wholeCommand("test") }
+    func testTheCardShowsTheWholeCommandForProd() throws { try wholeCommand("prod") }
+    func testTheLargestTextShowsTheWholeCommandForTest() throws { try wholeCommand("test", Self.largestText) }
+    func testTheLargestTextShowsTheWholeCommandForProd() throws { try wholeCommand("prod", Self.largestText) }
+
+    private static let largestText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+    private func wholeCommand(_ environment: String, _ arguments: [String] = []) throws {
+        let prod = environment == "prod"
+        let stub = try Stub(prod ? "prod" : "command")
+        let app = enrol(stub, arguments)
         wait(app, "verified")
+        XCTAssertTrue(element(app, "banner").label.contains("Environment \(environment.uppercased())"))
+        XCTAssertEqual(element(app, "banner").label.contains("You approve only this one command."), prod)
+        XCTAssertEqual(element(app, "verified").label, "Verified by the daemon")
         XCTAssertEqual(element(app, "fact-World").label, "World: welt-a")
         XCTAssertEqual(element(app, "fact-VM").label, "VM: vm-beispiel-1")
-        XCTAssertEqual(element(app, "fact-Project").label, "Project: beispielprojekt")
         XCTAssertEqual(element(app, "fact-Node ID").label, "Node ID: nBEISPIEL1")
-        XCTAssertEqual(element(app, "footer-environment").label, "Environment TEST")
+        XCTAssertEqual(element(app, "fact-Project").label, "Project: beispielprojekt")
         XCTAssertEqual(element(app, "command-Program").label, "Program: /usr/bin/psql")
-        XCTAssertEqual(element(app, "argument-2").label, "Argument 2: datenbank-test.beispiel.internal")
+        XCTAssertEqual(element(app, "argument-2").label, "Argument 2: datenbank-\(environment).beispiel.internal")
         XCTAssertEqual(element(app, "argument-5").label, "Argument 5: $'select a.nummer, a.status, k.bezeichnung from "
             + "auftrag a join kategorie k on k.id = a.kategorie_id\\nwhere a.status = \\'offen\\' and a.angelegt > now() - "
             + "interval \\'30 days\\' order by a.angelegt desc limit 100'")
         XCTAssertFalse(element(app, "argument-6").exists)
         XCTAssertEqual(element(app, "command-Directory").label, "Directory: /home/beispiel/develop/beispielprojekt")
-        XCTAssertEqual(element(app, "fact-Task").label, "Not verified. Task: Count the open orders in test")
+        XCTAssertEqual(element(app, "fact-Task").label, "Not verified. Task: Count the open orders in \(environment)")
         // Verified facts are above the claims, and both are on the same page.
         XCTAssertLessThan(element(app, "fact-Session ID").frame.maxY, element(app, "command-Program").frame.minY)
         XCTAssertLessThan(element(app, "command-Directory").frame.maxY, element(app, "claims").frame.minY)
         XCTAssertLessThan(element(app, "claims").frame.maxY, element(app, "credential-c1").frame.minY)
+        XCTAssertEqual(element(app, "lifetime").exists, !prod, "prod has no lifetime to select")
+        XCTAssertEqual(element(app, "once").exists, prod)
+        if prod { XCTAssertEqual(element(app, "once").label, "Only this command, one time") }
+        // For the open question of the small screen (gap G79).
+        let top = element(app, "banner").frame.minY
+        let room = element(app, "footer-environment").frame.minY - top
+        let length = element(app, "credential-c2").frame.maxY - top
+        print(String(format: "MEASURE %@%@: card %.0f pt, room %.0f pt, %.1f screens", environment,
+                     arguments.isEmpty ? "" : " largest text", length, room, length / room))
 
         XCTAssertEqual(element(app, "count").label, "0 of 2 selected")
         show(app, "credential-c1").tap()
         XCTAssertEqual(element(app, "count").label, "1 of 2 selected")
+        // The banner can be out of view; the environment is next to the button.
+        let strip = element(app, "footer-environment")
+        XCTAssertEqual(strip.label, "Environment \(environment.uppercased())")
+        XCTAssertTrue(strip.isHittable)
+        XCTAssertLessThanOrEqual(strip.frame.maxY, element(app, "hold").frame.minY)
         Thread.sleep(forTimeInterval: 2)
         element(app, "hold").press(forDuration: 1.5)
         try assertNothingSent(stub, "a command without each variable was approved")
         show(app, "credential-c2").tap()
         element(app, "hold").press(forDuration: 1.5)
         wait(app, "approved")
-        XCTAssertEqual(try stub.decisions.first?.scope, ["c1", "c2"])
+        let sent = try XCTUnwrap(try stub.decisions.first)
+        XCTAssertEqual(sent.scope, ["c1", "c2"])
+        XCTAssertEqual(sent.lifetime_seconds ?? 0, prod ? 0 : 1800)
     }
 
-    /// A device approves each environment. The environment stays visible next to
-    /// the button when the banner is out of view. The hold waits longer than 16
-    /// nonces live (32 s), so the app must sign a newer answer.
-    func testProdStaysVisibleAndALongLookIsNoProblem() throws {
-        let stub = try Stub("prod")
+    /// The human looks longer than 16 nonces live (32 s), so the app must sign
+    /// a newer answer.
+    func testALongLookIsNoProblem() throws {
+        let stub = try Stub("credentials")
         let app = enrol(stub)
-        show(app, "credential-c6").tap()
-        let strip = wait(app, "footer-environment")
-        XCTAssertEqual(strip.label, "Environment PROD")
-        XCTAssertTrue(strip.isHittable)
-        XCTAssertLessThanOrEqual(strip.frame.maxY, element(app, "hold").frame.minY)
-        XCTAssertTrue(element(app, "credential-c6").label.contains("environment PROD"))
+        show(app, "credential-c1").tap()
         Thread.sleep(forTimeInterval: 36)
         element(app, "hold").press(forDuration: 1.5)
         wait(app, "approved")
         XCTAssertEqual(try stub.decisions.map(\.decision), ["approve"])
-        XCTAssertEqual(try stub.decisions.first?.scope, ["c6"])
     }
 
     func testADeviationShowsTheActiveGrant() throws {

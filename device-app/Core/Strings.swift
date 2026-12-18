@@ -11,6 +11,11 @@ enum UIText {
     static let bannerCommand = "Run a command with credentials"
     static let bannerDeviation = "Deviation from active grant"
     static func environment(_ facts: Facts) -> String { "Environment \(environments(facts))" }
+    /// As on the Mac: for prod the human approves one run of one command.
+    static func banner(_ facts: Facts) -> String {
+        let once = facts.command != nil && facts.lifetimes.isEmpty
+        return once ? "\(environment(facts)). You approve only this one command." : environment(facts)
+    }
     private static func environments(_ facts: Facts) -> String {
         facts.environments.map(environmentBadge).joined(separator: ", ")
     }
@@ -146,7 +151,7 @@ enum UIText {
     static let expiredTitle = "Expired"
     static let expiredText = "The request expired. Nothing was approved on this device."
     static let decidedTitle = "Already decided"
-    static let decidedText = "The request ended, for example at the Mac. This device sent no decision."
+    static let decidedText = "The request was decided before, for example at the Mac. The decision of this device does not count."
     static let goneTitle = "No longer waits"
     static let goneText = "The request expired or was decided at the Mac. This device sent no decision."
     static let unavailableTitle = "The daemon cannot answer"

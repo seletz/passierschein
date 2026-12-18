@@ -141,7 +141,7 @@ func start(name, port, url, control string) (*scenario, string, error) {
 	case "deviation":
 		s.requests = []stub.Request{stub.Samples()["deviation"]}
 	case "prod":
-		s.requests = []stub.Request{prodCredentials()}
+		s.requests = []stub.Request{prodCommand()}
 	case "idle":
 	default:
 		return nil, "", fmt.Errorf("unknown scenario %q", name)
@@ -216,19 +216,20 @@ func (s *scenario) log(e event) {
 	s.events = append(s.events, e)
 }
 
-// prodCredentials has so many entries that the human scrolls on an iPhone.
-func prodCredentials() stub.Request {
-	r := stub.Samples()["credentials"]
+// prodCommand follows the rules for prod (D136): only a command, exactly this
+// one, and no lifetime to select.
+func prodCommand() stub.Request {
+	r := longCommand()
 	r.ID = "req-prod"
 	r.Facts.Environment = "prod"
-	r.Facts.Lifetimes = []int64{900, 300}
-	r.Facts.Credentials = nil
-	for i, title := range []string{"datenbank-prod", "objektspeicher-prod", "warteschlange-prod", "suche-prod", "cache-prod", "protokoll-prod"} {
-		r.Facts.Credentials = append(r.Facts.Credentials,
-			stub.Credential{ID: fmt.Sprintf("c%d", i+1), Vault: "beispiel.app.k8s-prod", Title: title, Field: "password", Environment: "prod"})
+	r.Facts.Lifetimes = nil
+	for i := range r.Facts.Credentials {
+		c := &r.Facts.Credentials[i]
+		c.Vault, c.Title, c.Environment = "beispiel.app.k8s-prod", "datenbank-prod", "prod"
 	}
-	r.Claims.Task = "Check the state of the services"
-	r.Claims.Reason = "The check needs the login of each service."
+	r.Facts.Command.Args[1] = "datenbank-prod.beispiel.internal"
+	r.Facts.Command.Binding = "command"
+	r.Claims.Task = "Count the open orders in prod"
 	return r
 }
 
