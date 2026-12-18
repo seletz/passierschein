@@ -113,8 +113,12 @@ Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wi
 - Für eine Freigabe nimmt sie die neueste Antwort, die mindestens 1,5 s alt ist. Hash und Einmalwert stammen aus derselben Antwort.
 - Ändern sich Fakten, Angaben oder Frist, baut die App die Karte neu. Auswahl und Halten beginnen von vorn.
 - Nach `204` zeigt die App „No longer waits“. „Already decided“ und „Expired“ zeigt sie nach dem passenden Code auf eine Entscheidung. „Expired“ zeigt sie auch, wenn ihre eigene Uhr die Frist erreicht.
-- In der letzten Sekunde vor der Frist sind `issued_at` und `expires_at` gleich. Die App behandelt die Anfrage dann als abgelaufen.
-- `rejected` nennt keinen Grund. Scheitert schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung; ein bestätigtes Gerät gilt als entfernt.
+- Sind `issued_at` und `expires_at` gleich, gilt die Anfrage als abgelaufen. Das sendet nur ein Daemon ohne die Korrektur aus Pull Request 227.
+- Der bestehende Grant kann vor der Anfrage enden. Das ist kein Fehler.
+- `project`, `environment` und `session_id` dürfen nicht leer sein. Fehlt ein Pflichtfeld, zeigt die App keine Fakten.
+- Bei einem gemischten Bündel ist `facts.environment` die strengste Umgebung. Die App nennt jede Umgebung, die strengste zuerst.
+- `rejected` nennt keinen Grund. Verweigert der Daemon schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung. Ein bestätigtes Gerät zeigt „This device is not accepted“ und nennt die Entfernung als wahrscheinlichen Grund.
+- Gibt der Daemon eine Zufallszahl, lehnt er aber zwei signierte Abrufe ab, zeigt die App „The signature is not accepted“. Beide Antworten sind nicht signiert. Die App löscht deshalb nichts.
 - Bei der Aufnahme ergeben ein falscher Code und ein geschlossenes Fenster dieselbe Antwort `rejected`. Die App nennt deshalb alle möglichen Gründe in einem Satz.
 - Nach `rejected` beendet der Daemon die Verbindung. Die App öffnet für die nächste Nachricht eine neue.
 - Ein unbekanntes Feld der Anfrage ist ein Fehler. Die App zeigt dann keine Fakten.

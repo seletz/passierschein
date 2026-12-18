@@ -60,6 +60,7 @@ struct StatePage: View {
                 primary(UIText.forget, "forget") { askForget = true }
             } else {
                 primary(UIText.tryAgain, "retry") { retry() }
+                if trouble == .notAccepted { forgetButton }
             }
         }
     }
@@ -98,6 +99,9 @@ struct StatePage: View {
         case .incompatible:
             return Content(id: "incompatible", icon: "arrow.triangle.2.circlepath", title: UIText.incompatibleTitle,
                            text: UIText.incompatibleText, color: Theme.failure)
+        case .notAccepted:
+            return Content(id: "not-accepted", icon: "signature", title: UIText.notAcceptedTitle, text: UIText.notAcceptedText,
+                           color: Theme.failure)
         case .removed:
             return Content(id: "removed", icon: "iphone.slash", title: UIText.removedTitle, text: UIText.removedText,
                            color: Theme.failure)

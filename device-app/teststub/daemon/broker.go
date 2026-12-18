@@ -27,7 +27,7 @@ type Credential struct {
 	Vault       string `json:"vault"`
 	Title       string `json:"title"`
 	Field       string `json:"field"`
-	Environment string `json:"environment,omitempty"`
+	Environment string `json:"environment"`
 	// Variables get the value. Only a command has them.
 	Variables []string `json:"variables,omitempty"`
 	// Deviation is new_item, new_vault or empty.
@@ -37,7 +37,7 @@ type Credential struct {
 // Command is the command of a run_with_credentials request (D65).
 type Command struct {
 	Program   string   `json:"program"`
-	Args      []string `json:"args,omitempty"`
+	Args      []string `json:"args"`
 	Directory string   `json:"directory"`
 	Binding   string   `json:"binding"` // none, program or command (D63)
 }
@@ -64,7 +64,7 @@ type Facts struct {
 	Command     *Command     `json:"command,omitempty"`
 	// Lifetimes are the permitted lifetimes in seconds, longest first (D63).
 	// Empty means: one delivery, no grant.
-	Lifetimes     []int64 `json:"lifetimes,omitempty"`
+	Lifetimes     []int64 `json:"lifetimes"`
 	ExistingGrant *Grant  `json:"existing_grant,omitempty"`
 }
 
@@ -277,7 +277,9 @@ func (b *Broker) Pending(deviceFP string, s Signed) (Signed, error) {
 		return Signed{}, ErrChallenge
 	}
 	for _, r := range b.requests {
-		if r.Decision == "" && now.Before(r.Deadline) {
+		// In the second of the deadline nothing waits, so issued_at is always
+		// before expires_at.
+		if r.Decision == "" && now.Unix() < r.Deadline.Unix() {
 			return b.offer(r, deviceFP)
 		}
 	}
@@ -292,6 +294,13 @@ func (b *Broker) offer(r *Request, deviceFP string) (Signed, error) {
 	now := b.now()
 	o := Offer{Version: 1, DeviceKey: deviceFP, RequestID: r.ID, Facts: r.Facts, Claims: r.Claims,
 		IssuedAt: now.Unix(), ExpiresAt: r.Deadline.Unix(), Nonce: nonce}
+	// Both are lists in each message, never null.
+	o.Facts.Lifetimes = append([]int64{}, o.Facts.Lifetimes...)
+	if c := o.Facts.Command; c != nil {
+		full := *c
+		full.Args = append([]string{}, c.Args...)
+		o.Facts.Command = &full
+	}
 	s, err := SignWith(b.key, OfferDomain, o)
 	if err != nil {
 		return Signed{}, err
@@ -355,7 +364,7 @@ func (b *Broker) Decide(id, deviceFP string, s Signed) (Request, error) {
 	if r.Decision != "" {
 		return Request{}, ErrDecided
 	}
-	if now.Unix() >= o.ExpiresAt {
+	if !now.Before(r.Deadline) { // not the rounded time of the offer
 		return Request{}, ErrExpired
 	}
 	if got.Decision == DecisionApprove && now.Sub(o.issued) < b.MinDelay {

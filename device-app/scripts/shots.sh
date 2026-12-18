@@ -34,7 +34,7 @@ shot 06-many -demo many -end YES
 shot 07-refused -demo refused
 shot 08-deviation -demo deviation
 shot 09-once-top -demo once
-for state in enrol compare idle approved denied expired decided gone unknown unreachable no-connection bad-offer unavailable incompatible removed; do
+for state in enrol compare idle approved denied expired decided gone unknown unreachable no-connection bad-offer unavailable incompatible removed not-accepted; do
   shot "10-$state" -demo "$state"
 done
 echo "$out: $(find "$out" -name "$kind-$mode-*.png" | wc -l | tr -d ' ') pictures"

@@ -76,7 +76,7 @@ final class AccessibilityTests: XCTestCase {
     /// than its touch area, so this test measures the button.
     func testEachButtonIsLargeEnough() {
         continueAfterFailure = true
-        for state in ["idle", "compare", "approved", "removed", "many"] {
+        for state in ["idle", "compare", "approved", "removed", "not-accepted", "many"] {
             let app = XCUIApplication()
             app.launchArguments = ["-demo", state]
             app.launch()
@@ -92,7 +92,7 @@ final class AccessibilityTests: XCTestCase {
     func testStates() throws {
         continueAfterFailure = true
         for state in ["enrol", "compare", "idle", "approved", "denied", "decided", "gone", "unreachable", "bad-offer", "unavailable",
-                      "incompatible", "removed"] {
+                      "incompatible", "removed", "not-accepted"] {
             try audit(state)
         }
     }

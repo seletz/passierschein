@@ -83,19 +83,57 @@ struct WireTests {
         }
     }
 
-    /// The daemon leaves out an empty field. A null holds nothing either.
-    @Test func anEmptyListCanBeMissing() throws {
+    /// The table of the fields on the page of the protocol. A missing field or
+    /// null is no valid request, except for the optional ones.
+    @Test func eachRequiredFieldIsNecessary() throws {
         let offer = FakeDaemon().offer(command: true, lifetimes: [])
-        for empty in [nil, NSNull()] as [Any?] {
-            var object = try #require(JSONSerialization.jsonObject(with: Wire.encode(offer)) as? [String: Any])
-            var facts = try #require(object["facts"] as? [String: Any])
-            var command = try #require(facts["command"] as? [String: Any])
-            facts["lifetimes"] = empty
-            command["args"] = empty
-            facts["command"] = command
-            object["facts"] = facts
-            #expect(try Wire.decodeStrict(Offer.self, JSONSerialization.data(withJSONObject: object)) == offer)
+        let data = try Wire.encode(offer)
+        #expect(try Wire.decodeStrict(Offer.self, data) == offer, "an empty list is valid")
+        let required: [(path: [String], names: [String])] = [
+            (["facts"], ["project", "environment", "session_id", "credentials", "lifetimes", "world", "vm_name"]),
+            (["facts", "credentials"], ["id", "vault", "title", "field", "environment"]),
+            (["facts", "command"], ["program", "args", "directory", "binding"]),
+            (["claims"], ["session_name", "agent", "task", "reason"]),
+        ]
+        for (path, names) in required {
+            for name in names {
+                for empty in [nil, NSNull()] as [Any?] {
+                    let object = Self.change(try JSONSerialization.jsonObject(with: data), path[...], name, empty)
+                    let changed = try JSONSerialization.data(withJSONObject: object)
+                    #expect(throws: (any Error).self, "\(path) \(name)") { try Wire.decodeStrict(Offer.self, changed) }
+                }
+            }
         }
+    }
+
+    private static func change(_ value: Any, _ path: ArraySlice<String>, _ name: String, _ new: Any?) -> Any {
+        if let list = value as? [Any] { return list.map { change($0, path, name, new) } }
+        guard var object = value as? [String: Any] else { return value }
+        if let key = path.first {
+            object[key] = object[key].map { change($0, path.dropFirst(), name, new) }
+        } else {
+            object[name] = new
+        }
+        return object
+    }
+
+    /// The daemon never sends these empty. The card would have a gap there.
+    @Test func anEmptyNameIsNoValidRequest() throws {
+        let daemon = FakeDaemon()
+        let good = daemon.offer()
+        #expect(good.isValid(for: good.device))
+        for name in ["project", "environment", "session_id"] {
+            let object = Self.change(try JSONSerialization.jsonObject(with: Wire.encode(good)), ["facts"], name, "")
+            let offer = try Wire.decodeStrict(Offer.self, JSONSerialization.data(withJSONObject: object))
+            #expect(!offer.isValid(for: offer.device), "\(name)")
+        }
+    }
+
+    /// The grant can end while the request waits.
+    @Test func aGrantThatEndedIsNoReasonToRefuse() {
+        let offer = FakeDaemon().offer(grant: ExistingGrant(itemCount: 1, vaults: ["beispiel.app.k8s-dev"], expiresAt: 900))
+        #expect(offer.facts.existingGrant!.expiresAt < offer.issuedAt)
+        #expect(offer.isValid(for: offer.device))
     }
 
     @Test(arguments: ["rejected", "invalid_request", "not_found", "decided", "expired", "unavailable"])

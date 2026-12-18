@@ -71,7 +71,10 @@ final class Session {
         case noConnection
         case macUnreachable
         case badOffer
+        /// The daemon does not accept this device, mostly because it was removed.
         case removed
+        /// The daemon knows the device, but it refuses the signature.
+        case notAccepted
         /// The daemon answers, but it cannot do its work now.
         case unavailable
         /// The daemon does not know the message of this app.
@@ -262,6 +265,7 @@ final class Session {
                 phase = enrolment.confirmed ? .trouble(.removed) : .waitingForMac
             case ClientError.refused(.unavailable): phase = .trouble(.unavailable)
             case ClientError.refused(.notFound), ClientError.refused(.invalidRequest): phase = .trouble(.incompatible)
+            case ClientError.notAccepted: phase = .trouble(.notAccepted)
             case ClientError.badOffer: phase = .trouble(.badOffer)
             case is OpenFailed:
                 drop()

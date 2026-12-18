@@ -21,7 +21,7 @@ enum TestSwitches {
 
     static let demoNames = ["enrol", "compare", "connecting", "idle", "credentials", "many", "command", "once", "refused",
                             "deviation", "approved", "denied", "expired", "decided", "gone", "unknown", "unreachable",
-                            "no-connection", "bad-offer", "unavailable", "incompatible", "removed"]
+                            "no-connection", "bad-offer", "unavailable", "incompatible", "removed", "not-accepted"]
 
     private static func demo(_ name: String) -> Session? {
         switch name {
@@ -49,6 +49,7 @@ enum TestSwitches {
         case "unreachable": return Session(showing: .trouble(.macUnreachable))
         case "no-connection": return Session(showing: .trouble(.noConnection))
         case "bad-offer": return Session(showing: .trouble(.badOffer))
+        case "not-accepted": return Session(showing: .trouble(.notAccepted))
         case "removed": return Session(showing: .trouble(.removed))
         default: return nil
         }

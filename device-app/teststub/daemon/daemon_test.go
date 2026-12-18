@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -276,4 +277,48 @@ func TestARejectionEndsTheConnection(t *testing.T) {
 			t.Errorf("%s %s: the connection ends = %v, want %v", c.path, c.body, resp.Close, c.ends)
 		}
 	}
+}
+
+// An offer always has a rest of time: issued_at is before expires_at. In the
+// second of the deadline nothing waits, but a decision for an earlier fetch
+// counts until the exact deadline.
+func TestTheSecondOfTheDeadline(t *testing.T) {
+	p := newPhone(t)
+	p.decide(p.plain, RejectDomain, DecisionReject, p.pending(p.fetch(), ""), "")
+	p.now = p.now.Add(500 * time.Millisecond)
+	p.b.AddRequest(Request{ID: "req-edge", Facts: Samples()["credentials"].Facts}, 2*time.Second)
+	early := p.pending(p.fetch(), "")
+	late := p.pending(p.fetch(), "")
+	p.now = p.now.Add(1500 * time.Millisecond) // 0.5 s before the deadline
+	p.pending(p.fetch(), "204 ")
+	p.decide(p.plain, RejectDomain, DecisionReject, early, "")
+
+	p.b.AddRequest(Request{ID: "req-end", Facts: Samples()["credentials"].Facts}, time.Second)
+	end := p.pending(p.fetch(), "")
+	p.now = p.now.Add(time.Second)
+	p.decide(p.plain, RejectDomain, DecisionReject, end, "409 expired")
+	p.decide(p.plain, RejectDomain, DecisionReject, late, "409 decided")
+}
+
+// lifetimes and args are lists in each request, never null and never missing.
+func TestEmptyListsAreInTheOffer(t *testing.T) {
+	p := newPhone(t)
+	p.decide(p.plain, RejectDomain, DecisionReject, p.pending(p.fetch(), ""), "")
+	f := Samples()["command"].Facts
+	f.Lifetimes, f.Command = nil, &Command{Program: "/usr/bin/env", Directory: "/", Binding: "command"}
+	p.b.AddRequest(Request{ID: "req-once", Facts: f}, time.Minute)
+	got := string(p.pending(p.fetch(), "").Payload)
+	for _, want := range []string{`"lifetimes":[]`, `"args":[]`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %s in %s", want, got)
+		}
+	}
+}
+
+// After "rejected" the app asks for a challenge: the daemon gives one only to
+// a confirmed device.
+func TestAChallengeTellsIfTheDeviceIsKnown(t *testing.T) {
+	p := newPhone(t)
+	p.pending(p.sign(p.key, FetchDomain, map[string]any{"v": 1}), "403 rejected")
+	p.post("/v1/challenge", struct{}{}, "", nil)
 }

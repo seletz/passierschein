@@ -239,7 +239,7 @@ private struct CheckRow: View {
 
     private var id: String { credential.id }
     private var spoken: String {
-        [title, detail, credential.environment.map { "environment \(UIText.environmentBadge($0))" },
+        [title, detail, "environment \(UIText.environmentBadge(credential.environment))",
          credential.deviation.map(UIText.deviation)].compactMap { $0 }.joined(separator: ", ")
     }
 
@@ -248,14 +248,10 @@ private struct CheckRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 ExactText(text: title, weight: .bold)
                 ExactText(text: detail, style: .footnote, color: Theme.secondary)
-                if credential.environment != nil || credential.deviation != nil {
-                    HStack(spacing: 6) {
-                        if let name = credential.environment {
-                            Badge(text: UIText.environmentBadge(name), color: Theme.environment(name))
-                        }
-                        if let kind = credential.deviation {
-                            Badge(text: UIText.deviation(kind), color: Theme.environment("test"))
-                        }
+                HStack(spacing: 6) {
+                    Badge(text: UIText.environmentBadge(credential.environment), color: Theme.environment(credential.environment))
+                    if let kind = credential.deviation {
+                        Badge(text: UIText.deviation(kind), color: Theme.environment("test"))
                     }
                 }
             }

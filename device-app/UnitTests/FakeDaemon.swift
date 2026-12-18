@@ -106,17 +106,18 @@ final class FakeDaemon: @unchecked Sendable {
 
     func offer(id: String = "req-1", device: String? = nil, command: Bool = false, seconds: Int64 = 120,
                nonce: String = "n-1", credentials: Int = 2, lifetimes: [Int64] = [14400, 7200, 900],
-               environment: String = "dev", world: String = "welt-a", mixed: String? = nil) -> Offer {
+               environment: String = "dev", world: String = "welt-a", mixed: String? = nil,
+               grant: ExistingGrant? = nil) -> Offer {
         Offer(v: 1, device: device ?? self.device, requestId: id,
               facts: Facts(world: world, vmName: "vm-beispiel-1", nodeId: nil, tags: nil, process: nil, cwd: nil,
                            project: "beispielprojekt", environment: environment, sessionId: "s-1",
                            credentials: (1...credentials).map {
                                Credential(id: "c\($0)", account: nil, vault: "beispiel.app.k8s-dev", title: "datenbank-dev",
-                                          field: "field-\($0)", environment: $0 == 1 ? mixed : nil,
+                                          field: "field-\($0)", environment: $0 == 1 ? mixed ?? environment : environment,
                                           variables: command ? ["VAR_\($0)"] : nil, deviation: nil)
                            },
                            command: command ? Command(program: "/usr/bin/psql", args: [], directory: "/", binding: "command") : nil,
-                           lifetimes: lifetimes, existingGrant: nil),
+                           lifetimes: lifetimes, existingGrant: grant),
               claims: Claims(sessionName: "beispiel", agent: "coding-agent", task: "t", reason: "r"),
               issuedAt: 1000, expiresAt: 1000 + seconds, nonce: nonce)
     }

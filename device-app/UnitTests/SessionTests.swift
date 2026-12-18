@@ -333,6 +333,31 @@ struct SessionTests {
         #expect(name(s) == "idle")
     }
 
+    /// The daemon gives a random value, so it still knows the device. It only
+    /// refuses the signature.
+    @Test func aRefusedSignatureIsNoRemovedDevice() async throws {
+        let s = try await enrolled()
+        await s.step()
+        daemon.answer = { $0.hasSuffix("/pending") ? FakeDaemon.refusal("rejected") : nil }
+        await s.step()
+        #expect(name(s) == "trouble notAccepted")
+        #expect(store.load() != nil)
+        daemon.answer = nil
+        await s.step()
+        #expect(name(s) == "idle", "the app asks again")
+    }
+
+    /// A removed device asks one time, not two times.
+    @Test func aRefusedChallengeIsNotRepeated() async throws {
+        let s = try await enrolled()
+        await s.step()
+        let before = daemon.bodies.count
+        daemon.answer = { _ in FakeDaemon.refusal("rejected") }
+        await s.step()
+        #expect(daemon.bodies.count == before + 1)
+        #expect(name(s) == "trouble removed")
+    }
+
     @Test(arguments: [("unavailable", 503, "trouble unavailable"), ("not_found", 404, "trouble incompatible"),
                       ("invalid_request", 400, "trouble incompatible")])
     func aDaemonThatCannotAnswer(code: String, status: Int, trouble: String) async throws {

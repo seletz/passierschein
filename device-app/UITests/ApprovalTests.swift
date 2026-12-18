@@ -56,7 +56,7 @@ class AppTestCase: XCTestCase {
     /// Waits for one of the pages. Returns each page on the way, so that a
     /// failure on a slow runner tells what the app did.
     func pages(_ app: XCUIApplication, until ends: [String], _ seconds: TimeInterval) -> [String] {
-        let known = ends + ["hold", "connecting", "idle", "unreachable", "no-connection", "removed", "unavailable", "incompatible",
+        let known = ends + ["hold", "connecting", "idle", "unreachable", "no-connection", "removed", "not-accepted", "unavailable", "incompatible",
                             "bad-offer", "compare", "enrol-page", "decided", "unknown"]
         let page = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", known))
         let limit = Date(timeIntervalSinceNow: seconds)

@@ -55,8 +55,7 @@ struct Credential: Codable, Identifiable, Sendable, Hashable {
     let id: String
     /// The 1Password account of the vault, or nil (as on the Mac).
     let account: String?
-    let vault, title, field: String
-    let environment: String?
+    let vault, title, field, environment: String
     /// The variables that get the value. Only a command has them.
     let variables: [String]?
     let deviation: Deviation?
@@ -96,18 +95,12 @@ struct Facts: Codable, Sendable, Equatable {
     let lifetimes: [Int64]
     let existingGrant: ExistingGrant?
 
-    /// Each environment of the request, the most critical one first. The
-    /// credentials can name others than the request as a whole.
+    /// Each environment of the request, the strictest one first. `environment`
+    /// is the strictest one, and its rules are valid for the whole request.
     var environments: [String] {
         func rank(_ name: String) -> Int { name == "dev" ? 2 : name == "test" ? 1 : 0 }
-        return Set([environment] + credentials.compactMap(\.environment)).sorted { (rank($0), $0) < (rank($1), $1) }
+        return Set([environment] + credentials.map(\.environment)).sorted { (rank($0), $0) < (rank($1), $1) }
     }
-}
-
-/// The daemon leaves out an empty list.
-extension KeyedDecodingContainer {
-    func decode(_ type: [Int64].Type, forKey key: Key) throws -> [Int64] { try decodeIfPresent(type, forKey: key) ?? [] }
-    func decode(_ type: [String].Type, forKey key: Key) throws -> [String] { try decodeIfPresent(type, forKey: key) ?? [] }
 }
 
 /// What the agent says. Nobody checked it.
@@ -220,8 +213,7 @@ enum Wire {
             guard let known = known as? [Any], known.count == got.count else { return false }
             return zip(known, got).allSatisfy(covers)
         }
-        // An empty list can come as null. It holds nothing to show.
-        return got is NSNull || (known as? NSObject) == (got as? NSObject)
+        return (known as? NSObject) == (got as? NSObject)
     }
 
     static func hex(_ bytes: some Sequence<UInt8>) -> String {
