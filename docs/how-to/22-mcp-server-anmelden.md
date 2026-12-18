@@ -94,6 +94,29 @@ A38_SESSION_NAME=beispiel-koordinator claude
 Mit `${A38_SESSION_NAME:-}` ist der Name ohne Variable leer.
 Dann hat die Sitzung keinen Namen.
 
+## Anmelden in einer VM
+
+In einer VM verbindet sich `a38 mcp` über das Tailnet mit dem Daemon ({{ ref("D81") }}).
+Es braucht dort nur die Adresse des Knotens der Welt ({{ ref("D130") }}). Eine Konfigurationsdatei braucht es nicht.
+
+1. Lies auf dem Rechner des Daemons die Adresse mit `a38 world status` ab.
+2. Melde `a38 mcp` in der VM mit Adresse und Port an:
+
+    ```sh
+    claude mcp add --transport stdio a38 \
+      -- a38 mcp --address 100.64.0.1:8438 --session-name beispiel-vm
+    ```
+
+3. Rufe ein Werkzeug auf. Der erste Aufruf endet mit `peer_rejected`, bis der Mensch die VM aufnimmt ([Einer Welt beitreten](32-welt-beitreten.md#vm-aufnehmen)).
+
+| Quelle | Vorrang |
+|---|---|
+| Argument `--address <host:port>` | höher |
+| Umgebungsvariable `A38_ADDRESS` | niedriger |
+
+`--config` wählt den Daemon auf demselben Rechner. Zusammen mit `--address` endet `a38 mcp` mit 2.
+Nutze nur eine Adresse im Tailnet. `a38 mcp` verschlüsselt die Verbindung nicht selbst.
+
 ## Name des Agent-Werkzeugs
 
 `a38 mcp` sendet auch den Namen des MCP-Clients an den Daemon.

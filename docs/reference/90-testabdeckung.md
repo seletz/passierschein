@@ -108,7 +108,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T51") }} | umgesetzt | `config`: `TestParseYAMLRejects`, `TestParseYAMLAccepts` | Merge-Key ({{ ref("D80") }}) |
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T53") }} | umgesetzt | `cmd/a38`: `TestWorldJoin`, `TestWorldJoinRejects`, `TestWorldJoinFromPseudoTerminal`, `TestServeWorld`; `tailnet`: `TestJoin`, `TestJoinFails`, `TestEnvironmentRefused` | Issue 205; Testserver im Testprozess, kein echtes Tailnet ({{ ref("G59") }}) |
-| {{ ref("T54") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`, `TestWorldAdmission`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts`; `tailnet`: `TestPeerNode` | Issue 205; den geteilten Knoten prüft ein Test der Prüffunktion |
+| {{ ref("T54") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`, `TestWorldAdmission`, `TestMCPOverTailnet` (`a38 mcp` in der VM); `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts`; `tailnet`: `TestPeerNode` | Issue 205; den geteilten Knoten prüft ein Test der Prüffunktion |
 | {{ ref("T55") }} | umgesetzt | `cmd/a38`: `TestServeWorldIdentity`; `daemon`: `TestWorldRejectsPeer`, `TestWorldSessionFacts` | Issue 205; zwei Tailnets im Testprozess mit gleicher Knoten-ID |
 | {{ ref("T56") }} | umgesetzt | `daemon`: `TestWorldRejectsAdmin`; `tailnet`: `TestNodeListens` | Issue 205 |
 | {{ ref("T57") }} | umgesetzt | `cmd/a38`: `TestWorldAdmission`, `TestTUIWorlds`; `tui`: `TestWorldsTab`, `TestNoWorldsTab`, `TestAdmitDialog`, `TestAdmitDialogCancel`, `TestUpdateForm`, `TestRemoveForm`, `TestWorldsError`; `config`: `TestEditVMs`, `TestEditVMsRejects`; `daemon`: `TestWaitingVMs` | Issue 205 |

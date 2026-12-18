@@ -43,7 +43,7 @@ Gib den Schlüssel nie als Argument an. Er steht sonst in der Prozessliste und i
 
 ## VM aufnehmen
 
-1. Starte in der VM eine Anfrage. Der Daemon weist sie ab und merkt sich die VM.
+1. Melde `a38 mcp` in der VM an ([Anmelden in einer VM](22-mcp-server-anmelden.md#anmelden-in-einer-vm)) und starte eine Anfrage. Der Daemon weist sie ab und merkt sich die VM.
 2. Zeige die wartenden VMs mit `a38 world vms`.
 3. Vergleiche die Knoten-ID mit der Verwaltung des Tailnets. Den Namen setzt der Knoten selbst.
 4. Nimm die VM auf:
