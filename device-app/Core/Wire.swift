@@ -1,8 +1,8 @@
 // The messages between the app and the daemon, and the checks on their bytes.
 //
-// The names and the domains follow the Go stub of the prototype
-// (spikes/geraete-app). The real daemon part is issue 223; each point where
-// this format is an assumption is in docs/reference/86-geraete-app.md.
+// The daemon sets the format: docs/reference/87-protokoll-des-geraets.md
+// (issue 223). This file is the only one that knows names of fields, paths,
+// domains and codes.
 import CryptoKit
 import Foundation
 
@@ -14,6 +14,34 @@ enum Domain {
     static let fetch = "a38-fetch-v1\n"
     static let enrol = "a38-enrol-v1\n"
 }
+
+enum Path {
+    static let enrol = "v1/enrol"
+    static let challenge = "v1/challenge"
+    static let pending = "v1/pending"
+    static func decision(_ id: String) -> String { "v1/requests/\(id)/decision" }
+}
+
+/// Why the daemon refused a message. `rejected` does not tell the reason: an
+/// unconfirmed device, a removed one and a wrong binding get the same code.
+enum Refusal: Equatable, Sendable {
+    case rejected, enrolmentClosed, invalidRequest, notFound, decided, expired, unavailable, unknown
+
+    init(code: String?) {
+        switch code {
+        case "rejected": self = .rejected
+        case "enrolment_closed": self = .enrolmentClosed
+        case "invalid_request": self = .invalidRequest
+        case "not_found": self = .notFound
+        case "decided": self = .decided
+        case "expired": self = .expired
+        case "unavailable": self = .unavailable
+        default: self = .unknown
+        }
+    }
+}
+
+struct ErrorReply: Codable, Sendable { let error: String }
 
 /// A message with a signature over the domain and the exact bytes of
 /// `payload`. No side encodes a message again: Go and Swift write the same
@@ -29,8 +57,22 @@ struct Credential: Codable, Identifiable, Sendable, Hashable {
     /// The 1Password account of the vault, or nil (as on the Mac).
     let account: String?
     let vault, title, field: String
-    /// The name of the variable. Only a command has it.
-    let variable: String?
+    let environment: String?
+    /// The variables that get the value. Only a command has them.
+    let variables: [String]?
+    let deviation: Deviation?
+}
+
+/// How a credential goes beyond the grant that the session already has.
+enum Deviation: String, Codable, Sendable {
+    case newItem = "new_item"
+    case newVault = "new_vault"
+}
+
+struct ExistingGrant: Codable, Sendable, Equatable {
+    let itemCount: Int
+    let vaults: [String]
+    let expiresAt: Int64
 }
 
 struct Command: Codable, Sendable, Equatable {
@@ -43,11 +85,30 @@ struct Command: Codable, Sendable, Equatable {
 
 /// What the daemon checked itself.
 struct Facts: Codable, Sendable, Equatable {
-    let world, vmName, project, environment, sessionId: String
+    /// An empty `vmName` is a local process. Then `process` and `cwd` name it.
+    let world, vmName: String
+    let nodeId: String?
+    let tags: [String]?
+    let process, cwd: String?
+    let project, environment, sessionId: String
     let credentials: [Credential]
     let command: Command?
     /// The offered lifetimes in seconds, longest first. Empty: one time.
     let lifetimes: [Int64]
+    let existingGrant: ExistingGrant?
+
+    /// Each environment of the request, the most critical one first. The
+    /// credentials can name others than the request as a whole.
+    var environments: [String] {
+        func rank(_ name: String) -> Int { name == "dev" ? 2 : name == "test" ? 1 : 0 }
+        return Set([environment] + credentials.compactMap(\.environment)).sorted { (rank($0), $0) < (rank($1), $1) }
+    }
+}
+
+/// The daemon leaves out an empty list.
+extension KeyedDecodingContainer {
+    func decode(_ type: [Int64].Type, forKey key: Key) throws -> [Int64] { try decodeIfPresent(type, forKey: key) ?? [] }
+    func decode(_ type: [String].Type, forKey key: Key) throws -> [String] { try decodeIfPresent(type, forKey: key) ?? [] }
 }
 
 /// What the agent says. Nobody checked it.
@@ -63,6 +124,12 @@ struct Offer: Codable, Sendable, Equatable {
     let claims: Claims
     let issuedAt, expiresAt: Int64
     let nonce: String
+
+    /// Two answers for one request differ only in `issuedAt` and `nonce`.
+    func showsTheSame(as other: Offer) -> Bool {
+        device == other.device && requestId == other.requestId && facts == other.facts && claims == other.claims
+            && expiresAt == other.expiresAt
+    }
 }
 
 /// The decision, signed by the device for one offer.
@@ -77,29 +144,38 @@ struct Decision: Codable, Sendable, Equatable {
     let nonce, device: String
 }
 
+/// A random value of the daemon. It is valid for one fetch.
+struct Challenge: Codable, Sendable {
+    let challenge: String
+}
+
 struct Fetch: Codable, Sendable {
-    let device: String
-    let time: Int64
+    let v: Int
+    let device, challenge: String
 }
 
 /// The content of the QR code at the Mac. It does not cross the network.
 struct EnrolPayload: Codable, Sendable {
+    let v: Int
     let url, code, fingerprint: String
     /// The one-time key to join the tailnet. With it the app uses its own
     /// node. The app never stores it and never shows it.
     let authKey: String?
-    /// Another control server. Only the test tailnet uses it.
+    /// Another control server. The daemon never sends it; only the test tailnet
+    /// of the simulator uses it.
     let controlUrl: String?
 }
 
 struct EnrolRequest: Codable, Sendable {
-    let name: String
     let key, plainKey, proof: Data
 }
 
 struct EnrolReceipt: Codable, Sendable {
+    let v: Int
     let daemonKey: Data
-    let device, plainKey: String
+    /// The fingerprints of the two keys, and the one of both that the human
+    /// compares.
+    let key, plainKey, device: String
 }
 
 struct DecisionReply: Codable, Sendable {
@@ -145,7 +221,8 @@ enum Wire {
             guard let known = known as? [Any], known.count == got.count else { return false }
             return zip(known, got).allSatisfy(covers)
         }
-        return (known as? NSObject) == (got as? NSObject)
+        // An empty list can come as null. It holds nothing to show.
+        return got is NSNull || (known as? NSObject) == (got as? NSObject)
     }
 
     static func hex(_ bytes: some Sequence<UInt8>) -> String {
@@ -154,6 +231,10 @@ enum Wire {
 
     /// Names a public key in X9.63 form: SHA-256, first 16 bytes.
     static func fingerprint(_ key: Data) -> String { hex(SHA256.hash(data: key).prefix(16)) }
+
+    /// Names a device. It covers both public keys. Each has the fixed length of
+    /// 65 bytes, so their order is clear.
+    static func deviceFingerprint(key: Data, plainKey: Data) -> String { fingerprint(key + plainKey) }
 
     /// The hash of the shown facts: SHA-256 over the signed bytes.
     static func hash(_ payload: Data) -> String { hex(SHA256.hash(data: payload)) }

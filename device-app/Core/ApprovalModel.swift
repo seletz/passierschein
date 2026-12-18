@@ -25,8 +25,11 @@ final class ApprovalModel {
     static let armDelay: TimeInterval = 1.5
     static let holdSeconds: TimeInterval = 1.0
 
+    /// The first answer of the daemon. The later ones show the same.
     let offer: Offer
-    private let hash: String
+    /// The answers that the app can sign, oldest first. Only the last 16 nonces
+    /// stay valid, and the app asks every two seconds.
+    @ObservationIgnored private var answers: [Answer]
     private let clock: () -> TimeInterval
     private let openedAt: TimeInterval
     private let send: Send
@@ -40,16 +43,21 @@ final class ApprovalModel {
     private(set) var holding = false
     private var holdCounts = false
 
+    private struct Answer {
+        let nonce, hash: String
+        let at: TimeInterval
+    }
+
     /// - Parameter clock: seconds of a clock that also runs while the device
     ///   sleeps. The app never compares the clock of the device with the
     ///   clock of the daemon.
     init(offer: Offer, hash: String, message: String? = nil, clock: @escaping () -> TimeInterval, send: @escaping Send) {
         self.offer = offer
-        self.hash = hash
         self.message = message
         self.clock = clock
         self.send = send
         openedAt = clock()
+        answers = [Answer(nonce: offer.nonce, hash: hash, at: openedAt)]
         lifetime = offer.facts.lifetimes.first ?? 0
     }
 
@@ -78,9 +86,22 @@ final class ApprovalModel {
         }
         return order.map { title in
             let group = items[title] ?? []
-            return VaultGroup(title: title, items: group, offersSelectAll: facts.environment == "dev" && group.count > 3)
+            return VaultGroup(title: title, items: group, offersSelectAll: facts.environments == ["dev"] && group.count > 3)
         }
     }
+
+    /// Takes a newer answer for the same request. Returns false if it shows
+    /// something else; then this card is not valid any more.
+    func refresh(_ newer: Offer, hash: String) -> Bool {
+        guard newer.showsTheSame(as: offer) else { return false }
+        answers.append(Answer(nonce: newer.nonce, hash: hash, at: clock()))
+        // The newest one that is old enough replaces each older one.
+        if let ripe = answers.lastIndex(where: isRipe) { answers.removeFirst(ripe) }
+        return true
+    }
+
+    /// The daemon takes an approval only 1.5 s after the fetch of its nonce.
+    private func isRipe(_ answer: Answer) -> Bool { clock() - answer.at >= Self.armDelay }
 
     func tick() { elapsed = clock() - openedAt }
 
@@ -125,23 +146,23 @@ final class ApprovalModel {
     /// Called after the full hold, or after the second step of VoiceOver.
     func approve() async {
         tick()
-        guard canApprove else { return }
+        guard canApprove, let answer = answers.last(where: isRipe) else { return }
         // The order of the request, not of the touches.
-        await decide(.approve, scope: facts.credentials.map(\.id).filter(selected.contains), lifetime: lifetime)
+        await decide(.approve, scope: facts.credentials.map(\.id).filter(selected.contains), lifetime: lifetime, answer)
     }
 
     func deny() async {
         tick()
-        guard canDeny else { return }
-        await decide(.deny, scope: [], lifetime: 0)
+        guard canDeny, let answer = answers.last else { return }
+        await decide(.deny, scope: [], lifetime: 0, answer)
     }
 
-    private func decide(_ kind: Decision.Kind, scope: [String], lifetime: Int64) async {
+    private func decide(_ kind: Decision.Kind, scope: [String], lifetime: Int64, _ answer: Answer) async {
         busy = true
         message = nil
         defer { busy = false }
-        let decision = Decision(v: 1, requestId: offer.requestId, viewHash: hash, decision: kind, scope: scope,
-                                lifetimeSeconds: lifetime, expiresAt: offer.expiresAt, nonce: offer.nonce,
+        let decision = Decision(v: 1, requestId: offer.requestId, viewHash: answer.hash, decision: kind, scope: scope,
+                                lifetimeSeconds: lifetime, expiresAt: offer.expiresAt, nonce: answer.nonce,
                                 device: offer.device)
         do {
             try await send(decision, UIText.authReason(facts, count: scope.count))

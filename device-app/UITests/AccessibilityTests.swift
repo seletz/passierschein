@@ -25,7 +25,7 @@ final class AccessibilityTests: XCTestCase {
             // The footer stops to grow, so that the facts keep their room. The
             // texts of the hold button have no own identifier.
             let label = issue.element?.label ?? ""
-            return ["deny", "closes", "message"].contains(id) || label.hasPrefix("Hold to") || label.hasPrefix("Select ")
+            return ["deny", "closes", "message", "footer-environment"].contains(id) || label.hasPrefix("Hold to") || label.hasPrefix("Select ")
                 || label.hasPrefix("1 second, then")
         case .elementDetection:
             // The label of a fact is hidden: VoiceOver reads "World: welt-a"
@@ -44,9 +44,11 @@ final class AccessibilityTests: XCTestCase {
     private static func isUnderFooter(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let deny = app.descendants(matching: .any).matching(identifier: "deny").firstMatch
         guard deny.exists else { return false }
-        let message = app.descendants(matching: .any).matching(identifier: "message").firstMatch
-        let top = (message.exists ? min(message.frame.minY, deny.frame.minY) : deny.frame.minY) - 12
-        return element.identifier != "message" && element.frame.minY < deny.frame.minY && element.frame.maxY > top
+        let parts = ["message", "footer-environment"]
+        let tops = parts.map { app.descendants(matching: .any).matching(identifier: $0).firstMatch }
+            .filter(\.exists).map(\.frame.minY)
+        let top = (tops + [deny.frame.minY]).min()! - 12
+        return !parts.contains(element.identifier) && element.frame.minY < deny.frame.minY && element.frame.maxY > top
     }
 
     func testCard() throws {
@@ -55,11 +57,14 @@ final class AccessibilityTests: XCTestCase {
         try audit("credentials", ["-selected", "YES"])
         try audit("command", ["-selected", "YES", "-end", "YES"])
         try audit("refused")
+        try audit("deviation")
+        try audit("once", ["-selected", "YES", "-end", "YES"])
     }
 
     func testStates() throws {
         continueAfterFailure = true
-        for state in ["enrol", "compare", "idle", "approved", "denied", "expired", "unreachable", "bad-offer", "removed"] {
+        for state in ["enrol", "compare", "idle", "approved", "denied", "gone", "unreachable", "bad-offer", "unavailable",
+                      "incompatible", "removed"] {
             try audit(state)
         }
     }

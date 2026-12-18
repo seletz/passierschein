@@ -32,7 +32,7 @@ enum PlainUse: Sendable {
 
 extension DeviceKeys {
     /// The fingerprint that the human compares with the Mac.
-    var fingerprint: String { Wire.fingerprint(approvalPublic) }
+    var fingerprint: String { Wire.deviceFingerprint(key: approvalPublic, plainKey: plainPublic) }
 }
 
 /// The address of the daemon and how the app gets there.

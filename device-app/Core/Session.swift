@@ -60,6 +60,8 @@ final class Session {
     enum Ending: Equatable {
         case approved(credentials: Int, lifetime: Int64)
         case denied, expired, decidedElsewhere
+        /// The request does not wait any more. The daemon does not tell why.
+        case gone
         /// The connection ended after the app sent the decision.
         case unknown
     }
@@ -70,6 +72,10 @@ final class Session {
         case macUnreachable
         case badOffer
         case removed
+        /// The daemon answers, but it cannot do its work now.
+        case unavailable
+        /// The daemon does not know the message of this app.
+        case incompatible
     }
 
     private(set) var phase: Phase
@@ -120,12 +126,12 @@ final class Session {
 
     /// - Parameter line: the content of the QR code. It can hold the key to
     ///   join the tailnet, so it goes into no store and no message.
-    func enrol(_ line: String, deviceName: String) async {
+    func enrol(_ line: String) async {
         guard !enrolling else { return }
         enrolling = true
         enrolError = nil
         defer { enrolling = false }
-        guard let payload = try? Wire.decode(EnrolPayload.self, Data(line.utf8)),
+        guard let payload = try? Wire.decode(EnrolPayload.self, Data(line.utf8)), payload.v == 1,
               let url = URL(string: payload.url), ["http", "https"].contains(url.scheme), url.host() != nil,
               let code = Wire.base32(payload.code), code.count == 16
         else {
@@ -143,7 +149,7 @@ final class Session {
             let transport = try makeTransport(route, payload.authKey)
             self.transport = transport
             try await limited(openLimit) { try await transport.open() }
-            let daemonKey = try await DaemonClient.enrol(payload, code: code, name: deviceName, keys: keys, over: transport)
+            let daemonKey = try await DaemonClient.enrol(payload, code: code, keys: keys, over: transport)
             let enrolment = Enrolment(route: route, daemonKey: daemonKey, keys: keys, confirmed: false)
             try store.save(enrolment)
             self.enrolment = enrolment
@@ -241,8 +247,10 @@ final class Session {
         } catch {
             guard asked == epoch, !(error is CancellationError) else { return }
             switch error {
-            case ClientError.refused(.unknownDevice):
+            case ClientError.refused(.rejected):
                 phase = enrolment.confirmed ? .trouble(.removed) : .waitingForMac
+            case ClientError.refused(.unavailable): phase = .trouble(.unavailable)
+            case ClientError.refused(.notFound), ClientError.refused(.invalidRequest): phase = .trouble(.incompatible)
             case ClientError.badOffer: phase = .trouble(.badOffer)
             case is OpenFailed:
                 drop()
@@ -277,12 +285,14 @@ final class Session {
 
     private func show(_ found: (offer: Offer, hash: String)?, _ client: DaemonClient) {
         if case .request(let model) = phase {
+            guard let found, found.offer.requestId == model.offer.requestId else {
+                end(.gone)
+                return
+            }
             // The card stays as it is: a new card would move under the finger.
-            if found?.offer.requestId == model.offer.requestId { return }
-            model.tick()
-            // The clocks of the daemon and of the app differ by the way.
-            end(model.secondsLeft <= 2 ? .expired : .decidedElsewhere)
-            return
+            if model.refresh(found.offer, hash: found.hash) { return }
+            // Other facts: the human reads and holds again.
+            notice = UIText.changed
         }
         guard let found else {
             phase = .idle
@@ -313,14 +323,12 @@ final class Session {
             switch refusal {
             case .expired: end(.expired)
             case .decided: end(.decidedElsewhere)
-            case .unknownDevice:
+            default:
+                // The one-time value is used, and `rejected` has no reason. The
+                // next question brings the request again, or it tells that the
+                // device is removed.
                 epoch += 1
-                phase = .trouble(.removed)
-            case .other(let text):
-                // The one-time value is used. The next question brings the
-                // same request with a new one.
-                epoch += 1
-                notice = UIText.refused(text)
+                notice = UIText.refused
                 phase = .connecting
             }
         } catch {

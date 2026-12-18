@@ -20,8 +20,8 @@ struct Vectors: Decodable {
     /// The receipt of the daemon with the bytes as Go writes them. The file has
     /// only its signature: the secret scan takes the public keys in it for secrets.
     var receipt: Signed {
-        let text = #"{"daemon_key":"\#(daemonPub.base64EncodedString())","device":"\#(device)","#
-            + #""plain_key":"\#(Wire.fingerprint(devicePlainPub))"}"#
+        let text = #"{"v":1,"daemon_key":"\#(daemonPub.base64EncodedString())","key":"\#(Wire.fingerprint(devicePub))","#
+            + #""plain_key":"\#(Wire.fingerprint(devicePlainPub))","device":"\#(device)"}"#
         return Signed(payload: Data(text.utf8), signature: receiptSignature)
     }
 
@@ -37,7 +37,7 @@ struct WireTests {
 
     @Test func fingerprintsMatchTheDaemon() {
         #expect(Wire.fingerprint(vectors.daemonPub) == vectors.daemonFingerprint)
-        #expect(Wire.fingerprint(vectors.devicePub) == vectors.device)
+        #expect(Wire.deviceFingerprint(key: vectors.devicePub, plainKey: vectors.devicePlainPub) == vectors.device)
     }
 
     // T75 (part of the app): the proof over both keys.
@@ -57,6 +57,7 @@ struct WireTests {
             let offer = try Wire.decodeStrict(Offer.self, vector.signed.payload)
             #expect(offer.isValid(for: vectors.device))
             #expect((offer.facts.command != nil) == (vector.name == "command"))
+            #expect((offer.facts.existingGrant != nil) == (vector.name == "deviation"))
             #expect(offer.facts.credentials.count == 2)
         }
     }
@@ -80,6 +81,26 @@ struct WireTests {
             #expect(changed != text)
             #expect(throws: WireError.unknownField) { try Wire.decodeStrict(Offer.self, Data(changed.utf8)) }
         }
+    }
+
+    /// The daemon leaves out an empty field. A null holds nothing either.
+    @Test func anEmptyListCanBeMissing() throws {
+        let offer = FakeDaemon().offer(command: true, lifetimes: [])
+        for empty in [nil, NSNull()] as [Any?] {
+            var object = try #require(JSONSerialization.jsonObject(with: Wire.encode(offer)) as? [String: Any])
+            var facts = try #require(object["facts"] as? [String: Any])
+            var command = try #require(facts["command"] as? [String: Any])
+            facts["lifetimes"] = empty
+            command["args"] = empty
+            facts["command"] = command
+            object["facts"] = facts
+            #expect(try Wire.decodeStrict(Offer.self, JSONSerialization.data(withJSONObject: object)) == offer)
+        }
+    }
+
+    @Test(arguments: ["rejected", "enrolment_closed", "invalid_request", "not_found", "decided", "expired", "unavailable"])
+    func eachCodeHasAMeaning(code: String) {
+        #expect(Refusal(code: code) != .unknown)
     }
 
     @Test func base32RefusesOtherCharacters() {

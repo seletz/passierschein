@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	stub "example.invalid/geraeteapp"
+	stub "example.invalid/deviceapp/teststub/daemon"
 )
 
 var update = flag.Bool("update", false, "write new test vectors")
@@ -39,7 +39,8 @@ type offer struct {
 // the secret scan takes the public keys in the receipt for secrets.
 func (v vectors) receipt(t *testing.T) stub.Signed {
 	t.Helper()
-	p, err := json.Marshal(stub.EnrolReceipt{DaemonKey: v.DaemonPub, DeviceKey: v.Device, PlainKey: stub.Fingerprint(v.DevicePlainPub)})
+	p, err := json.Marshal(stub.EnrolReceipt{Version: 1, DaemonKey: v.DaemonPub,
+		Key: stub.Fingerprint(v.DevicePub), PlainKey: stub.Fingerprint(v.DevicePlainPub), DeviceKey: v.Device})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +63,9 @@ func TestVectors(t *testing.T) {
 	if got := stub.Fingerprint(v.DaemonPub); got != v.DaemonFingerprint {
 		t.Errorf("fingerprint of the daemon = %s, want %s", got, v.DaemonFingerprint)
 	}
+	if got := stub.DeviceFingerprint(v.DevicePub, v.DevicePlainPub); got != v.Device {
+		t.Errorf("fingerprint of the device = %s, want %s", got, v.Device)
+	}
 	proof, err := stub.EnrolProof(v.Code, v.DevicePub, v.DevicePlainPub)
 	if err != nil || !reflect.DeepEqual(proof, v.Proof) {
 		t.Errorf("proof of the code does not match (%v)", err)
@@ -69,8 +73,8 @@ func TestVectors(t *testing.T) {
 	if err := stub.Verify(v.DaemonPub, stub.EnrolDomain, v.receipt(t)); err != nil {
 		t.Errorf("receipt: %v", err)
 	}
-	if len(v.Offers) != 2 {
-		t.Fatalf("%d offers, want 2", len(v.Offers))
+	if len(v.Offers) != 3 {
+		t.Fatalf("%d offers, want 3", len(v.Offers))
 	}
 	for _, o := range v.Offers {
 		if err := stub.Verify(v.DaemonPub, stub.OfferDomain, o.Signed); err != nil {
@@ -96,11 +100,11 @@ func write(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := vectors{DaemonPub: b.PublicKey(), DaemonFingerprint: payload.Fingerprint, DevicePub: pub, DevicePlainPub: plainPub,
-		Device: stub.Fingerprint(pub), Code: payload.Code}
+		Device: stub.DeviceFingerprint(pub, plainPub), Code: payload.Code}
 	if v.Proof, err = stub.EnrolProof(v.Code, pub, plainPub); err != nil {
 		t.Fatal(err)
 	}
-	receipt, err := b.Enrol(stub.EnrolRequest{Name: "geraet-beispiel", Key: pub, PlainKey: plainPub, Proof: v.Proof})
+	receipt, err := b.Enrol(stub.EnrolRequest{Key: pub, PlainKey: plainPub, Proof: v.Proof})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,13 +112,17 @@ func write(t *testing.T) {
 	if err := b.ConfirmDevice(v.Device); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"credentials", "command"} {
+	for _, name := range []string{"credentials", "command", "deviation"} {
 		r := stub.Samples()[name]
 		if name == "command" {
 			r = longCommand()
 		}
 		b.AddRequest(r, 2*time.Minute)
-		fetch, err := stub.SignWith(plain, stub.FetchDomain, stub.Fetch{DeviceKey: v.Device, Time: 1797069600})
+		c, err := b.Challenge(v.Device)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fetch, err := stub.SignWith(plain, stub.FetchDomain, stub.Fetch{Version: 1, DeviceKey: v.Device, Challenge: c.Challenge})
 		if err != nil {
 			t.Fatal(err)
 		}

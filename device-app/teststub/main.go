@@ -1,6 +1,5 @@
 // Command teststub is the daemon for the UI tests of the device app. The
-// checks of a decision are those of the Go stub of the prototype
-// (spikes/geraete-app); this program adds scenarios that a test starts over
+// checks of a decision are in the package daemon; this program adds scenarios that a test starts over
 // HTTP. Issue 223 replaces the stub by the daemon.
 //
 // It listens on the loopback interface only and serves invented data.
@@ -17,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	stub "example.invalid/geraeteapp"
+	stub "example.invalid/deviceapp/teststub/daemon"
 )
 
 // event is one line of the log of a scenario. The stub, not the app, has
@@ -39,9 +38,6 @@ type scenario struct {
 	events   []event
 	requests []stub.Request
 	ttl      time.Duration
-	// noDelay: the stub of the prototype also delays a rejection. The design
-	// does not (T79, T89), so the scenario for it has no delay at all.
-	noDelay bool
 }
 
 func main() {
@@ -137,14 +133,15 @@ func start(name, port, url, control string) (*scenario, string, error) {
 		second := dev
 		second.ID = "req-second"
 		s.requests = []stub.Request{dev, second}
-	case "deny":
-		s.noDelay = true
-		s.requests = []stub.Request{dev}
 	case "short":
 		s.ttl = 8 * time.Second
 		s.requests = []stub.Request{dev}
 	case "command":
 		s.requests = []stub.Request{longCommand()}
+	case "deviation":
+		s.requests = []stub.Request{stub.Samples()["deviation"]}
+	case "prod":
+		s.requests = []stub.Request{prodCredentials()}
 	case "idle":
 	default:
 		return nil, "", fmt.Errorf("unknown scenario %q", name)
@@ -186,14 +183,11 @@ func (s *scenario) reset(url string) (stub.EnrolPayload, error) {
 	if err != nil {
 		return stub.EnrolPayload{}, err
 	}
-	if s.noDelay {
-		b.MinDelay = 0
-	}
 	payload, err := b.OpenEnrolment(url)
 	if err != nil {
 		return stub.EnrolPayload{}, err
 	}
-	h := b.Handler(func(fp, _ string) {
+	h := b.Handler(func(fp string) {
 		// The test stands for the human at the Mac.
 		if err := b.ConfirmDevice(fp); err != nil {
 			s.log(event{Event: "confirm_failed", Reason: err.Error()})
@@ -222,13 +216,29 @@ func (s *scenario) log(e event) {
 	s.events = append(s.events, e)
 }
 
+// prodCredentials has so many entries that the human scrolls on an iPhone.
+func prodCredentials() stub.Request {
+	r := stub.Samples()["credentials"]
+	r.ID = "req-prod"
+	r.Facts.Environment = "prod"
+	r.Facts.Lifetimes = []int64{900, 300}
+	r.Facts.Credentials = nil
+	for i, title := range []string{"datenbank-prod", "objektspeicher-prod", "warteschlange-prod", "suche-prod", "cache-prod", "protokoll-prod"} {
+		r.Facts.Credentials = append(r.Facts.Credentials,
+			stub.Credential{ID: fmt.Sprintf("c%d", i+1), Vault: "beispiel.app.k8s-prod", Title: title, Field: "password", Environment: "prod"})
+	}
+	r.Claims.Task = "Check the state of the services"
+	r.Claims.Reason = "The check needs the login of each service."
+	return r
+}
+
 // longCommand has long arguments, an argument with a line break and two
 // variables.
 func longCommand() stub.Request {
 	r := stub.Samples()["command"]
 	r.Facts.Credentials = []stub.Credential{
-		{ID: "c1", Vault: "beispiel.app.k8s-test", Title: "datenbank-test", Field: "username", Variable: "PGUSER"},
-		{ID: "c2", Vault: "beispiel.app.k8s-test", Title: "datenbank-test", Field: "password", Variable: "PGPASSWORD"},
+		{ID: "c1", Vault: "beispiel.app.k8s-test", Title: "datenbank-test", Field: "username", Environment: "test", Variables: []string{"PGUSER"}},
+		{ID: "c2", Vault: "beispiel.app.k8s-test", Title: "datenbank-test", Field: "password", Environment: "test", Variables: []string{"PGPASSWORD", "DB_PASSWORD"}},
 	}
 	r.Facts.Command = &stub.Command{
 		Program: "/usr/bin/psql",

@@ -20,8 +20,8 @@ enum TestSwitches {
     }
 
     static let demoNames = ["enrol", "compare", "connecting", "idle", "credentials", "many", "command", "once", "refused",
-                            "approved", "denied", "expired", "decided", "unknown",
-                            "unreachable", "no-connection", "bad-offer", "removed"]
+                            "deviation", "approved", "denied", "expired", "decided", "gone", "unknown", "unreachable",
+                            "no-connection", "bad-offer", "unavailable", "incompatible", "removed"]
 
     private static func demo(_ name: String) -> Session? {
         switch name {
@@ -36,11 +36,15 @@ enum TestSwitches {
         case "many": return card(credentials(9))
         case "command": return card(command("test", lifetimes: [1800, 900, 300], binding: "program"))
         case "once": return card(command("prod", lifetimes: [], binding: "command"))
-        case "refused": return card(credentials(2), message: UIText.refused("decision before the minimum delay"))
+        case "refused": return card(credentials(2), message: UIText.refused)
         case "approved": return Session(showing: .ended(.approved(credentials: 2, lifetime: 7200)))
         case "denied": return Session(showing: .ended(.denied))
         case "expired": return Session(showing: .ended(.expired))
         case "decided": return Session(showing: .ended(.decidedElsewhere))
+        case "gone": return Session(showing: .ended(.gone))
+        case "unavailable": return Session(showing: .trouble(.unavailable))
+        case "incompatible": return Session(showing: .trouble(.incompatible))
+        case "deviation": return card(deviation())
         case "unknown": return Session(showing: .ended(.unknown))
         case "unreachable": return Session(showing: .trouble(.macUnreachable))
         case "no-connection": return Session(showing: .trouble(.noConnection))
@@ -73,15 +77,17 @@ enum TestSwitches {
                    ("suche-dev", "password"), ("cache-dev", "password"), ("protokoll-dev", "token")]
         return facts("dev", all.prefix(count).enumerated().map { index, item in
             Credential(id: "c\(index + 1)", account: nil, vault: index < 6 ? "beispiel.app.k8s-dev" : "beispiel.web.k8s-dev",
-                       title: item.0, field: item.1, variable: nil)
+                       title: item.0, field: item.1, environment: "dev", variables: nil, deviation: nil)
         }, nil, [14400, 7200, 900, 300])
     }
 
     private static func command(_ environment: String, lifetimes: [Int64], binding: String) -> Facts {
         let vault = "beispiel.app.k8s-\(environment)"
         return facts(environment, [
-            Credential(id: "c1", account: nil, vault: vault, title: "datenbank-\(environment)", field: "username", variable: "PGUSER"),
-            Credential(id: "c2", account: nil, vault: vault, title: "datenbank-\(environment)", field: "password", variable: "PGPASSWORD"),
+            Credential(id: "c1", account: nil, vault: vault, title: "datenbank-\(environment)", field: "username",
+                       environment: environment, variables: ["PGUSER"], deviation: nil),
+            Credential(id: "c2", account: nil, vault: vault, title: "datenbank-\(environment)", field: "password",
+                       environment: environment, variables: ["PGPASSWORD"], deviation: nil),
         ], Command(program: "/usr/bin/psql",
                    args: ["-h", "datenbank-\(environment).beispiel.internal", "-c",
                           "select count(*) from auftrag where status = 'offen'"],
@@ -89,8 +95,22 @@ enum TestSwitches {
     }
 
     private static func facts(_ environment: String, _ credentials: [Credential], _ command: Command?, _ lifetimes: [Int64]) -> Facts {
-        Facts(world: "welt-a", vmName: "vm-beispiel-1", project: "beispielprojekt", environment: environment,
-              sessionId: "s-7f3a9c21", credentials: credentials, command: command, lifetimes: lifetimes)
+        Facts(world: "welt-a", vmName: "vm-beispiel-1", nodeId: "nBEISPIEL1", tags: ["tag:agent-vm"], process: nil, cwd: nil,
+              project: "beispielprojekt", environment: environment, sessionId: "s-7f3a9c21", credentials: credentials,
+              command: command, lifetimes: lifetimes, existingGrant: nil)
+    }
+
+    /// A local process asks for more than its grant has.
+    private static func deviation() -> Facts {
+        Facts(world: "", vmName: "", nodeId: nil, tags: nil, process: "/usr/local/bin/coding-agent",
+              cwd: "/home/beispiel/develop/beispielprojekt", project: "beispielprojekt", environment: "dev",
+              sessionId: "s-7f3a9c21", credentials: [
+                  Credential(id: "c1", account: nil, vault: "beispiel.app.k8s-dev", title: "suche-dev", field: "password",
+                             environment: "dev", variables: nil, deviation: .newItem),
+                  Credential(id: "c2", account: "beispiel", vault: "beispiel.web.k8s-dev", title: "cache-dev", field: "password",
+                             environment: "dev", variables: nil, deviation: .newVault),
+              ], command: nil, lifetimes: [14400, 7200, 900, 300],
+              existingGrant: ExistingGrant(itemCount: 1, vaults: ["beispiel.app.k8s-dev"], expiresAt: 1797073200))
     }
 }
 #endif

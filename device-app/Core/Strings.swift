@@ -9,7 +9,11 @@ enum UIText {
 
     static let bannerCredentials = "Credential request"
     static let bannerCommand = "Run a command with credentials"
-    static func environment(_ name: String) -> String { "Environment \(environmentBadge(name))" }
+    static let bannerDeviation = "Deviation from active grant"
+    static func environment(_ facts: Facts) -> String { "Environment \(environments(facts))" }
+    private static func environments(_ facts: Facts) -> String {
+        facts.environments.map(environmentBadge).joined(separator: ", ")
+    }
     /// dev is quiet, each other environment stands out.
     static func environmentBadge(_ name: String) -> String {
         name == "dev" ? name : DisplayText.clean(name).uppercased()
@@ -20,6 +24,21 @@ enum UIText {
     static let factVM = "VM"
     static let factOrigin = "Origin"
     static let originLocal = "Local process"
+    static let factNode = "Node ID"
+    static let factTags = "Tags"
+    static let factProcess = "Process"
+    static let factDirectory = "Directory"
+    static let factActiveGrant = "Active grant"
+    static func activeGrant(_ grant: ExistingGrant) -> String {
+        let place = grant.vaults.isEmpty ? "" : " in \(grant.vaults.map(DisplayText.clean).joined(separator: ", "))"
+        return "\(credentials(grant.itemCount))\(place), valid until \(DisplayText.time(grant.expiresAt))"
+    }
+    static func deviation(_ kind: Deviation) -> String {
+        switch kind {
+        case .newItem: return "NEW ITEM"
+        case .newVault: return "NEW VAULT"
+        }
+    }
     static let factProject = "Project"
     static let factSession = "Session ID"
 
@@ -61,6 +80,10 @@ enum UIText {
     // MARK: Footer
 
     static let deny = "Deny"
+    /// The banner scrolls out of view, so the footer names the environment too.
+    static func footerEnvironment(_ facts: Facts) -> String? {
+        facts.environments == ["dev"] ? nil : environment(facts)
+    }
     static func closesIn(_ seconds: Int) -> String { "Closes in \(seconds) s. No decision means no approval." }
     static let lockExpired = "Expired"
     static let lockBusy = "Wait…"
@@ -70,8 +93,9 @@ enum UIText {
     static func hold(_ count: Int, command: Bool) -> String { command ? "Hold to run" : "Hold to approve \(count)" }
     static func thenBiometry(_ name: String) -> String { "1 second, then \(name)" }
     static let holdHint = "Opens a question. The approval needs a second step."
-    static func confirmTitle(_ count: Int, command: Bool) -> String {
-        command ? "Run the command with \(credentials(count))?" : "Approve \(credentials(count))?"
+    static func confirmTitle(_ facts: Facts, count: Int) -> String {
+        facts.command != nil ? "Run the command with \(credentials(count)) of \(environments(facts))?"
+            : "Approve \(credentials(count)) of \(environments(facts))?"
     }
     static func confirmAction(command: Bool) -> String { command ? "Run" : "Approve" }
     static let back = "Back"
@@ -81,8 +105,8 @@ enum UIText {
     /// The text of the system dialog. It has verified facts only.
     static func authReason(_ facts: Facts, count: Int) -> String {
         let project = DisplayText.clean(facts.project)
-        guard facts.command != nil else { return "approve \(credentials(count)) for project \(project)" }
-        return "run a command with \(credentials(count)) of \(DisplayText.clean(facts.environment)) for project \(project)"
+        let what = "\(credentials(count)) of \(environments(facts)) for project \(project)"
+        return facts.command == nil ? "approve \(what)" : "run a command with \(what)"
     }
 
     // MARK: Enrolment
@@ -123,6 +147,12 @@ enum UIText {
     static let expiredText = "The request expired. Nothing was approved on this device."
     static let decidedTitle = "Already decided"
     static let decidedText = "The request ended, for example at the Mac. This device sent no decision."
+    static let goneTitle = "No longer waits"
+    static let goneText = "The request expired or was decided at the Mac. This device sent no decision."
+    static let unavailableTitle = "The daemon cannot answer"
+    static let unavailableText = "The Mac is reachable, but the daemon cannot do its work now. The app tries again."
+    static let incompatibleTitle = "App and daemon do not fit"
+    static let incompatibleText = "The daemon does not know the message of this app. Update the app and Passierschein on the Mac."
     static let approvedTitle = "Approved"
     static func approvedText(_ count: Int, _ seconds: Int64) -> String {
         let time = seconds == 0 ? "one time" : "for \(DisplayText.duration(seconds))"
@@ -140,7 +170,9 @@ enum UIText {
     static let forgetText = "Remove the device at the Mac too."
 
     /// The daemon did not take the decision. The request still waits.
-    static func refused(_ text: String) -> String { "The daemon refused the decision (\(text)). Decide again." }
+    static let refused = "The daemon did not accept the decision. Decide again."
+    /// The same request came with other facts.
+    static let changed = "The request changed. Read it again."
 
     // MARK: Keys
 

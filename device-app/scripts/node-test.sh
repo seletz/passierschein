@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
-# Runs one UI test over the own node of the app (TailscaleKit): the app in the
+# Runs the UI tests over the own node of the app (TailscaleKit): the app in the
 # simulator joins a test tailnet whose control server runs on 127.0.0.1, and
 # reaches the test stub through a second node. No real tailnet is involved;
 # the app refuses any other control server in the simulator.
 #
 # The control server and the second node are those of the prototype
 # (spikes/geraete-app/tailnet). The control server ends after two minutes.
+#
+# Usage: node-test.sh [iphone|ipad]   (default: iphone)
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 need_xcode
+kind=${1:-iphone}
 port=${A38_STUB_PORT:-8790}
 daemon=$((port + 1))
 bash "$ROOT/device-app/scripts/build.sh" node
 (cd "$ROOT/device-app/teststub" && go build -o "$BUILD/teststub" .)
 (cd "$ROOT/spikes/geraete-app/tailnet" && go test -c -tags ts_omit_logtail -o "$BUILD/control" . &&
   go build -tags ts_omit_logtail -o "$BUILD/relay" ./relay)
-udid=$(simulator iphone)
+udid=$(simulator "$kind")
 xcrun simctl bootstatus "$udid" -b >/dev/null
 
 tmp=$(mktemp -d)
@@ -42,6 +45,6 @@ export TEST_RUNNER_A38_STUB="http://127.0.0.1:$port" TEST_RUNNER_A38_NODE_PORT="
 export TEST_RUNNER_A38_NODE_CONTROL TEST_RUNNER_A38_NODE_URL
 TEST_RUNNER_A38_NODE_CONTROL=$(cat "$tmp/control")
 TEST_RUNNER_A38_NODE_URL=$(cat "$tmp/url")
-xcode test-node test-without-building -derivedDataPath "$BUILD/node" -destination "id=$udid" ARCHS=arm64 \
+xcode "test-node-$kind" test-without-building -derivedDataPath "$BUILD/node" -destination "id=$udid" ARCHS=arm64 \
   "A38_TAILSCALEKIT_DIR=$BUILD/tailscalekit" \
-  -only-testing:DeviceAppUITests/ApprovalTests/testTheOwnNodeReachesTheDaemon
+  -only-testing:DeviceAppUITests/NodeTests

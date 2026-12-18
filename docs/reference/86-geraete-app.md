@@ -1,6 +1,6 @@
 ---
 title: Geräte-App
-description: "Die App für iPhone und iPad: Aufbau, Schlüssel, Transport, Tests im Simulator, Annahmen zum Nachrichtenformat, Vorschlag für CI und Signatur."
+description: "Die App für iPhone und iPad: Aufbau, Schlüssel, Transport, Tests im Simulator, Nachrichtenformat, CI und Signatur."
 render_macros: true
 tags:
   - Thema/Freigabe
@@ -16,7 +16,7 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 !!! warning "Nur im Simulator geprüft"
     Kein Test lief auf einem echten Gerät.
     Face ID, Touch ID, die Secure Enclave und der QR-Scanner sind nicht geprüft.
-    Der Daemon-Teil ist [Issue 223](https://github.com/seletz/passierschein/issues/223). Die Tests nutzen einen Stub in Go.
+    Die App lief nie gegen den echten Daemon ([Issue 223](https://github.com/seletz/passierschein/issues/223)). Die Tests nutzen einen Stub in Go.
 
 ## Aufbau
 
@@ -26,7 +26,7 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 | `App/` | Ansichten, Schlüssel, Transport, QR-Scanner, Testschalter |
 | `UnitTests/` | Tests von `Core/` mit Prüfwerten aus Go (`vectors.json`) |
 | `UITests/` | Tests der App im Simulator gegen den Stub, Prüfung der Barrierefreiheit |
-| `teststub/` | Steuerbarer Daemon-Stub auf `127.0.0.1`, baut auf `spikes/geraete-app` auf |
+| `teststub/` | Steuerbarer Daemon-Stub auf `127.0.0.1`. Er folgt dem Protokoll des Daemons und ist unabhängig vom Prototyp. |
 | `scripts/` | Skripte der Tasks `device-app:*` |
 
 ## Schlüssel
@@ -35,6 +35,8 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 |---|---|---|
 | Freigabe | signiert eine Freigabe | Secure Enclave, `biometryCurrentSet`, kein Code als Ersatz |
 | einfach | holt eine Anfrage, signiert eine Ablehnung | Secure Enclave, ohne Biometrie |
+
+Der Fingerabdruck des Geräts deckt beide Schlüssel ab.
 
 Ein Softwareschlüssel steht nur in `App/SoftwareKeys.swift`.
 Die ganze Datei steht unter `#if targetEnvironment(simulator)`.
@@ -47,16 +49,50 @@ Das Protokoll `Transport` trennt den Ablauf vom Netz.
 
 | Transport | Einsatz |
 |---|---|
-| `DirectTransport` | `URLSession`; Standard des Builds |
-| `NodeTransport` | eigener Knoten im Tailnet mit TailscaleKit; nur im Build `device-app:build -- node` |
+| `NodeTransport` | eigener Knoten im Tailnet mit TailscaleKit, ohne die Tailscale-App; Build `device-app:build -- node` |
+| `DirectTransport` | `URLSession` über das Netz des Geräts; Build `device-app:build` |
 
-`device-app:tailscalekit` baut TailscaleKit aus einem festen Commit von libtailscale.
-Zwei Läufe nacheinander auf demselben Mac liefern dieselbe Prüfsumme der Programmdatei.
+Beide Wege haben eigene Tests.
+Der Standard ist heute der Build ohne eigenen Knoten. Die Wahl des Eigentümers ist offen.
+Der Build mit Knoten nutzt den Knoten, wenn die Zeile der Aufnahme `auth_key` enthält.
+Der Build ohne Knoten meldet bei so einer Zeile: „This build has no own node for the tailnet.“
+
+### Build mit eigenem Knoten
+
+1. Baue TailscaleKit aus einem festen Commit von libtailscale:
+
+    ```sh
+    mise run device-app:tailscalekit
+    ```
+
+    Der Task braucht github.com und den Go-Modul-Proxy.
+    Das Framework enthält die Adresse des Log-Servers von Tailscale nicht. Der Task prüft das.
+
+2. Baue die App:
+
+    ```sh
+    mise run device-app:build -- node
+    ```
+
+3. Führe die Tests im Test-Tailnet auf `127.0.0.1` aus:
+
+    ```sh
+    mise run device-app:test:node -- iphone
+    mise run device-app:test:node -- ipad
+    ```
+
+Die Tests prüfen Aufnahme, Freigabe nach einem Neustart des Knotens, Ablehnung und einen Daemon ohne Antwort.
+Im Simulator lehnt die App jeden anderen Kontrollserver ab.
+Zwei Läufe von `device-app:tailscalekit` auf demselben Mac liefern dieselbe Prüfsumme der Programmdatei.
 Ein Vergleich zwischen zwei Rechnern fehlt.
+Kontrollserver und Gegenstelle stammen aus `spikes/geraete-app/tailnet`.
 
 ## Anzeige und Bedienung
 
 - Eine Karte zeigt zuerst die geprüften Fakten, dann die Angaben des Agents mit „NOT verified“.
+- Ein Gerät gibt jede Umgebung frei. Banner, Frage von VoiceOver und Systemdialog nennen die Umgebung. Bei „TEST“ und „PROD“ steht sie auch fest über den Knöpfen.
+- Jedes Zugangsdatum zeigt seine Umgebung, wenn der Daemon sie nennt. Bei mehreren Umgebungen bestimmt die kritischste die Farbe.
+- Geht die Anfrage über einen Grant hinaus, zeigt die Karte den aktiven Grant und „NEW ITEM“ oder „NEW VAULT“.
 - Kein Zugangsdatum ist vorausgewählt.
 - Halten für eine Sekunde gibt frei. Ein Halten, das in den ersten 1,5 s beginnt, zählt nicht.
 - „Deny“ wirkt sofort.
@@ -64,38 +100,37 @@ Ein Vergleich zwischen zwei Rechnern fehlt.
 - Namen und Argumente brechen an jedem Zeichen um, ohne Trennstrich und ohne Kürzung.
 - Die Fußzeile wächst ab einer festen Schriftgröße nicht weiter, damit die Fakten Platz behalten.
 
-## Annahmen zum Nachrichtenformat
+## Nachrichtenformat
 
-Jeder Punkt ist eine Annahme. Issue 223 bestätigt oder ändert ihn.
+Der Daemon legt das Format fest.
+Die Seite „Protokoll des Geräts“ beschreibt es. Sie kommt mit Issue 223 (`docs/reference/87-protokoll-des-geraets.md`).
+Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wire.swift`.
 
-| Nr. | Annahme der App | Offen |
-|---|---|---|
-| 1 | Der Abruf signiert die Zeit des Geräts. | Das Design verlangt einen frischen Zufallswert vom Daemon. |
-| 2 | Der Fingerabdruck deckt nur den Freigabeschlüssel ab. | Das Design verlangt beide Schlüssel. |
-| 3 | Die App erkennt einen Fehler am Text. Ein unbestätigtes und ein entferntes Gerät liefern denselben Text. | Ein maschinenlesbarer Code fehlt. |
-| 4 | Die Antwort auf eine Entscheidung und ein Fehler sind nicht signiert. Die Anfrage wiederholt den Abruf nicht. | Signatur und Bezug zum Abruf |
-| 5 | Die App fragt alle 2 s nach, solange die Karte sichtbar ist. Die ältere Nonce bleibt gültig. Der Status 204 heißt „abgelaufen“ oder „schon entschieden“. | Ein eigener Aufruf für den Status |
-| 6 | `account`, `auth_key` und `control_url` sind freiwillige Felder. Ein leeres `vm_name` heißt lokaler Prozess. | Namen und Pflicht der Felder |
-| 7 | Eine Ablehnung braucht keine Wartezeit. | Der Stub des Prototyps verlangt 1,5 s. |
-| 8 | Die App lehnt ein unbekanntes Feld der Anfrage ab. | Umgang mit einer neuen Version des Formats |
-| 9 | Eine Abweichung von einer bestehenden Freigabe und ein Token für Mitteilungen fehlen im Format. | Felder dafür |
+- Jeder Abruf signiert eine neue Zufallszahl des Daemons. Lehnt der Daemon den Abruf ab, versucht die App es einmal mit einer neuen Zahl.
+- Die App fragt alle 2 s nach, solange sie sichtbar ist.
+- Für eine Freigabe nimmt sie die neueste Antwort, die mindestens 1,5 s alt ist. Hash und Einmalwert stammen aus derselben Antwort.
+- Ändern sich Fakten, Angaben oder Frist, baut die App die Karte neu. Auswahl und Halten beginnen von vorn.
+- Nach `204` zeigt die App „No longer waits“. „Already decided“ und „Expired“ zeigt sie nach dem passenden Code auf eine Entscheidung. „Expired“ zeigt sie auch, wenn ihre eigene Uhr die Frist erreicht.
+- `rejected` nennt keinen Grund. Scheitert schon die Zufallszahl, wartet ein neues Gerät auf die Bestätigung; ein bestätigtes Gerät gilt als entfernt.
+- Ein unbekanntes Feld der Anfrage ist ein Fehler. Die App zeigt dann keine Fakten.
 
-## Vorschlag für die CI
+Die App sendet kein `push_token`. Mitteilungen fehlen.
 
-Nichts davon ist eingeschaltet.
+## CI
 
-- Ein eigener Workflow läuft nur bei Änderungen in `device-app/**`.
-- Er nutzt den Runner `xcode-27` wie der Workflow `macos.yml`.
-- Er führt `device-app:check` und `device-app:test` aus.
-- Der iPhone-Teil mit Unit-Tests dauert auf dem Mac der Entwicklung etwa fünf Minuten. Die Dauer auf dem Runner ist nicht gemessen.
-- Eine Minute auf macOS zählt in einem privaten Repo zehnfach. Ein Pull Request kann nur `unit` und `iphone` prüfen, der nächtliche Lauf auch `ipad`.
-- Ob das Image die Simulatoren enthält, ist nicht geprüft. `A38_IPHONE` und `A38_IPAD` wählen andere Modelle.
+Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**` und von Hand.
+Er führt `device-app:check` und `device-app:test` auf dem Runner `xcode-27` aus.
+Er hat kein Secret, signiert nichts und lädt nichts hoch.
+Die Tests mit eigenem Knoten laufen nur lokal. Sie brauchen einen Bau von TailscaleKit aus dem Quelltext.
+Einzelheiten stehen unter [CI](55-ci.md).
 
-## Vorschlag für die Signatur
+## Signatur und Verteilung
 
-Der Eigentümer entscheidet und führt jeden Schritt mit dem Apple-Konto selbst aus.
+Entschieden vom Eigentümer am 2026-12-18, noch nicht umgesetzt:
 
-1. Er wählt die Bundle-ID. Der Platzhalter ist `invalid.example.passierschein.device`.
-2. Er registriert Bundle-ID und Gerät und signiert für den ersten Test mit einem Entwicklungsprofil.
-3. Für die Verteilung wählt er TestFlight (intern) oder Ad-hoc.
-4. Die CI signiert erst danach, mit einem eigenen Schlüssel in einer geschützten Umgebung.
+1. Der erste Test auf dem Gerät läuft über Xcode.
+2. Danach folgt die Verteilung Ad-hoc. TestFlight folgt, wenn die App veröffentlicht wird.
+3. Das Apple-Konto ist das Konto der vorhandenen Developer ID.
+4. Die CI signiert die App.
+
+Offen ist die Bundle-ID. Der Platzhalter ist `invalid.example.passierschein.device`.

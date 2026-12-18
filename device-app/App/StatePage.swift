@@ -76,6 +76,8 @@ struct StatePage: View {
             return Content(id: "expired", icon: "clock.badge.xmark", title: UIText.expiredTitle, text: UIText.expiredText)
         case .decidedElsewhere:
             return Content(id: "decided", icon: "desktopcomputer", title: UIText.decidedTitle, text: UIText.decidedText)
+        case .gone:
+            return Content(id: "gone", icon: "tray", title: UIText.goneTitle, text: UIText.goneText)
         case .unknown:
             return Content(id: "unknown", icon: "questionmark.circle", title: UIText.unknownTitle,
                            text: UIText.unknownText, color: Theme.claims)
@@ -91,6 +93,11 @@ struct StatePage: View {
         case .badOffer:
             return Content(id: "bad-offer", icon: "exclamationmark.shield.fill", title: UIText.badOfferTitle,
                            text: UIText.badOfferText, color: Theme.failure)
+        case .unavailable:
+            return Content(id: "unavailable", icon: "hourglass", title: UIText.unavailableTitle, text: UIText.unavailableText)
+        case .incompatible:
+            return Content(id: "incompatible", icon: "arrow.triangle.2.circlepath", title: UIText.incompatibleTitle,
+                           text: UIText.incompatibleText, color: Theme.failure)
         case .removed:
             return Content(id: "removed", icon: "iphone.slash", title: UIText.removedTitle, text: UIText.removedText,
                            color: Theme.failure)
@@ -138,7 +145,7 @@ struct StatePage: View {
 
     private func enrol(_ code: String) {
         line = ""
-        Task { await session.enrol(code, deviceName: UIDevice.current.model) }
+        Task { await session.enrol(code) }
     }
 
     private func retry() {

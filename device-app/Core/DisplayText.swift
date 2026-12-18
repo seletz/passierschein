@@ -65,6 +65,11 @@ enum DisplayText {
         return parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: " ")
     }
 
+    /// A time of the daemon in the time zone of the device.
+    static func time(_ unix: Int64) -> String {
+        Date(timeIntervalSince1970: TimeInterval(unix)).formatted(.dateTime.day().month().hour().minute())
+    }
+
     /// A fingerprint in groups of four characters.
     static func grouped(_ hex: String) -> String {
         stride(from: 0, to: hex.count, by: 4).map { String(hex.dropFirst($0).prefix(4)) }.joined(separator: " ")

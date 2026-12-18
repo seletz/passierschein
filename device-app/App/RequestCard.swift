@@ -39,20 +39,25 @@ struct RequestCard: View {
 private struct Banner: View {
     let facts: Facts
 
+    private var title: String {
+        if facts.command != nil { return UIText.bannerCommand }
+        return facts.existingGrant == nil ? UIText.bannerCredentials : UIText.bannerDeviation
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: facts.command == nil ? "key.fill" : "terminal.fill").font(.title2)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(facts.command == nil ? UIText.bannerCredentials : UIText.bannerCommand).font(.headline)
-                Text(UIText.environment(facts.environment)).font(.subheadline.bold())
+                Text(title).font(.headline)
+                Text(UIText.environment(facts)).font(.subheadline.bold())
             }
             Spacer(minLength: 0)
         }
         .foregroundStyle(.white)
         .padding(12)
         .frame(maxWidth: .infinity)
-        .background(Theme.environment(facts.environment), in: RoundedRectangle(cornerRadius: 12))
+        .background(Theme.environment(facts), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("banner")
@@ -86,15 +91,26 @@ private struct VerifiedSection: View {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
                 if facts.vmName.isEmpty {
                     FactRow(label: UIText.factOrigin, value: UIText.originLocal)
+                    row(UIText.factProcess, facts.process)
+                    row(UIText.factDirectory, facts.cwd)
                 } else {
                     FactRow(label: UIText.factWorld, value: DisplayText.clean(facts.world))
                     FactRow(label: UIText.factVM, value: DisplayText.clean(facts.vmName))
+                    row(UIText.factNode, facts.nodeId)
+                    row(UIText.factTags, facts.tags?.joined(separator: ", "))
                 }
                 FactRow(label: UIText.factProject, value: DisplayText.clean(facts.project))
                 FactRow(label: UIText.factSession, value: DisplayText.clean(facts.sessionId))
+                if let grant = facts.existingGrant {
+                    FactRow(label: UIText.factActiveGrant, value: UIText.activeGrant(grant))
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func row(_ label: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty { FactRow(label: label, value: DisplayText.clean(value)) }
     }
 }
 
@@ -181,7 +197,8 @@ private struct SelectionSection: View {
             if model.isCommand {
                 ForEach(model.facts.credentials) { credential in
                     let vault = DisplayText.vaultTitle(account: credential.account, vault: credential.vault)
-                    CheckRow(model: model, id: credential.id, title: DisplayText.clean(credential.variable ?? ""),
+                    CheckRow(model: model, credential: credential,
+                             title: DisplayText.clean((credential.variables ?? [credential.title]).joined(separator: ", ")),
                              detail: "\(vault) › \(DisplayText.clean(credential.title)) › \(DisplayText.clean(credential.field))")
                 }
             } else {
@@ -196,7 +213,7 @@ private struct SelectionSection: View {
                                 .accessibilityLabel("\(UIText.selectAll(group.items.count)), \(group.title)")
                         }
                         ForEach(group.items) { credential in
-                            CheckRow(model: model, id: credential.id, title: DisplayText.clean(credential.title),
+                            CheckRow(model: model, credential: credential, title: DisplayText.clean(credential.title),
                                      detail: UIText.field(DisplayText.clean(credential.field)))
                         }
                     }
@@ -217,19 +234,48 @@ private struct SelectionSection: View {
 
 private struct CheckRow: View {
     let model: ApprovalModel
-    let id, title, detail: String
+    let credential: Credential
+    let title, detail: String
+
+    private var id: String { credential.id }
+    private var spoken: String {
+        [title, detail, credential.environment.map { "environment \(UIText.environmentBadge($0))" },
+         credential.deviation.map(UIText.deviation)].compactMap { $0 }.joined(separator: ", ")
+    }
 
     var body: some View {
         Toggle(isOn: Binding(get: { model.selected.contains(id) }, set: { _ in model.toggle(id) })) {
             VStack(alignment: .leading, spacing: 2) {
                 ExactText(text: title, weight: .bold)
                 ExactText(text: detail, style: .footnote, color: Theme.secondary)
+                if credential.environment != nil || credential.deviation != nil {
+                    HStack(spacing: 6) {
+                        if let name = credential.environment {
+                            Badge(text: UIText.environmentBadge(name), color: Theme.environment(name))
+                        }
+                        if let kind = credential.deviation {
+                            Badge(text: UIText.deviation(kind), color: Theme.environment("test"))
+                        }
+                    }
+                }
             }
         }
         .toggleStyle(CheckBox())
         .disabled(!model.canSelect)
-        .accessibilityLabel("\(title), \(detail)")
+        .accessibilityLabel(spoken)
         .accessibilityIdentifier("credential-\(id)")
+    }
+}
+
+private struct Badge: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text).font(.caption.bold()).foregroundStyle(.white)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(color, in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityHidden(true)
     }
 }
 
@@ -292,6 +338,15 @@ private struct Footer: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if let text = UIText.footerEnvironment(model.facts) {
+                Label(text, systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.bold()).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 6)
+                    .background(Theme.environment(model.facts), in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(text)
+                    .accessibilityIdentifier("footer-environment")
+            }
             if let message = model.message {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundStyle(Theme.failure).accessibilityIdentifier("message")
@@ -382,7 +437,7 @@ private struct HoldButton: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("hold")
         .accessibilityAction { if model.canApprove { asking = true } }
-        .confirmationDialog(UIText.confirmTitle(model.selected.count, command: model.isCommand),
+        .confirmationDialog(UIText.confirmTitle(model.facts, count: model.selected.count),
                             isPresented: $asking, titleVisibility: .visible) {
             Button(UIText.confirmAction(command: model.isCommand)) { Task { await model.approve() } }
             Button(UIText.back, role: .cancel) {}

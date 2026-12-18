@@ -22,6 +22,9 @@ enum Theme {
         }
     }
 
+    /// The colour of the most critical environment of the request.
+    static func environment(_ facts: Facts) -> Color { environment(facts.environments[0]) }
+
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? color(dark) : color(light) })
     }

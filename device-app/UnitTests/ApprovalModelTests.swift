@@ -90,7 +90,27 @@ struct ApprovalModelTests {
         let d = try #require(sent.all.first)
         #expect(d.decision == Decision(v: 1, requestId: "req-1", viewHash: "hash", decision: .approve, scope: ["c1", "c3"],
                                        lifetimeSeconds: 900, expiresAt: 1120, nonce: "n-1", device: m.offer.device))
-        #expect(d.reason == "approve 2 credentials for project beispielprojekt")
+        #expect(d.reason == "approve 2 credentials of dev for project beispielprojekt")
+    }
+
+    /// A device approves each environment, so each step names it.
+    @Test(arguments: [("dev", nil, "dev"), ("test", nil, "TEST"), ("prod", nil, "PROD"), ("dev", "prod", "PROD, dev")] as [(String, String?, String)])
+    func eachStepNamesTheEnvironment(name: String, mixed: String?, shown: String) {
+        for command in [false, true] {
+            let facts = FakeDaemon().offer(command: command, environment: name, mixed: mixed).facts
+            #expect(UIText.confirmTitle(facts, count: 2).contains("2 credentials of \(shown)"))
+            #expect(UIText.authReason(facts, count: 2).contains("2 credentials of \(shown) for project"))
+            #expect(UIText.footerEnvironment(facts) == (shown == "dev" ? nil : "Environment \(shown)"))
+        }
+    }
+
+    /// "Select all" is only for a request that is completely in dev.
+    @Test func selectAllIsOnlyForDev() {
+        for (name, mixed) in [("prod", nil), ("dev", "prod")] as [(String, String?)] {
+            let offer = FakeDaemon().offer(credentials: 5, environment: name, mixed: mixed)
+            let m = ApprovalModel(offer: offer, hash: "", clock: { 0 }) { _, _ in }
+            #expect(m.groups.map(\.offersSelectAll) == [false])
+        }
     }
 
     // T90, step 4: a command needs each variable.

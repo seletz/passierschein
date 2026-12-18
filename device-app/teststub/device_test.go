@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	stub "example.invalid/geraeteapp"
+	stub "example.invalid/deviceapp/teststub/daemon"
 )
 
 func newDeviceKey(t *testing.T) *ecdsa.PrivateKey {
@@ -28,11 +28,9 @@ func publicKey(t *testing.T, k *ecdsa.PrivateKey) []byte {
 	return p
 }
 
-// deny ends a request, so that the next one becomes the oldest. The clock of
-// the vectors stands still, so the minimum delay must be off.
+// deny ends a request, so that the next one becomes the oldest.
 func deny(t *testing.T, b *stub.Broker, plain *ecdsa.PrivateKey, id, device string, s stub.Signed) {
 	t.Helper()
-	b.MinDelay = 0
 	var o stub.Offer
 	if err := json.Unmarshal(s.Payload, &o); err != nil {
 		t.Fatal(err)

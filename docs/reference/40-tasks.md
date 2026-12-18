@@ -47,7 +47,7 @@ Die Einzelheiten stehen in der [Referenz der Freigabe-App](85-freigabe-app.md).
 | `device-app:check` | Nur macOS. Prüft, dass ein Softwareschlüssel nur im Zweig des Simulators steht, und übersetzt den Code der Secure Enclave und den Release-Build mit dem SDK des Simulators. |
 | `device-app:test` | Nur macOS. Führt Unit-Tests und UI-Tests in eigenen Simulatoren gegen einen Stub auf `127.0.0.1` aus. `-- unit`, `-- iphone` oder `-- ipad` wählt einen Teil. |
 | `device-app:tailscalekit` | Nur macOS. Baut TailscaleKit für den Simulator aus einem festen Commit, ohne Upload von Logs. Braucht Netz. |
-| `device-app:test:node` | Nur macOS. Führt einen UI-Test über den eigenen Knoten in einem Test-Tailnet auf `127.0.0.1` aus. Braucht `device-app:tailscalekit`. |
+| `device-app:test:node` | Nur macOS. Führt die UI-Tests über den eigenen Knoten in einem Test-Tailnet auf `127.0.0.1` aus. `-- ipad` nutzt das iPad. Braucht `device-app:tailscalekit`. |
 | `device-app:shots` | Nur macOS. Nimmt Bilder jedes Zustands mit erfundenen Daten auf. |
 
 ## 1Password

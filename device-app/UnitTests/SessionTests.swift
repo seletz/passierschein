@@ -18,7 +18,7 @@ struct SessionTests {
 
     private func enrolled(closeHangs: Bool = false) async throws -> Session {
         let s = session(closeHangs: closeHangs)
-        await s.enrol(daemon.line(), deviceName: "geraet-beispiel")
+        await s.enrol(daemon.line())
         try #require(s.enrolment != nil)
         return s
     }
@@ -62,17 +62,17 @@ struct SessionTests {
 
     @Test func aForeignDaemonIsNotEnrolled() async {
         let s = session()
-        await s.enrol(daemon.line(fingerprint: String(repeating: "0", count: 32)), deviceName: "geraet-beispiel")
+        await s.enrol(daemon.line(fingerprint: String(repeating: "0", count: 32)))
         #expect(name(s) == "notEnrolled")
         #expect(s.enrolError == UIText.enrolForeignDaemon)
         #expect(store.load() == nil)
     }
 
-    @Test(arguments: ["", "{}", "{\"url\":\"file:///x\",\"code\":\"AAAQEAYEAUDAOCAJBIFQYDIOB4\",\"fingerprint\":\"0\"}",
-                      "{\"url\":\"http://127.0.0.1\",\"code\":\"AAAQ\",\"fingerprint\":\"0\"}"])
+    @Test(arguments: ["", "{}", "{\"v\":1,\"url\":\"file:///x\",\"code\":\"AAAQEAYEAUDAOCAJBIFQYDIOB4\",\"fingerprint\":\"0\"}",
+                      "{\"v\":1,\"url\":\"http://127.0.0.1\",\"code\":\"AAAQ\",\"fingerprint\":\"0\"}"])
     func aBadLineIsRefused(line: String) async {
         let s = session()
-        await s.enrol(line, deviceName: "geraet-beispiel")
+        await s.enrol(line)
         #expect(s.enrolError == UIText.enrolBadLine)
         #expect(daemon.opened == 0)
     }
@@ -82,7 +82,7 @@ struct SessionTests {
     @Test func theAuthKeyStaysNowhere() async throws {
         let authKey = "tskey-beispiel-nicht-echt"
         let s = session()
-        await s.enrol(daemon.line(authKey: authKey), deviceName: "geraet-beispiel")
+        await s.enrol(daemon.line(authKey: authKey))
         #expect(s.enrolment?.route.control != nil)
         let files = try FileManager.default.contentsOfDirectory(at: store.folder, includingPropertiesForKeys: nil)
         #expect(files.count == 1)
@@ -90,7 +90,7 @@ struct SessionTests {
         for body in daemon.bodies { #expect(!String(decoding: body, as: UTF8.self).contains(authKey)) }
 
         let failing = session(openHangs: true)
-        await failing.enrol(daemon.line(authKey: authKey), deviceName: "geraet-beispiel")
+        await failing.enrol(daemon.line(authKey: authKey))
         #expect(failing.enrolError == UIText.enrolNoConnection)
         #expect(failing.enrolError?.contains(authKey) == false)
         #expect(store.load() == nil)
@@ -108,7 +108,7 @@ struct SessionTests {
         #expect(name(s) == "ended approved(credentials: 1, lifetime: 14400)")
         let sent = try #require(daemon.decisions.first)
         #expect(daemon.decisions.count == 1)
-        #expect(sent.path == "v1/devices/\(Wire.fingerprint(daemon.devicePublic))/requests/req-1/decision")
+        #expect(sent.path == "v1/requests/req-1/decision")
         #expect(Wire.verify(sent.message, domain: Domain.approval, key: daemon.devicePublic))
         let decision = try Wire.decode(Decision.self, sent.message.payload)
         #expect(decision.scope == ["c2"])
@@ -123,6 +123,24 @@ struct SessionTests {
         let sent = try #require(daemon.decisions.first)
         #expect(Wire.verify(sent.message, domain: Domain.reject, key: daemon.plainPublic))
         #expect(!Wire.verify(sent.message, domain: Domain.approval, key: daemon.devicePublic))
+    }
+
+    // D123: the app signs a fresh random value of the daemon, not its clock.
+    @Test func eachFetchSignsAFreshChallenge() async throws {
+        let s = try await enrolled()
+        await s.step()
+        await s.step()
+        let fetches = try daemon.fetches.map { try Wire.decode(Fetch.self, $0) }
+        #expect(fetches.count == 2)
+        #expect(Set(fetches.map(\.challenge)).count == 2)
+        #expect(fetches.allSatisfy { $0.v == 1 && $0.device == daemon.device })
+    }
+
+    // D123: the text that the human compares covers both keys.
+    @Test func theFingerprintCoversBothKeys() async throws {
+        let s = try await enrolled()
+        #expect(s.enrolment?.keys.fingerprint == daemon.device)
+        #expect(s.enrolment?.keys.fingerprint != Wire.fingerprint(daemon.devicePublic))
     }
 
     // T83, step 2 to 4.
@@ -142,7 +160,7 @@ struct SessionTests {
         ]
         for message in bad {
             let body = try Wire.encode(message)
-            daemon.answer = { _ in (200, body) }
+            daemon.answer = { path in path.hasSuffix("/pending") ? (200, body) : nil }
             await s.step()
             #expect(name(s) == "trouble badOffer")
         }
@@ -180,10 +198,10 @@ struct SessionTests {
         let (s, _) = try await withRequest()
         daemon.waiting = nil
         await s.step()
-        #expect(name(s) == "ended decidedElsewhere")
+        #expect(name(s) == "ended gone", "204 does not tell the reason")
         daemon.waiting = daemon.offer(id: "req-2")
         await s.step()
-        #expect(name(s) == "ended decidedElsewhere", "the human closes the end first")
+        #expect(name(s) == "ended gone", "the human closes the end first")
         s.closeEnding()
         await s.step()
         #expect(name(s) == "request req-2")
@@ -205,38 +223,108 @@ struct SessionTests {
     // T80 (part of the app): an unconfirmed device waits, a removed one knows.
     @Test func aRemovedDeviceIsNotAnUnconfirmedOne() async throws {
         let s = try await enrolled()
-        daemon.answer = { _ in FakeDaemon.refusal("unknown or unconfirmed device key", status: 403) }
+        daemon.answer = { _ in FakeDaemon.refusal("rejected") }
         await s.step()
         #expect(name(s) == "waitingForMac")
         daemon.answer = nil
         await s.step()
         #expect(name(s) == "idle")
-        daemon.answer = { _ in FakeDaemon.refusal("unknown or unconfirmed device key", status: 403) }
+        daemon.answer = { _ in FakeDaemon.refusal("rejected") }
         await s.step()
         #expect(name(s) == "trouble removed")
         #expect(store.load() != nil, "an answer without signature deletes nothing")
     }
 
-    @Test(arguments: [("offer expired", "ended expired"), ("request already decided", "ended decidedElsewhere"),
-                      ("unknown or unconfirmed device key", "trouble removed")])
-    func aRefusedDecisionHasItsOwnEnd(text: String, end: String) async throws {
+    @Test(arguments: [("expired", "ended expired"), ("decided", "ended decidedElsewhere")])
+    func aRefusedDecisionHasItsOwnEnd(code: String, end: String) async throws {
         let (s, model) = try await withRequest()
-        daemon.answer = { path in path.hasSuffix("/decision") ? FakeDaemon.refusal(text) : nil }
+        daemon.answer = { path in path.hasSuffix("/decision") ? FakeDaemon.refusal(code, status: 409) : nil }
         await model.deny()
         #expect(name(s) == end)
+    }
+
+    /// `rejected` after a decision has no reason. The next question tells if
+    /// the device is removed.
+    @Test func aRejectedDecisionOfARemovedDevice() async throws {
+        let (s, model) = try await withRequest()
+        daemon.answer = { _ in FakeDaemon.refusal("rejected") }
+        await model.deny()
+        #expect(name(s) == "connecting")
+        await s.step()
+        #expect(name(s) == "trouble removed")
+    }
+
+    /// A random value that became too old is no removed device.
+    @Test func anOldChallengeIsTriedAgain() async throws {
+        let s = try await enrolled()
+        await s.step()
+        nonisolated(unsafe) var refuse = true
+        daemon.answer = { path in
+            guard path.hasSuffix("/pending"), refuse else { return nil }
+            refuse = false
+            return FakeDaemon.refusal("rejected")
+        }
+        await s.step()
+        #expect(name(s) == "idle")
+    }
+
+    @Test(arguments: [("unavailable", 503, "trouble unavailable"), ("not_found", 404, "trouble incompatible"),
+                      ("invalid_request", 400, "trouble incompatible")])
+    func aDaemonThatCannotAnswer(code: String, status: Int, trouble: String) async throws {
+        let s = try await enrolled()
+        daemon.answer = { _ in FakeDaemon.refusal(code, status: status) }
+        await s.step()
+        #expect(name(s) == trouble)
+        daemon.answer = nil
+        await s.step()
+        #expect(name(s) == "idle")
+    }
+
+    /// Only the last 16 nonces stay valid, so the app signs the newest answer
+    /// that is at least 1.5 s old, with the hash of the same answer.
+    @Test func anApprovalUsesTheNewestRipeAnswer() async throws {
+        let (s, model) = try await withRequest()
+        model.toggle("c1")
+        for i in 2...20 {
+            clock.now += 2
+            daemon.waiting = daemon.offer(nonce: "n-\(i)")
+            await s.step()
+        }
+        let newest = daemon.lastOfferHash
+        clock.now += 1
+        daemon.waiting = daemon.offer(nonce: "n-21")
+        await s.step()
+        clock.now += 0.6
+        await model.approve()
+        let d = try Wire.decode(Decision.self, try #require(daemon.decisions.first).message.payload)
+        #expect(d.nonce == "n-20", "n-21 is only 0.6 s old")
+        #expect(d.viewHash == newest)
+    }
+
+    /// Other facts need a new look and a new hold.
+    @Test func changedFactsMakeANewCard() async throws {
+        let (s, model) = try await withRequest()
+        model.toggle("c1")
+        daemon.waiting = daemon.offer(nonce: "n-2", world: "welt-b")
+        await s.step()
+        guard case .request(let again) = s.phase else { return #expect(Bool(false)) }
+        #expect(again !== model)
+        #expect(again.selected.isEmpty)
+        #expect(again.facts.world == "welt-b")
+        #expect(again.message == UIText.changed)
     }
 
     /// The request still waits: the human sees it again with the reason.
     @Test func anotherRefusalBringsTheRequestAgain() async throws {
         let (s, model) = try await withRequest()
         daemon.answer = { path in
-            path.hasSuffix("/decision") ? FakeDaemon.refusal("decision before the minimum delay") : nil
+            path.hasSuffix("/decision") ? FakeDaemon.refusal("rejected") : nil
         }
         await model.deny()
         await s.step()
         guard case .request(let again) = s.phase else { return #expect(Bool(false)) }
         #expect(again !== model)
-        #expect(again.message == UIText.refused("decision before the minimum delay"))
+        #expect(again.message == UIText.refused)
     }
 
     @Test func aLostAnswerIsNotAResult() async throws {

@@ -4,28 +4,28 @@
 import XCTest
 
 @MainActor
-final class ApprovalTests: XCTestCase {
+class AppTestCase: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    private func launch(_ arguments: [String] = []) -> XCUIApplication {
+    func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = arguments
         app.launch()
         return app
     }
 
-    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+    func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
     @discardableResult
-    private func wait(_ app: XCUIApplication, _ id: String, _ seconds: TimeInterval = 15) -> XCUIElement {
+    func wait(_ app: XCUIApplication, _ id: String, _ seconds: TimeInterval = 15) -> XCUIElement {
         let found = element(app, id)
         XCTAssertTrue(found.waitForExistence(timeout: seconds), "no element \(id)")
         return found
     }
 
-    private func enrol(_ stub: Stub) -> XCUIApplication {
+    func enrol(_ stub: Stub) -> XCUIApplication {
         let app = launch(["-reset", "YES"])
         let line = wait(app, "line")
         line.tap()
@@ -38,19 +38,24 @@ final class ApprovalTests: XCTestCase {
     }
 
     /// Scrolls until the element is above the footer.
-    private func show(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+    func show(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let target = wait(app, id)
-        let footer = element(app, "deny")
+        // The environment is the top of the footer, except for dev.
+        let strip = element(app, "footer-environment")
+        let footer = strip.exists ? strip : element(app, "deny")
         for _ in 0..<8 where target.frame.maxY > footer.frame.minY - 12 { app.swipeUp(velocity: .slow) }
         XCTAssertLessThan(target.frame.maxY, footer.frame.minY, "\(id) is behind the footer")
         return target
     }
 
-    private func assertNothingSent(_ stub: Stub, _ text: String) throws {
+    func assertNothingSent(_ stub: Stub, _ text: String) throws {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(try stub.decisions, [], text)
     }
+}
 
+@MainActor
+final class ApprovalTests: AppTestCase {
     // T89, steps 1, 2, 4 and 5. UC21 and UC22 from the line to the result.
     // T83, step 6: the stub in Go checks the signature of the app.
     func testOnlyAFullHoldApproves() throws {
@@ -81,7 +86,7 @@ final class ApprovalTests: XCTestCase {
 
     // T89, step 6; UC23.
     func testDenyGoesAtOnce() throws {
-        let stub = try Stub("deny")
+        let stub = try Stub("credentials")
         let app = enrol(stub)
         wait(app, "deny").tap()
         wait(app, "denied")
@@ -112,6 +117,8 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(element(app, "fact-World").label, "World: welt-a")
         XCTAssertEqual(element(app, "fact-VM").label, "VM: vm-beispiel-1")
         XCTAssertEqual(element(app, "fact-Project").label, "Project: beispielprojekt")
+        XCTAssertEqual(element(app, "fact-Node ID").label, "Node ID: nBEISPIEL1")
+        XCTAssertEqual(element(app, "footer-environment").label, "Environment TEST")
         XCTAssertEqual(element(app, "command-Program").label, "Program: /usr/bin/psql")
         XCTAssertEqual(element(app, "argument-2").label, "Argument 2: datenbank-test.beispiel.internal")
         XCTAssertEqual(element(app, "argument-5").label, "Argument 5: $'select a.nummer, a.status, k.bezeichnung from "
@@ -137,12 +144,45 @@ final class ApprovalTests: XCTestCase {
         XCTAssertEqual(try stub.decisions.first?.scope, ["c1", "c2"])
     }
 
+    /// A device approves each environment. The environment stays visible next to
+    /// the button when the banner is out of view. The hold waits longer than 16
+    /// nonces live (32 s), so the app must sign a newer answer.
+    func testProdStaysVisibleAndALongLookIsNoProblem() throws {
+        let stub = try Stub("prod")
+        let app = enrol(stub)
+        show(app, "credential-c6").tap()
+        let strip = wait(app, "footer-environment")
+        XCTAssertEqual(strip.label, "Environment PROD")
+        XCTAssertTrue(strip.isHittable)
+        XCTAssertLessThanOrEqual(strip.frame.maxY, element(app, "hold").frame.minY)
+        XCTAssertTrue(element(app, "credential-c6").label.contains("environment PROD"))
+        Thread.sleep(forTimeInterval: 36)
+        element(app, "hold").press(forDuration: 1.5)
+        wait(app, "approved")
+        XCTAssertEqual(try stub.decisions.map(\.decision), ["approve"])
+        XCTAssertEqual(try stub.decisions.first?.scope, ["c6"])
+    }
+
+    func testADeviationShowsTheActiveGrant() throws {
+        let app = enrol(try Stub("deviation"))
+        wait(app, "banner")
+        XCTAssertTrue(element(app, "banner").label.contains("Deviation from active grant"))
+        XCTAssertEqual(element(app, "fact-Process").label, "Process: /usr/local/bin/coding-agent")
+        XCTAssertTrue(element(app, "fact-Active grant").label.hasPrefix("Active grant: 1 credential in beispiel.app.k8s-dev, valid until"))
+        XCTAssertTrue(element(app, "credential-c1").label.contains("NEW ITEM"))
+        XCTAssertTrue(element(app, "credential-c2").label.contains("NEW VAULT"))
+    }
+
     // T72 (part of the app): nothing is sent after the deadline.
     func testAnExpiredRequestLeavesTheScreen() throws {
         let stub = try Stub("short")
         let app = enrol(stub)
         wait(app, "hold")
-        wait(app, "expired", 20)
+        // The daemon can answer "no request" before the clock of the app ends.
+        // It does not tell the reason, so the app has another page for that.
+        let end = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'expired', 'gone'}")).firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 20))
+        XCTAssertFalse(element(app, "hold").exists)
         XCTAssertEqual(try stub.decisions, [])
     }
 
@@ -163,31 +203,6 @@ final class ApprovalTests: XCTestCase {
         try second.stop()
         wait(again, "unreachable")
         XCTAssertFalse(element(again, "hold").exists, "an old request is visible")
-    }
-
-    /// Enrolment, request and decision over the own node of the app, in the
-    /// test tailnet of device-app/scripts/node-test.sh on 127.0.0.1.
-    func testTheOwnNodeReachesTheDaemon() throws {
-        let environment = ProcessInfo.processInfo.environment
-        guard let control = environment["A38_NODE_CONTROL"], let url = environment["A38_NODE_URL"],
-              let port = environment["A38_NODE_PORT"] else {
-            throw XCTSkip("only mise run device-app:test:node sets up the test tailnet")
-        }
-        let stub = try Stub("two", query: "?port=\(port)&url=\(url)&control=\(control)")
-        let app = enrol(stub)
-        wait(app, "hold", 40)
-        show(app, "credential-c1").tap()
-        // A new node from the stored state, without a key to join.
-        XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
-        app.activate()
-        wait(app, "hold", 40)
-        XCTAssertEqual(element(app, "count").label, "0 of 2 selected")
-        show(app, "credential-c1").tap()
-        Thread.sleep(forTimeInterval: 2)
-        element(app, "hold").press(forDuration: 1.5)
-        wait(app, "approved")
-        XCTAssertEqual(try stub.decisions.map(\.decision), ["approve"])
     }
 
     /// The request does not survive the background (T88, step 1).

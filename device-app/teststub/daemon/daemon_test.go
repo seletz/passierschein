@@ -1,0 +1,231 @@
+package daemon
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// phone is a device in software. It speaks only over HTTP, as the app does.
+type phone struct {
+	t          *testing.T
+	b          *Broker
+	now        time.Time
+	url        string
+	key, plain *ecdsa.PrivateKey
+	device     string // the fingerprint in the receipt
+}
+
+func public(t *testing.T, k *ecdsa.PrivateKey) []byte {
+	t.Helper()
+	p, err := k.PublicKey.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func newPhone(t *testing.T) *phone {
+	t.Helper()
+	p := &phone{t: t, now: time.Unix(1797069600, 0)}
+	var err error
+	if p.b, err = NewBroker(func() time.Time { return p.now }); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []**ecdsa.PrivateKey{&p.key, &p.plain} {
+		if *k, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := httptest.NewServer(p.b.Handler(func(string) {}, func(Request, error) {}))
+	t.Cleanup(srv.Close)
+	p.url = srv.URL
+	qr, err := p.b.OpenEnrolment(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof, err := EnrolProof(qr.Code, public(t, p.key), public(t, p.plain))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s Signed
+	p.post("/v1/enrol", EnrolRequest{Key: public(t, p.key), PlainKey: public(t, p.plain), Proof: proof}, "", &s)
+	var receipt struct {
+		Device string `json:"device"`
+	}
+	if err := json.Unmarshal(s.Payload, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	p.device = receipt.Device
+	if err := p.b.ConfirmDevice(p.device); err != nil {
+		t.Fatal(err)
+	}
+	p.b.AddRequest(Samples()["credentials"], 5*time.Minute)
+	return p
+}
+
+// post sends a message. It expects the status 200, or the status and the code
+// of refusal, for example "403 rejected".
+func (p *phone) post(path string, body any, refusal string, out any) {
+	p.t.Helper()
+	b, err := json.Marshal(body)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	r, err := http.Post(p.url+path, "application/json", bytes.NewReader(b))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer r.Body.Close()
+	got := ""
+	if r.StatusCode != http.StatusOK {
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&e)
+		got = fmt.Sprintf("%d %s", r.StatusCode, e.Error)
+	}
+	if got != refusal {
+		p.t.Fatalf("POST %s: refusal %q, want %q", path, got, refusal)
+	}
+	if out != nil && got == "" {
+		if err := json.NewDecoder(r.Body).Decode(out); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+}
+
+func (p *phone) sign(k *ecdsa.PrivateKey, domain string, v any) Signed {
+	p.t.Helper()
+	s, err := SignWith(k, domain, v)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return s
+}
+
+// fetch signs a fetch with a fresh challenge, but does not send it.
+func (p *phone) fetch() Signed {
+	p.t.Helper()
+	var c struct {
+		Challenge string `json:"challenge"`
+	}
+	p.post("/v1/challenge", struct{}{}, "", &c)
+	return p.sign(p.plain, FetchDomain, map[string]any{"v": 1, "device": p.device, "challenge": c.Challenge})
+}
+
+func (p *phone) pending(s Signed, refusal string) Signed {
+	p.t.Helper()
+	var out Signed
+	p.post("/v1/pending", s, refusal, &out)
+	return out
+}
+
+func (p *phone) decide(k *ecdsa.PrivateKey, domain, decision string, offer Signed, refusal string) {
+	p.t.Helper()
+	var o Offer
+	if err := json.Unmarshal(offer.Payload, &o); err != nil {
+		p.t.Fatal(err)
+	}
+	d := Binding{Version: 1, RequestID: o.RequestID, ViewHash: HashOffer(offer.Payload), Decision: decision,
+		Scope: []string{}, ExpiresAt: o.ExpiresAt, Nonce: o.Nonce, DeviceKey: p.device}
+	if decision == DecisionApprove {
+		d.Scope, d.Lifetime = []string{"c1"}, o.Facts.Lifetimes[0]
+	}
+	p.post("/v1/requests/"+o.RequestID+"/decision", p.sign(k, domain, d), refusal, nil)
+}
+
+// T75: the fingerprint of the device covers both keys (D123).
+func TestTheFingerprintCoversBothKeys(t *testing.T) {
+	p := newPhone(t)
+	want := Fingerprint(append(public(t, p.key), public(t, p.plain)...))
+	if p.device != want {
+		t.Errorf("device = %s, want the fingerprint of both keys %s", p.device, want)
+	}
+}
+
+// D123: a fetch needs a fresh random value of the daemon, valid one time.
+func TestAFetchNeedsAFreshChallenge(t *testing.T) {
+	p := newPhone(t)
+	first := p.fetch()
+	p.pending(first, "")
+	p.pending(first, "403 rejected")
+
+	p.pending(p.sign(p.plain, FetchDomain, map[string]any{"v": 1, "device": p.device, "challenge": "invented"}), "403 rejected")
+	p.pending(p.sign(p.plain, FetchDomain, map[string]any{"device": p.device, "time": p.now.Unix()}), "400 invalid_request")
+
+	old := p.fetch()
+	p.now = p.now.Add(61 * time.Second)
+	p.pending(old, "403 rejected")
+	p.pending(p.fetch(), "")
+}
+
+// T79, step 1 and 4: a rejection counts at once, a fetch is no rejection.
+func TestARejectionNeedsNoWait(t *testing.T) {
+	p := newPhone(t)
+	p.decide(p.plain, FetchDomain, DecisionReject, p.pending(p.fetch(), ""), "403 rejected")
+	p.decide(p.plain, RejectDomain, DecisionReject, p.pending(p.fetch(), ""), "")
+	if r, _ := p.b.Get("req-credentials"); r.Decision != DecisionReject {
+		t.Errorf("decision = %q, want a rejection", r.Decision)
+	}
+}
+
+// D106: an approval in the first 1.5 s does not count.
+func TestAnApprovalNeedsTheWait(t *testing.T) {
+	p := newPhone(t)
+	p.decide(p.key, DecisionDomain, DecisionApprove, p.pending(p.fetch(), ""), "403 rejected")
+	offer := p.pending(p.fetch(), "")
+	p.now = p.now.Add(1500 * time.Millisecond)
+	p.decide(p.key, DecisionDomain, DecisionApprove, offer, "")
+}
+
+// Only the last 16 nonces of a device stay valid.
+func TestTheOldestNonceGoesFirst(t *testing.T) {
+	p := newPhone(t)
+	var offers []Signed
+	for range 17 {
+		offers = append(offers, p.pending(p.fetch(), ""))
+	}
+	p.decide(p.plain, RejectDomain, DecisionReject, offers[0], "403 rejected")
+	p.decide(p.plain, RejectDomain, DecisionReject, offers[1], "")
+}
+
+// The end of a request has its own code. A device that is not confirmed and
+// a message with an unknown field have one too.
+func TestErrorCodes(t *testing.T) {
+	p := newPhone(t)
+	one, two := p.pending(p.fetch(), ""), p.pending(p.fetch(), "")
+	p.decide(p.plain, RejectDomain, DecisionReject, one, "")
+	p.decide(p.plain, RejectDomain, DecisionReject, two, "409 decided")
+
+	p.b.AddRequest(Request{ID: "req-late", Facts: Samples()["credentials"].Facts}, time.Minute)
+	late := p.pending(p.fetch(), "")
+	p.now = p.now.Add(time.Minute)
+	p.decide(p.plain, RejectDomain, DecisionReject, late, "409 expired")
+
+	p.post("/v1/pending", map[string]any{"payload": "", "signature": "", "note": 1}, "400 invalid_request", nil)
+	p.post("/v1/status", struct{}{}, "404 not_found", nil)
+
+	b, err := NewBroker(time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(b.Handler(func(string) {}, func(Request, error) {}))
+	defer srv.Close()
+	p.url = srv.URL
+	p.post("/v1/challenge", struct{}{}, "403 rejected", nil)
+	p.post("/v1/enrol", EnrolRequest{}, "403 enrolment_closed", nil)
+	if _, err := b.OpenEnrolment(srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	p.post("/v1/enrol", EnrolRequest{Key: public(t, p.key), PlainKey: public(t, p.plain)}, "403 rejected", nil)
+	// The first message uses up the window.
+	p.post("/v1/enrol", EnrolRequest{}, "403 enrolment_closed", nil)
+}

@@ -160,7 +160,7 @@ description = "macOS only: build TailscaleKit for the simulator from a fixed com
 run = "bash device-app/scripts/tailscalekit.sh"
 
 [tasks."device-app:test:node"]
-description = "macOS only: one UI test over the own node of the app in a test tailnet on 127.0.0.1 (after device-app:tailscalekit)"
+description = "macOS only: the UI tests over the own node of the app in a test tailnet on 127.0.0.1 (after device-app:tailscalekit); device-app:test:node -- iphone|ipad"
 run = "bash device-app/scripts/node-test.sh"
 
 [tasks."device-app:shots"]
