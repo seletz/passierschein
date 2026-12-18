@@ -56,6 +56,16 @@ Gib den Schlüssel nie als Argument an. Er steht sonst in der Prozessliste und i
 
 Unter macOS geht die Aufnahme auch in `a38 tui`: Öffne den Reiter `4 worlds`, wähle die VM und drücke `enter`. Tippe den Namen, wähle das Projekt und bestätige mit `ctrl+s`.
 
+Kennst du die VM nicht, verwirf den Versuch:
+
+```sh
+a38 world discard welt-a nBeispiel1CNTRL
+```
+
+Die VM wartet dann 24 Stunden lang nicht neu ({{ ref("D139") }}).
+In `a38 tui` öffnest du dafür den Dialog der VM und drückst `ctrl+d`, dann `ctrl+s`.
+Ohne Antwort verlässt ein Versuch die Liste nach 24 Stunden.
+
 `a38 world remove` entfernt eine VM. Entferne den Knoten danach auch in der Verwaltung des Tailnets.
 
 ## Beitritt wiederholen
