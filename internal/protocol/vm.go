@@ -8,7 +8,7 @@ const (
 	TypeVMsList Type = "vms_list"
 	// TypeVMs is the answer to vms_list.
 	TypeVMs Type = "vms"
-	// TypeVMChange admits, changes or removes one VM.
+	// TypeVMChange admits, changes, removes or discards one VM.
 	TypeVMChange Type = "vm_change"
 	// TypeVMChanged is the answer to vm_change.
 	TypeVMChanged Type = "vm_changed"
@@ -22,6 +22,8 @@ const (
 	VMUpdate = "update"
 	// VMRemove removes an admitted VM.
 	VMRemove = "remove"
+	// VMDiscard discards the attempt of a waiting VM (D139).
+	VMDiscard = "discard"
 )
 
 // maxNodeID is the longest ID of a node in a message. The configuration
@@ -54,6 +56,9 @@ type WorldVMs struct {
 	// Waiting lists the VMs that tried to connect and that the human did
 	// not admit, the oldest first. The daemon holds them only in memory.
 	Waiting []WaitingVM `json:"waiting"`
+	// Rejected lists the VMs whose attempt the human discarded, the oldest
+	// first. The daemon holds them only in memory.
+	Rejected []RejectedVM `json:"rejected"`
 	// Admitted lists the admitted VMs.
 	Admitted []AdmittedVM `json:"admitted"`
 }
@@ -70,6 +75,16 @@ type WaitingVM struct {
 	FirstSeen time.Time `json:"first_seen"`
 }
 
+// RejectedVM is a VM whose attempt the human discarded (D139).
+type RejectedVM struct {
+	// NodeID, ClaimedName and Tags are those of the [WaitingVM].
+	NodeID      string   `json:"node_id"`
+	ClaimedName string   `json:"claimed_name"`
+	Tags        []string `json:"tags"`
+	// Until is the end of the rejection. A new attempt waits again after it.
+	Until time.Time `json:"until"`
+}
+
 // AdmittedVM is the assignment of a VM in the configuration.
 type AdmittedVM struct {
 	// NodeID is the stable ID of the node.
@@ -80,20 +95,23 @@ type AdmittedVM struct {
 	Project string `json:"project"`
 }
 
-// VMChange admits, changes or removes one VM. The daemon writes the change
-// into the configuration and applies it (D91).
+// VMChange admits, changes, removes or discards one VM. The daemon writes the
+// change into the configuration and applies it (D91). A discard changes only
+// the memory of the daemon.
 type VMChange struct {
 	Header
 	// ID is the correlation ID.
 	ID string `json:"id"`
-	// Action is [VMAdmit], [VMUpdate] or [VMRemove].
+	// Action is [VMAdmit], [VMUpdate], [VMRemove] or [VMDiscard].
 	Action string `json:"action"`
 	// World and NodeID name the VM together (D83).
 	World  string `json:"world"`
 	NodeID string `json:"node_id"`
-	// Name is the new name of the VM. It is empty for [VMRemove].
+	// Name is the new name of the VM. It is empty for [VMRemove] and
+	// [VMDiscard].
 	Name string `json:"name,omitempty"`
-	// Project is the new project of the VM. It is empty for [VMRemove].
+	// Project is the new project of the VM. It is empty for [VMRemove] and
+	// [VMDiscard].
 	Project string `json:"project,omitempty"`
 }
 
@@ -139,6 +157,14 @@ func (m *VMs) Validate() error {
 				return err
 			}
 		}
+		for _, v := range w.Rejected {
+			if err := firstError(
+				checkText("node_id", v.NodeID, maxNodeID, false),
+				checkText("claimed_name", v.ClaimedName, MaxClaimLength, false),
+			); err != nil {
+				return err
+			}
+		}
 		for _, v := range w.Admitted {
 			if err := firstError(
 				checkText("node_id", v.NodeID, maxNodeID, false),
@@ -171,12 +197,12 @@ func (m *VMChange) Validate() error {
 		if m.Name == "" || m.Project == "" {
 			return invalid("the action %s needs a name and a project", m.Action)
 		}
-	case VMRemove:
+	case VMRemove, VMDiscard:
 		if m.Name != "" || m.Project != "" {
-			return invalid("the action remove has no name and no project")
+			return invalid("the action %s has no name and no project", m.Action)
 		}
 	default:
-		return invalid("the action is not admit, update or remove")
+		return invalid("the action is not admit, update, remove or discard")
 	}
 	return nil
 }

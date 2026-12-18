@@ -88,7 +88,7 @@ func (s *Server) identifyDevice(r *http.Request) (device.Node, bool) {
 // noteDevice writes a refused message to the log. A node that sends them in
 // a loop gets one line in each minute, as on the node of a world.
 func (s *Server) noteDevice(nodeID string, tags []string, reason string) {
-	if write, skipped := s.rejects.note(rejectKey{s.deviceNode.World(), nodeID, reason}, s.clock.Now()); write {
+	if write, skipped := s.rejects.note(logKey{s.deviceNode.World(), nodeID, reason}, s.clock.Now()); write {
 		s.log.Warn("message on the node of the approval refused", "node_id", nodeID, "tags", tags, "reason", reason, "skipped", skipped)
 	}
 }
