@@ -3,7 +3,7 @@
 // OmniWM"); do not change them without a new check under OmniWM.
 import AppKit
 
-final class ApprovalPanel: NSPanel {
+class ApprovalPanel: NSPanel {
     /// Esc. The panel must be the key window, so the human clicked into it
     /// before.
     var onCancel: () -> Void = {}

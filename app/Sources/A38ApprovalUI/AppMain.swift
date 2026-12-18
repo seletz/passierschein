@@ -28,6 +28,11 @@ public enum AppMain {
             if options.noWindow { runHeadlessNotice(notice, options: options) }
             #endif
             runNotice(notice, options: options)
+        case let .enrolment(request, options):
+            #if A38_TEST_SWITCHES
+            if options.noWindow { runHeadlessEnrolment(request, options: options, startedAt: startedAt) }
+            #endif
+            runEnrolment(request, options: options, startedAt: startedAt)
         }
     }
 
@@ -103,6 +108,62 @@ public enum AppMain {
         emit(.failure(.internal, "the run loop ended without a decision", requestID: request.requestID, elapsedMS: 0),
              request: request)
     }
+
+    private static func runEnrolment(_ request: EnrolmentRequest, options: Options, startedAt: TimeInterval) -> Never {
+        let app = startApp()
+        var armDelay = ApprovalViewModel.armDelay
+        #if A38_TEST_SWITCHES
+        armDelay = options.demoArmDelay ?? armDelay
+        #endif
+        let model = EnrolmentViewModel(request: request, authenticator: authenticator(options),
+                                       startedAt: startedAt, clock: monotonicNow,
+                                       timeoutOverride: options.autoClose, armDelay: armDelay)
+        model.onFinish = { emit($0, request: request) }
+        #if A38_TEST_SWITCHES
+        model.applyDemo(text: options.demoText)
+        if let path = options.demoRender {
+            model.tick()
+            renderDemo(EnrolmentView(model: model), path: path, dark: options.demoAppearance == .dark)
+        }
+        #endif
+
+        let panel = EnrolmentPanel(width: EnrolmentView.width)
+        panel.title = UIText.windowTitle
+        panel.onCancel = { model.cancel() }
+        let hosting = NSHostingView(rootView: EnrolmentView(model: model))
+        panel.contentView = hosting
+        panel.setContentSize(hosting.fittingSize)
+        let timer = Timer(timeInterval: 0.1, repeats: true) { _ in
+            MainActor.assumeIsolated { model.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        keep = [model, panel, hosting, timer]
+        show(panel, options: options)
+        app.run()
+        exit(ExitCode.internalError.rawValue)
+    }
+
+    #if A38_TEST_SWITCHES
+    /// Test switch --demo-render: draws the view into a PNG file. The window
+    /// never appears on the screen.
+    private static func renderDemo(_ view: some View, path: String, dark: Bool) -> Never {
+        let hosting = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: hosting.fittingSize),
+                              styleMask: [.borderless], backing: .buffered, defer: true)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        guard let image = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { exit(ExitCode.internalError.rawValue) }
+        hosting.cacheDisplay(in: hosting.bounds, to: image)
+        do {
+            try image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        } catch {
+            diagnose("cannot write the picture")
+            exit(ExitCode.internalError.rawValue)
+        }
+        exit(ExitCode.success.rawValue)
+    }
+    #endif
 
     private static func runNotice(_ notice: Notice, options: Options) -> Never {
         let app = startApp()

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "device_enrolment",
+  "enrolment_id": "enrol-0003",
+  "step": "confirm",
+  "timeout_seconds": 240,
+  "fingerprint": "3f7a91c25d0e48b6a1f4c7029be8d513",
+  "claimed_name": "a38-geraet",
+  "taken_names": [
+    "tablet-beispiel"
+  ]
+}

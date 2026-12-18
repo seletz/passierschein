@@ -19,7 +19,7 @@ public enum TestSwitches {
     public static let names: Set<String> = [
         "--request", "--skip-auth", "--fake-auth", "--auto-close", "--no-window",
         "--demo-select", "--demo-scroll-end", "--demo-arm-delay", "--demo-confirm", "--debug-window",
-        "--demo-appearance",
+        "--demo-appearance", "--demo-text", "--demo-render",
     ]
 }
 
@@ -59,6 +59,10 @@ public struct Options: Equatable, Sendable {
     /// Show the window in this appearance, not in the appearance of the
     /// system. For screenshots only.
     public var demoAppearance: DemoAppearance?
+    /// The input of the human in an enrolment: the auth key or the name.
+    public var demoText: String?
+    /// Draw the window into this PNG file and end. No window appears.
+    public var demoRender: String?
 
     public init() {}
 }
@@ -95,6 +99,8 @@ Test switches (debug build only):
   --demo-confirm            Click the confirm action once it is active.
   --debug-window            Write the window attributes to the standard error.
   --demo-appearance <a>     Show the window light or dark.
+  --demo-text <text>        The input in an enrolment: auth key or name.
+  --demo-render <file>      Draw the window into a PNG file; no window appears.
 """
 #else
 let usageTestSwitches = ""
@@ -178,6 +184,10 @@ private func parseTestSwitch(_ flag: String, into options: inout Options,
             throw UsageError(message: "the value of --demo-appearance must be light or dark")
         }
         options.demoAppearance = appearance
+    case "--demo-text":
+        options.demoText = try value(flag)
+    case "--demo-render":
+        options.demoRender = try value(flag)
     default:
         throw UsageError(message: "the option \(flag) is not known")
     }

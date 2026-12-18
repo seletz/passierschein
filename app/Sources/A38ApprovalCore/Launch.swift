@@ -10,6 +10,8 @@ public enum Launch: Sendable, Equatable {
     case approval(ApprovalRequest, Options)
     /// Show a valid notice.
     case notice(Notice, Options)
+    /// Show one step of the enrolment of a device.
+    case enrolment(EnrolmentRequest, Options)
 }
 
 /// The version of the app. The build of the bundle sets the same value in
@@ -60,6 +62,7 @@ public func prepare(arguments: [String], testSwitches: Bool = TestSwitches.compi
         switch try decodeMessage(data) {
         case .request(let request): return .approval(request, options)
         case .notice(let notice): return .notice(notice, options)
+        case .enrolment(let request): return .enrolment(request, options)
         }
     } catch {
         return invalid(error)
@@ -101,6 +104,17 @@ public func emit(_ decision: Decision, request: ApprovalRequest?) -> Never {
     var detail = ""
     if let error = checked.error { detail = ", error \(error.code.rawValue): \(error.message)" }
     diagnose("request \(id): outcome \(checked.outcome.rawValue), exit \(code.rawValue)\(detail)")
+    exit(code.rawValue)
+}
+
+/// Writes the answer to a step of the enrolment and ends the app. The
+/// diagnostic holds neither the auth key nor the name.
+public func emit(_ answer: EnrolmentAnswer, request: EnrolmentRequest) -> Never {
+    let checked = guardEnrolment(answer, request: request)
+    let code = checked.exitCode
+    FileHandle.standardOutput.write(Data((encodeEnrolment(checked) + "\n").utf8))
+    let detail = checked.error.map { ", error \($0.code.rawValue): \($0.message)" } ?? ""
+    diagnose("enrolment \(request.enrolmentID): step \(request.step.rawValue), outcome \(checked.outcome.rawValue), exit \(code.rawValue)\(detail)")
     exit(code.rawValue)
 }
 
@@ -151,5 +165,28 @@ public func runHeadlessNotice(_ notice: Notice, options: Options) -> Never {
     Thread.sleep(forTimeInterval: options.autoClose ?? 0)
     model.close()
     exit(ExitCode.success.rawValue)
+}
+
+/// Test switch --no-window for an enrolment. --demo-text is the input of the
+/// human.
+@MainActor
+public func runHeadlessEnrolment(_ request: EnrolmentRequest, options: Options, startedAt: TimeInterval) -> Never {
+    let model = EnrolmentViewModel(request: request, authenticator: FakeAuthenticator(outcome: options.fakeAuth ?? .cancelled),
+                                   startedAt: startedAt, clock: monotonicNow, timeoutOverride: options.autoClose,
+                                   armDelay: options.demoArmDelay ?? ApprovalViewModel.armDelay)
+    model.onFinish = { emit($0, request: request) }
+    model.applyDemo(text: options.demoText)
+    var confirmed = false
+    let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+        MainActor.assumeIsolated {
+            model.tick()
+            if options.demoConfirm, !confirmed, model.canConfirm {
+                confirmed = true
+                Task { @MainActor in await model.confirm() }
+            }
+        }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    while true { RunLoop.main.run(mode: .default, before: .distantFuture) }
 }
 #endif

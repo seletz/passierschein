@@ -40,8 +40,8 @@ func TestEnrolment(t *testing.T) {
 	if err := strictJSON(s.Payload, &r); err != nil || Fingerprint(r.DaemonKey) != qr.Fingerprint || Verify(r.DaemonKey, DomainEnrol, s) != nil {
 		t.Errorf("the receipt is not from the daemon of the QR code: %+v, %v", r, err)
 	}
-	want := Candidate{Fingerprint: r.Device, ClaimedName: dev.node.Name}
-	if c := recv(t, h.ui.asked); c != want || r.Device != DeviceFingerprint(dev.pub, dev.ppub) || r.Key != Fingerprint(dev.pub) || r.PlainKey != Fingerprint(dev.ppub) {
+	want := Candidate{Fingerprint: r.Device, ClaimedName: dev.node.Name, Left: EnrolLifetime}
+	if c := recv(t, h.ui.asked); !reflect.DeepEqual(c, want) || r.Device != DeviceFingerprint(dev.pub, dev.ppub) || r.Key != Fingerprint(dev.pub) || r.PlainKey != Fingerprint(dev.ppub) {
 		t.Errorf("candidate = %+v, receipt = %+v", c, r)
 	}
 	if h.desk.Listed(deviceNode) {
@@ -335,6 +335,24 @@ func TestFakeEnrolUI(t *testing.T) {
 	}
 	if with, ok := h.desk.confirmedWith(touchID); !ok || with != config.ConfirmedNone {
 		t.Errorf("faked UI with Touch ID = %s", with)
+	}
+}
+
+// D109: with the fake backend the app must still answer with Touch ID, but the
+// list does not name it: the daemon does not know who answered.
+func TestEnrolmentWithFakeBackend(t *testing.T) {
+	for _, fake := range []bool{false, true} {
+		h := newHarness(t, func(o *Options) { o.FakeBackend = fake })
+		want := config.ConfirmedTouchID
+		if fake {
+			want = config.ConfirmedNone
+		}
+		if with, ok := h.desk.confirmedWith(touchID); !ok || with != want {
+			t.Errorf("fake backend %v: Touch ID = %q, %v, want %q", fake, with, ok, want)
+		}
+		if _, ok := h.desk.confirmedWith(approval.AuthResult{Policy: "skipped", OK: true}); ok {
+			t.Errorf("fake backend %v: an answer without Touch ID confirms", fake)
+		}
 	}
 }
 

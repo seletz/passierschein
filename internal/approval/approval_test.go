@@ -159,7 +159,7 @@ func TestAppSamples(t *testing.T) {
 	if err != nil || len(samples) < 6 {
 		t.Fatalf("app/Samples: %d files, err %v", len(samples), err)
 	}
-	var requests, notices, execs int
+	var requests, notices, execs, enrolments int
 	for _, path := range samples {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			data, err := os.ReadFile(path)
@@ -180,6 +180,9 @@ func TestAppSamples(t *testing.T) {
 			case TypeNotice:
 				msg = &Notice{}
 				notices++
+			case TypeEnrolment:
+				msg = &EnrolmentRequest{}
+				enrolments++
 			default:
 				t.Fatalf("type = %q", head.Type)
 			}
@@ -224,8 +227,8 @@ func TestAppSamples(t *testing.T) {
 			}
 		})
 	}
-	if requests < 4 || notices < 2 || execs < 4 {
-		t.Errorf("samples: %d requests, %d notices, %d of the exec way", requests, notices, execs)
+	if requests < 4 || notices < 2 || execs < 4 || enrolments != 3 {
+		t.Errorf("samples: %d requests, %d notices, %d of the exec way, %d of the enrolment", requests, notices, execs, enrolments)
 	}
 }
 

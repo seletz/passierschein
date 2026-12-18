@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "type": "device_enrolment",
+  "enrolment_id": "enrol-0002",
+  "step": "show",
+  "timeout_seconds": 300,
+  "qr": "{\"v\":1,\"url\":\"http://100.64.0.1:7443\",\"auth_key\":\"beispiel-auth-key\",\"code\":\"AAAAAAAAAAAAAAAAAAAAAAAAAA\",\"fingerprint\":\"00112233445566778899aabbccddeeff\"}"
+}

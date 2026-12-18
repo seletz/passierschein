@@ -7,7 +7,7 @@ tags:
 ---
 # Freigabe-App
 
-Die Freigabe-App zeigt dem Menschen eine Freigabeanfrage oder eine Meldung ({{ ref("F11") }}).
+Die Freigabe-App zeigt dem Menschen eine Freigabeanfrage, eine Meldung oder die Aufnahme eines Geräts ({{ ref("F11") }}, {{ ref("F34") }}).
 Der Daemon `a38 serve` startet die App je Nachricht ({{ ref("D6") }}).
 Die App heißt „Passierschein“.
 Das Kommandozeilenwerkzeug heißt weiter `a38`.
@@ -17,7 +17,8 @@ Das Paket und die Module (`A38ApprovalCore`, `A38ApprovalUI`) behalten ihren Nam
 Das ausführbare Programm heißt `Passierschein`.
 Das App-Bundle heißt `Passierschein.app`.
 
-Die App kennt keinen Secret-Wert.
+Die App kennt keinen Secret-Wert aus einem Vault.
+Nur bei der Aufnahme eines Geräts sieht sie den Auth-Key und den Text des QR-Codes ([Aufnahme eines Geräts](#aufnahme-eines-gerats)).
 Die Nachricht enthält je Zugangsdatum nur Kennung, Konto, Vault, Titel und Feld.
 
 Das Feld `account` nennt das 1Password-Konto des Vaults ({{ ref("D74") }}).
@@ -48,6 +49,7 @@ Die App zeigt dann nur den Vault.
 | `A38ApprovalUI` | Fenster (`NSPanel`), Ansichten in SwiftUI, Touch ID mit LocalAuthentication |
 | `Passierschein` | Einstieg des Programms |
 | `Tests/A38ApprovalCoreTests` | Tests mit Swift Testing, ohne Fenster und ohne Touch ID |
+| `Tests/A38ApprovalUITests` | Tests der Tasten und des QR-Codes; kein Fenster erscheint |
 | `Samples/` | Beispielnachrichten mit neutralen Daten |
 
 Alle Texte der Oberfläche stehen in `app/Sources/A38ApprovalCore/Strings.swift`.
@@ -181,6 +183,30 @@ Ihre einzige Aktion ist „Close“.
 
 Die Meldung bleibt offen, bis der Mensch sie schließt.
 
+## Aufnahme eines Geräts
+
+`a38 device enrol` startet die Aufnahme ({{ ref("UC21") }}, {{ ref("D108") }}).
+Der Daemon startet die App für jeden Schritt neu, mit einer Nachricht vom Typ `device_enrolment`.
+
+| Schritt `step` | Ansicht | Felder der Nachricht | Antwort bei `approved` |
+|---|---|---|---|
+| `open` | verdeckte Eingabe des Auth-Keys, Touch ID | keine | `auth_key`, `auth` |
+| `show` | QR-Code | `qr` | keine: der Daemon beendet die App, sobald das Gerät antwortet |
+| `confirm` | Fingerabdruck, Name, Touch ID | `fingerprint`, `claimed_name`, `taken_names` | `name`, `auth` |
+
+Jede Nachricht enthält auch `version`, `enrolment_id` und `timeout_seconds`.
+Die Antwort ist eine Zeile vom Typ `device_enrolment_answer` mit `enrolment_id` und `outcome`.
+Ergebnisse und Exit-Codes sind die der [Entscheidung](#entscheidung).
+
+- Die Bestätigung ist 1,5 Sekunden lang gesperrt, wie bei einer Freigabeanfrage.
+- Touch ID in Schritt `confirm` braucht das Häkchen „The device shows the same fingerprint.“ und einen freien Namen.
+- Die App zeigt den Fingerabdruck in Gruppen zu vier Zeichen, wie das Gerät.
+- Der Name, den sich der Knoten selbst gibt, ist als ungeprüft markiert. Die App schlägt ihn nicht vor.
+- „Cancel“ und Esc beenden die Aufnahme, auch aus einem Textfeld. Die Eingabetaste löst nichts aus.
+- Cmd-V, Cmd-X und Cmd-A wirken in den Textfeldern.
+- Der Auth-Key steht nur in der Antwort von `open`, der Text des QR-Codes nur in der Nachricht von `show`. Beide stehen nie in der Standardfehlerausgabe ({{ ref("D121") }}).
+- Der Daemon nimmt nur eine Antwort mit bestandenem Touch ID an. `skipped` zählt nie.
+
 ## Protokoll
 
 Der Daemon startet `Passierschein.app/Contents/MacOS/Passierschein` oder ein einzelnes Programm `Passierschein` ohne Argumente.
@@ -191,8 +217,9 @@ Die App braucht keine weitere Variable.
 1. Der Daemon schreibt genau ein JSON-Objekt auf die Standardeingabe und schließt sie.
 2. Die App prüft die Nachricht vollständig, bevor sie ein Fenster öffnet.
 3. Bei einer Freigabeanfrage schreibt die App genau eine Zeile mit der Entscheidung auf die Standardausgabe und endet.
-4. Bei einer Meldung schreibt die App nichts auf die Standardausgabe. Sie endet mit 0, wenn der Mensch die Meldung schließt.
-5. Die Standardfehlerausgabe enthält nur Diagnosetext mit Kennungen und Codes, nie einen Text der Nachricht.
+4. Bei einem Schritt der Aufnahme schreibt die App genau eine Zeile mit der Antwort.
+5. Bei einer Meldung schreibt die App nichts auf die Standardausgabe. Sie endet mit 0, wenn der Mensch die Meldung schließt.
+6. Die Standardfehlerausgabe enthält nur Diagnosetext mit Kennungen und Codes, nie einen Text der Nachricht.
 
 Die Felder folgen den Go-Typen des Pakets `internal/approval` (siehe [Architektur](../explanation/architektur.md#freigabe-schnittstelle)).
 
@@ -205,7 +232,7 @@ Die App lehnt jede dieser Nachrichten ab, ohne ein Fenster zu öffnen:
 | mehr als 256 KiB | `invalid_request` |
 | kein einzelnes JSON-Objekt | `invalid_request` |
 | `version` ist nicht 1 | `unsupported_version` |
-| `type` ist nicht `approval_request` oder `notice` | `invalid_request` |
+| `type` ist nicht `approval_request`, `notice` oder `device_enrolment` | `invalid_request` |
 | ein unbekanntes Feld auf irgendeiner Ebene | `invalid_request` |
 | ein Pflichtfeld fehlt, ist `null` oder hat den falschen Typ | `invalid_request` |
 | eine Kennung ist leer, länger als 128 Zeichen oder enthält andere Zeichen als Buchstaben, Ziffern, `.`, `_`, `:`, `-` | `invalid_request` |
@@ -217,6 +244,7 @@ Die App lehnt jede dieser Nachrichten ab, ohne ein Fenster zu öffnen:
 | `deviation` ohne `existing_grant` oder `existing_grant` mit einem Eintrag ohne `deviation` | `invalid_request` |
 | `grant.ttl_seconds` ist nicht größer als 0 (ohne `exec` und bei `grant`) oder nicht 0 (bei `once`) | `invalid_request` |
 | `exec` verletzt eine Regel aus [Felder von `exec`](#felder-von-exec) | `invalid_request` |
+| ein Schritt der Aufnahme mit dem Feld eines anderen Schritts, mit einem `fingerprint` außer 32 Hex-Zeichen oder einem `qr` über 2331 Bytes | `invalid_request` |
 | eine Zeit ist nicht RFC 3339 | `invalid_request` |
 | eine Meldung über ein Projekt ohne `project` oder eine Störung des Daemons mit `project` | `invalid_request` |
 
@@ -306,6 +334,8 @@ Er lehnt jeden Schalter mit Exit-Code 64 ab.
 | `--demo-arm-delay <s>` | ändert die Sperre der Bestätigung |
 | `--demo-confirm` | klickt die Bestätigung, sobald sie aktiv ist (mit `--no-window`) |
 | `--debug-window` | schreibt die Eigenschaften des Fensters auf die Standardfehlerausgabe |
+| `--demo-text <text>` | Aufnahme: Eingabe des Menschen (Auth-Key oder Name), setzt auch das Häkchen des Vergleichs |
+| `--demo-render <datei>` | Aufnahme: zeichnet die Ansicht in eine PNG-Datei und endet, ohne Fenster (nur für Screenshots) |
 | `--demo-appearance <a>` | zeigt das Fenster hell (`light`) oder dunkel (`dark`), unabhängig vom System (nur für Screenshots) |
 
 Die gefälschte Authentifizierung meldet die Richtlinie `skipped`.
@@ -426,6 +456,7 @@ Zum Entwickeln nutzt du ein selbst gebautes `a38` (`mise run build`).
 | `exec-long.json` | sehr langes Kommando in test mit 16 Argumenten, Zeilenumbruch und Anführungszeichen |
 | `notice-daemon-fault.json` | Meldung einer Störung des Daemons |
 | `notice-project-config-invalid.json` | Meldung einer fehlerhaften Konfiguration eines Projekts |
+| `enrolment-open.json`, `enrolment-show.json`, `enrolment-confirm.json` | die drei Schritte der Aufnahme eines Geräts |
 
 Die Beispiele passen zu den Go-Typen von `internal/approval`.
 Der Go-Test `TestAppSamples` liest jede Datei streng (`DisallowUnknownFields`) und schreibt sie ohne Verlust zurück.
@@ -443,6 +474,8 @@ Die alten Beispiele unter `spikes/ui-popup/samples` bleiben als Aufzeichnung des
 | Entscheidung, Exit-Codes, letzte Prüfung, Schalter, Meldung | `DecisionTests.swift` |
 | Programm als Prozess wie vom Daemon gestartet ({{ ref("T14") }}, Teil 1) | `ProcessTests.swift` |
 | Kommando des exec-Wegs: Prüfung, Zustand, letzte Prüfung, Darstellung, Prozess ({{ ref("T38") }}, Teil Freigabeanfrage) | `ExecTests.swift` |
+| Aufnahme eines Geräts: Zustand, Prüfung, letzte Prüfung, Prozess ({{ ref("T75") }}, {{ ref("T87") }}, Teil) | `EnrolmentTests.swift` |
+| Tasten im Fenster der Aufnahme, QR-Code gegen einen Leser | `EnrolmentPanelTests.swift`, `QRCodeTests.swift` |
 | Beispiele gegen die Go-Typen | Go: `TestAppSamples` in `internal/approval` |
 | Daemon und App über echte Prozesse | Go: `TestAppE2E` in `cmd/a38` (`mise run app:e2e`) |
 

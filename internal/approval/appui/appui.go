@@ -13,6 +13,9 @@
 //     its standard output and ends with the exit code of the outcome. For
 //     a notice it shows the text, writes nothing and ends with 0 after the
 //     human closed it.
+//   - For a step of an enrolment ([approval.EnrolmentRequest], type
+//     "device_enrolment") it writes one [approval.EnrolmentAnswer] and ends as
+//     for a request. See [Enrolment].
 //   - The standard error of the app is dropped.
 //
 // Every irregularity is no approval (fail closed, D35): a start failure, a
@@ -230,14 +233,15 @@ func (u *UI) Approve(ctx context.Context, req approval.Request) (approval.Decisi
 	}
 }
 
-// finish turns the end of the app into a decision.
-func (u *UI) finish(req approval.Request, p *proc, waitErr error) (approval.Decision, error) {
+// answer reads the one JSON value that the app wrote into v. It returns the
+// outcome that the exit code stands for. No error holds the output.
+func (p *proc) answer(waitErr error, v any) (approval.Outcome, error) {
 	if p.out.over.Load() {
-		return approval.Decision{}, errors.New("appui: the output of the app is too large")
+		return "", errors.New("appui: the output of the app is too large")
 	}
 	code, err := exitCode(waitErr)
 	if err != nil {
-		return approval.Decision{}, err
+		return "", err
 	}
 	var want approval.Outcome
 	switch code {
@@ -250,18 +254,27 @@ func (u *UI) finish(req approval.Request, p *proc, waitErr error) (approval.Deci
 	default:
 		// 12, 64, 65, 70 and each other code. The text names the code
 		// only, never the output of the app.
-		return approval.Decision{}, fmt.Errorf("appui: the app failed with exit code %d", code)
+		return "", fmt.Errorf("appui: the app failed with exit code %d", code)
 	}
-	var d approval.Decision
 	dec := json.NewDecoder(bytes.NewReader(p.out.buf.Bytes()))
-	if err := dec.Decode(&d); err != nil {
-		return approval.Decision{}, errors.New("appui: the output of the app is not a decision")
+	if err := dec.Decode(v); err != nil {
+		return "", errors.New("appui: the output of the app is not a decision")
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return approval.Decision{}, errors.New("appui: the output of the app has more than one value")
+		return "", errors.New("appui: the output of the app has more than one value")
+	}
+	return want, nil
+}
+
+// finish turns the end of the app into a decision.
+func (u *UI) finish(req approval.Request, p *proc, waitErr error) (approval.Decision, error) {
+	var d approval.Decision
+	want, err := p.answer(waitErr, &d)
+	if err != nil {
+		return approval.Decision{}, err
 	}
 	if d.Outcome != want {
-		return approval.Decision{}, fmt.Errorf("appui: exit code %d does not fit the outcome %q", code, d.Outcome)
+		return approval.Decision{}, fmt.Errorf("appui: the exit code for %q does not fit the outcome %q", want, d.Outcome)
 	}
 	d, err = approval.ValidateDecision(req, d)
 	if err != nil {

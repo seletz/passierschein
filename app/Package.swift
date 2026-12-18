@@ -40,5 +40,11 @@ let package = Package(
             dependencies: ["A38ApprovalCore", "Passierschein"],
             swiftSettings: testSwitches
         ),
+        .testTarget(
+            name: "A38ApprovalUITests",
+            // Panels that never appear on the screen.
+            dependencies: ["A38ApprovalUI"],
+            swiftSettings: testSwitches
+        ),
     ]
 )

@@ -26,8 +26,8 @@ const (
 	// EnrolLifetime is the time that a window for an enrolment is open
 	// (D108).
 	EnrolLifetime = 5 * time.Minute
-	// openTimeout limits the dialog that opens the window.
-	openTimeout = approval.DefaultTimeout
+	// OpenTimeout limits the dialog that opens the window.
+	OpenTimeout = approval.DefaultTimeout
 	// codeBytes is the length of the code: 128 bits (D128).
 	codeBytes = 16
 )
@@ -35,7 +35,7 @@ const (
 // Errors of an enrolment for the human on the Mac.
 var (
 	// ErrNoEnrolUI: the UI of the daemon has no view for an enrolment.
-	ErrNoEnrolUI = errors.New("the approval app has no view for the enrolment of a device yet")
+	ErrNoEnrolUI = errors.New("the daemon has no view for the enrolment of a device")
 	// ErrEnrolBusy: another enrolment runs.
 	ErrEnrolBusy = errors.New("another enrolment runs")
 	// ErrNoAddress: the node of the approval is not in its tailnet.
@@ -80,6 +80,10 @@ type Candidate struct {
 	Fingerprint string
 	// ClaimedName is the name that the node gives itself.
 	ClaimedName string
+	// TakenNames are the names of the devices in the list.
+	TakenNames []string
+	// Left is the time until the enrolment ends.
+	Left time.Duration
 }
 
 // Naming is the answer of [EnrolUI.Confirm].
@@ -248,7 +252,7 @@ func (d *Desk) enrolDevice(ctx context.Context, url string, authKey token.Token,
 
 // askOpen asks the human to open the window.
 func (d *Desk) askOpen(ctx context.Context) (Opening, error) {
-	ctx, cancel := withTimeout(ctx, d.clock, openTimeout)
+	ctx, cancel := withTimeout(ctx, d.clock, OpenTimeout)
 	defer cancel()
 	o, err := d.ui.Open(ctx)
 	if err != nil {
@@ -313,7 +317,11 @@ func (d *Desk) waitDevice(ctx context.Context, url string, authKey token.Token, 
 func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time) (config.Device, error) {
 	dev := reg.device
 	fp := DeviceFingerprint(dev.Key, dev.PlainKey)
-	naming, err := d.ui.Confirm(ctx, Candidate{Fingerprint: fp, ClaimedName: reg.claimed})
+	var taken []string
+	for _, c := range d.Devices() {
+		taken = append(taken, c.Name)
+	}
+	naming, err := d.ui.Confirm(ctx, Candidate{Fingerprint: fp, ClaimedName: reg.claimed, TakenNames: taken, Left: expires.Sub(d.clock.Now())})
 	if ctx.Err() != nil || clock.Passed(d.clock.Now(), expires) {
 		return config.Device{}, ErrEnrolExpired
 	}
@@ -344,7 +352,8 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 }
 
 // confirmedWith checks the confirmation of the human. A faked UI confirms
-// nothing: its devices are valid only with the fake backend (D109).
+// nothing, and with the fake backend any program can be the app: such a device
+// is valid only with the fake backend (D109).
 func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) {
 	if !a.OK {
 		return "", false
@@ -354,6 +363,9 @@ func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) 
 	}
 	switch a.Policy {
 	case "biometrics", "biometrics_or_companion", "owner":
+		if d.fakeBackend {
+			return config.ConfirmedNone, true
+		}
 		return config.ConfirmedTouchID, true
 	}
 	return "", false
@@ -415,7 +427,7 @@ func CheckStart(realBackend bool, devices []config.Device) error {
 	}
 	for _, d := range devices {
 		if d.ConfirmedWith != config.ConfirmedTouchID {
-			return fmt.Errorf("the device %q was enrolled without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
+			return fmt.Errorf("the device %q was enrolled with the fake backend or without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
 		}
 	}
 	return nil
