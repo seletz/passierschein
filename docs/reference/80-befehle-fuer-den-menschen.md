@@ -381,7 +381,7 @@ Der Befehl allein öffnet nichts.
 
 1. Der Mensch gibt den Auth-Key für das Gerät ein. Touch ID öffnet ein Fenster von fünf Minuten.
 2. Der Mac zeigt einen QR-Code mit Adresse, Einmalcode, Auth-Key und Fingerabdruck des Daemons.
-3. Das Gerät weist den Code mit einem HMAC nach ({{ ref("D128") }}). Die erste Nachricht schließt das Fenster, auch eine falsche.
+3. Das Gerät weist den Code mit einem HMAC nach ({{ ref("D128") }}). Die erste Nachricht mit dem richtigen Code schließt das Fenster. Eine falsche ändert es nicht; nach 5 Minuten endet es ({{ ref("G82") }}).
 4. Der Mensch vergleicht den Fingerabdruck auf beiden Bildschirmen und vergibt einen Namen. Touch ID bestätigt das Gerät.
 
 Vor Schritt 4 erhält das Gerät keine Anfrage.
