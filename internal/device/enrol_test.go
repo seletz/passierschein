@@ -72,7 +72,7 @@ func TestEnrolmentNeedsTouchIDToOpen(t *testing.T) {
 	for _, auth := range []approval.AuthResult{{}, {Policy: "biometrics"}, {Policy: "skipped", OK: true}, {OK: true}} {
 		h := newHarness(t)
 		h.ui.open = auth
-		if _, err := h.desk.RunEnrolment(context.Background()); !errors.Is(err, ErrNotConfirmed) {
+		if _, err := h.desk.RunEnrolment(context.Background()); !errors.Is(err, ErrNotConfirmed) || strings.Contains(err.Error(), checkNodes) {
 			t.Errorf("%+v: RunEnrolment() = %v", auth, err)
 		}
 		if h.desk.EnrolOpen() || len(h.types()) != 0 {
@@ -91,7 +91,8 @@ func TestEnrolmentNeedsTouchIDToConfirm(t *testing.T) {
 	if _, err := h.desk.Enrol(dev.node, dev.request(t, recv(t, h.ui.qr).Code)); err != nil {
 		t.Fatal(err)
 	}
-	if res := recv(t, done); !errors.Is(res.err, ErrNotConfirmed) {
+	// RI28: the QR code was visible, so a foreign node can be in the tailnet.
+	if res := recv(t, done); !errors.Is(res.err, ErrNotConfirmed) || !strings.Contains(res.err.Error(), checkNodes) {
 		t.Errorf("RunEnrolment() = %v", res.err)
 	}
 	if h.desk.Listed(deviceNode) || len(h.store.devices) != 0 {
@@ -100,7 +101,9 @@ func TestEnrolmentNeedsTouchIDToConfirm(t *testing.T) {
 }
 
 // T75 (steps 2, 3, 8 and 9), D108, D128: a message without the right proof
-// enrols no device and closes the window, also for the right code after it.
+// enrols no device. It does not close the window: else each node of the
+// tailnet could end the enrolment of the owner (G82). A message with the right
+// proof uses up the code, also with keys that are not valid.
 func TestEnrolRejects(t *testing.T) {
 	h := newHarness(t)
 	dev := newDevice(t, deviceNode)
@@ -143,10 +146,22 @@ func TestEnrolRejects(t *testing.T) {
 			if _, err := h.desk.Enrol(dev.node, tt.change(t, code)); !errors.Is(err, tt.want) {
 				t.Errorf("Enrol() = %v, want %v", err, tt.want)
 			}
+			if tt.want == ErrProof {
+				if !h.desk.EnrolOpen() || h.desk.Listed(deviceNode) {
+					t.Error("the window is closed, or the device is in the list")
+				}
+				if _, err := h.desk.Enrol(dev.node, dev.request(t, code)); err != nil {
+					t.Errorf("the right code after it: %v", err)
+				}
+				if res := recv(t, done); res.err != nil {
+					t.Errorf("RunEnrolment() = %v", res.err)
+				}
+				return
+			}
 			if _, err := h.desk.Enrol(dev.node, dev.request(t, code)); !errors.Is(err, ErrEnrolClosed) {
 				t.Errorf("the right code after it: %v, want a closed window", err)
 			}
-			if res := recv(t, done); !errors.Is(res.err, tt.want) {
+			if res := recv(t, done); !errors.Is(res.err, tt.want) || !strings.Contains(res.err.Error(), checkNodes) {
 				t.Errorf("RunEnrolment() = %v", res.err)
 			}
 			if len(h.store.devices) != 0 || h.desk.Listed(deviceNode) {
@@ -361,6 +376,8 @@ func TestEnrolmentLog(t *testing.T) {
 	code := recv(t, h.ui.qr).Code
 	dev := newDevice(t, deviceNode)
 	_, _ = h.desk.Enrol(dev.node, dev.request(t, "AAAAAAAAAAAAAAAAAAAAAAAAAA"))
+	proof, _ := EnrolProof(code, dev.pub, dev.pub)
+	_, _ = h.desk.Enrol(dev.node, EnrolRequest{Key: dev.pub, PlainKey: dev.pub, Proof: proof})
 	res := recv(t, done)
 	if text := logs.String() + res.err.Error(); strings.Contains(text, authKey) || strings.Contains(text, code) {
 		t.Error("the log or the error holds a secret")
