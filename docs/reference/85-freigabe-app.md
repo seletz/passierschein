@@ -18,7 +18,13 @@ Das ausführbare Programm heißt `Passierschein`.
 Das App-Bundle heißt `Passierschein.app`.
 
 Die App kennt keinen Secret-Wert.
-Die Nachricht enthält je Zugangsdatum nur Kennung, Vault, Titel und Feld.
+Die Nachricht enthält je Zugangsdatum nur Kennung, Konto, Vault, Titel und Feld.
+
+Das Feld `account` nennt das 1Password-Konto des Vaults ({{ ref("D74") }}).
+Der Daemon nimmt das Konto aus der Konfiguration, nie aus der Anfrage des Agents.
+Das gilt für `request_credentials` und für `request_exec`.
+Ein Vault ohne Konto (Fake-Backend) hat kein Feld `account`.
+Die App zeigt dann nur den Vault.
 
 !!! success "Praxistest vom 2026-11-12"
     Der Eigentümer hat die App mit dem Daemon und dem echten 1Password-Backend am Bildschirm geprüft ({{ ref("G4") }}):
@@ -98,7 +104,7 @@ Bei 30 min sind das 30, 15 und 5 min.
 - Programm, Argumente und Arbeitsverzeichnis stehen ungekürzt in Festbreitenschrift. Lange Argumente brechen um; die App trennt kein Wort mit einem Bindestrich.
 - Jedes Argument erscheint als Wort einer POSIX-Shell: ein einfaches Wort unverändert, ein Wort mit Leerzeichen oder Sonderzeichen in einfachen Anführungszeichen, ein Wort mit Zeilenumbruch oder Tabulator in der Form `$'…'` mit `\n` und `\t`.
 - Hat das Kommando mehr als 480 Zeichen, rollt nur der Rahmen des Kommandos (Höhe 220 pt). Darunter stehen die Zahl der Argumente und der Zeichen.
-- Je Eintrag gibt es ein Häkchen mit den Namen der Variablen und darunter „Vault › Item › Feld“ mit den Namen des Backends.
+- Je Eintrag gibt es ein Häkchen mit den Namen der Variablen und darunter „Konto · Vault › Item › Feld“ mit den Namen des Backends, zum Beispiel `privat · beispiel.app.k8s-dev › datenbank-dev › password`. Ohne Konto fehlt der Teil „Konto ·“.
 - Die Bestätigung ist erst aktiv, wenn jede Variable angehakt ist („Select every variable“, dann „Run with Touch ID“).
 - Bei `grant` zeigt die App die Werte aus `lifetime_choices_seconds` als feste Auswahl, wie bei einer gewöhnlichen Freigabeanfrage, dazu die Bindung als Satz („Applies to: …“).
 - Bei `once` zeigt die App „Approval: Only this command, one time“ ohne Wahl der Laufzeit.
@@ -110,7 +116,7 @@ Die Bereiche stehen in dieser Reihenfolge:
 1. Banner mit Fall, Symbol und Farbe.
 2. Geprüfte Fakten: Projekt, Kennung der Sitzung, Herkunft, Prozess mit PID und UID, Arbeitsverzeichnis, bei einer Abweichung der bestehende Grant.
 3. Angaben des Agents mit der Überschrift „NOT verified“, gestrichelt umrandet: Name der Sitzung, Agent, Aufgabe, Begründung ({{ ref("D4") }}, {{ ref("D25") }}). Die Überschrift und der Rahmen sind orange. Die Werte haben die volle Textfarbe und sind nicht kursiv. Grün kennzeichnet die geprüften Fakten, Orange die ungeprüften Angaben. Der Spike-Bericht zeigt die Angaben noch grau und kursiv; der Eigentümer hat das am 2026-11-12 wegen des schlechten Kontrasts geändert.
-4. Zugangsdaten: ein Kontrollkästchen je Eintrag mit Titel und Feld, gruppiert nach Vault, mit Zähler „n of m selected“.
+4. Zugangsdaten: ein Kontrollkästchen je Eintrag mit Titel und Feld, gruppiert nach Vault, mit Zähler „n of m selected“. Die Überschrift einer Gruppe nennt das Konto vor dem Vault, zum Beispiel `privat · beispiel.app.k8s-dev` ({{ ref("D74") }}). Ein Bündel mit Vaults aus zwei Konten zeigt beide Konten. Der Name eines Vaults ist über alle Konten eindeutig ({{ ref("D71") }}); deshalb haben alle Einträge einer Gruppe dasselbe Konto.
 5. Laufzeit und Umfang des Grants.
 6. Fußzeile: „Deny (Esc)“ links, Restzeit in der Mitte, Bestätigung rechts.
 
@@ -207,6 +213,7 @@ Die App lehnt jede dieser Nachrichten ab, ohne ein Fenster zu öffnen:
 | keine Einträge, mehr als 50 Einträge oder doppelte Kennungen | `invalid_request` |
 | `environment` ist nicht `dev`, `test` oder `prod`, oder ist ohne `exec` nicht `dev` | `invalid_request` |
 | `deviation` ist nicht `new_item` oder `new_vault` | `invalid_request` |
+| `account` ist kein Text, oder ein nicht leerer Wert verletzt die Regel der Konfiguration: 1 bis 32 Zeichen aus `a` bis `z`, `0` bis `9` und `-`, am Anfang ein Buchstabe oder eine Ziffer ({{ ref("D71") }}) | `invalid_request` |
 | `deviation` ohne `existing_grant` oder `existing_grant` mit einem Eintrag ohne `deviation` | `invalid_request` |
 | `grant.ttl_seconds` ist nicht größer als 0 (ohne `exec` und bei `grant`) oder nicht 0 (bei `once`) | `invalid_request` |
 | `exec` verletzt eine Regel aus [Felder von `exec`](#felder-von-exec) | `invalid_request` |
@@ -409,11 +416,13 @@ Zum Entwickeln nutzt du ein selbst gebautes `a38` (`mise run build`).
 | `first-request.json` | erste Anfrage mit zwei Einträgen |
 | `bundle.json` | Bündel mit zehn Einträgen in zwei Vaults (7 und 3) |
 | `deviation.json` | Abweichung mit „NEW ITEM“ und „NEW VAULT“ |
+| `accounts.json` | Bündel mit drei Einträgen aus den Konten `privat` und `firma` ({{ ref("D74") }}) |
 | `long-claims.json` | lange Angaben des Agents und langer Name der Sitzung |
 | `exec-dev.json` | Kommando in dev, Grant mit 4 h und Bindung `none` |
 | `exec-test.json` | Kommando in test, Grant mit 30 min und Bindung `program` |
 | `exec-prod.json` | Kommando in prod, „nur dieses Kommando“, zwei Variablen |
 | `exec-dev-once.json` | Kommando in dev mit der Laufzeit `0s`, „nur dieses Kommando“ ({{ ref("D76") }}) |
+| `exec-accounts.json` | Kommando in dev mit zwei Variablen aus den Konten `privat` und `firma` |
 | `exec-long.json` | sehr langes Kommando in test mit 16 Argumenten, Zeilenumbruch und Anführungszeichen |
 | `notice-daemon-fault.json` | Meldung einer Störung des Daemons |
 | `notice-project-config-invalid.json` | Meldung einer fehlerhaften Konfiguration eines Projekts |

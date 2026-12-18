@@ -276,6 +276,7 @@ func (b *Broker) approvalRequest(pb *pendingBundle, open []protocol.Reference, e
 		v, _ := b.cfg.Vault(ref.Vault)
 		req.Credentials = append(req.Credentials, approval.Credential{
 			ID:          "c" + strconv.Itoa(i+1),
+			Account:     v.Account,
 			Vault:       n.Vault,
 			Title:       n.Item,
 			Field:       n.Field,

@@ -16,7 +16,10 @@ package audit
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/seletz/passierschein/internal/protocol"
@@ -118,6 +121,12 @@ type Event struct {
 	// References lists the credentials of the event. An entry never holds
 	// a value.
 	References []protocol.Reference `json:"references"`
+	// Accounts lists the 1Password account of each reference, in the
+	// order of References (D74, D93). The daemon takes it from the
+	// configuration. An empty text is a vault without account. An event
+	// without any account (fake backend, entries from before the
+	// accounts) has no list.
+	Accounts []string `json:"accounts,omitempty"`
 	// Result holds the result of the event.
 	Result Result `json:"result"`
 	// Command holds the command of the exec way (D65). It is nil for an
@@ -177,6 +186,73 @@ type EnvVar struct {
 	Name string `json:"name"`
 	// Reference names the credential.
 	Reference protocol.Reference `json:"reference"`
+	// Account is the 1Password account of the vault of the reference
+	// (D93). It is empty for a vault without account.
+	Account string `json:"account,omitempty"`
+}
+
+// MaxAccountLength is the longest name of an account in an event. The
+// configuration has the same limit (D71).
+const MaxAccountLength = 32
+
+// AccountOf returns the account of the reference with the index i, or the
+// empty text if the event has no account for it.
+func (ev Event) AccountOf(i int) string {
+	if i < 0 || i >= len(ev.Accounts) {
+		return ""
+	}
+	return ev.Accounts[i]
+}
+
+// HasAccount reports whether the event names at least one account, at a
+// reference or at a variable of its command (D93).
+func (ev Event) HasAccount() bool {
+	for _, a := range ev.Accounts {
+		if a != "" {
+			return true
+		}
+	}
+	if ev.Command != nil {
+		for _, v := range ev.Command.Env {
+			if v.Account != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ValidateAccounts checks the accounts of an event: no list or exactly one
+// account per reference, and each account at most MaxAccountLength
+// characters without a control character. The error text names no value.
+func (ev Event) ValidateAccounts() error {
+	if len(ev.Accounts) != 0 && len(ev.Accounts) != len(ev.References) {
+		return fmt.Errorf("%d accounts for %d references; one account per reference is necessary", len(ev.Accounts), len(ev.References))
+	}
+	check := func(a string) error {
+		if utf8.RuneCountInString(a) > MaxAccountLength || !utf8.ValidString(a) {
+			return errors.New("an account is longer than 32 characters or not valid UTF-8")
+		}
+		for _, r := range a {
+			if unicode.IsControl(r) {
+				return errors.New("an account contains a control character")
+			}
+		}
+		return nil
+	}
+	for _, a := range ev.Accounts {
+		if err := check(a); err != nil {
+			return err
+		}
+	}
+	if ev.Command != nil {
+		for _, v := range ev.Command.Env {
+			if err := check(v.Account); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // TruncateArgs returns the arguments that fit into MaxCommandArgsBytes and

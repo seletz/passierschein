@@ -124,7 +124,7 @@ func (b *Broker) recordExecLockRejection(c *call, req *protocol.RequestExec, e *
 		c.command = commandOf(req)
 		refs = execRefs(req)
 	}
-	_, _ = b.audit.Append(context.Background(), b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
+	_, _ = b.appendEvent(b.event(c, audit.EventError, refs, audit.Result{Code: e.Code, Detail: "delivery is locked"}))
 }
 
 // admitExec checks the request, the limits, the policy and the working
@@ -460,7 +460,7 @@ func (b *Broker) execApprovalRequest(c *call, x *execCall, canon []protocol.Refe
 		id := "c" + strconv.Itoa(i+1)
 		ids[ref] = id
 		req.Credentials = append(req.Credentials, approval.Credential{
-			ID: id, Vault: n.Vault, Title: n.Item, Field: n.Field, Environment: v.Environment,
+			ID: id, Account: v.Account, Vault: n.Vault, Title: n.Item, Field: n.Field, Environment: v.Environment,
 		})
 		vaults = appendUnique(vaults, n.Vault)
 	}

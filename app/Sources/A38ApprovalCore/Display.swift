@@ -21,6 +21,13 @@ public enum DisplayText {
         return String(out)
     }
 
+    /// The account and the vault as "account · vault" (D74). Without
+    /// account (fake backend) it is the vault alone.
+    public static func vaultTitle(account: String?, vault: String) -> String {
+        guard let account else { return clean(vault) }
+        return clean(account) + " · " + clean(vault)
+    }
+
     /// One argument of a command as one word of a POSIX shell, without
     /// loss: a plain word stays as it is, another word gets single quotes,
     /// a word with a line break or a tab gets the form $'...' with "\\n"
