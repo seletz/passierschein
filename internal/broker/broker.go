@@ -48,6 +48,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/seletz/passierschein/internal/approval"
@@ -128,6 +129,8 @@ type Broker struct {
 	// The UI that the caller gives is also a queue with the timeout;
 	// this slot keeps the rule also if it is not.
 	slot chan struct{}
+	// waiting counts the holder of slot and each call that waits for it.
+	waiting atomic.Int64
 
 	// mu guards the fields below. The broker holds mu while it writes the
 	// audit events that change or use grants (grant, delivery,

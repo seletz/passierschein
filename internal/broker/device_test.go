@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	"github.com/seletz/passierschein/internal/device/devicetest"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/session"
+	"github.com/seletz/passierschein/internal/token"
 )
 
 // deviceHarness is a broker with the queue, the desk and devices in
@@ -31,6 +33,12 @@ type deviceHarness struct {
 }
 
 func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOption) *deviceHarness {
+	t.Helper()
+	return withNotifier(t, nil, devices, opts...)
+}
+
+// withNotifier is withDevices with a push service. Each device has a token.
+func withNotifier(t *testing.T, n device.Notifier, devices []*devicetest.Device, opts ...harnessOption) *deviceHarness {
 	t.Helper()
 	h := &deviceHarness{}
 	var q *queue.Queue
@@ -45,8 +53,16 @@ func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOpti
 	}
 	o := device.Options{Key: key, Store: config.NewFile("", nil), Clock: h.clk,
 		URL: func(context.Context) string { return "" }, Record: h.b.RecordDevice, EndGrants: h.b.EndDeviceGrants}
+	tokens := map[string]string{}
 	for i, d := range devices {
 		o.Devices = append(o.Devices, d.Entry("geraet-"+string(rune('a'+i))))
+		tokens[d.Fingerprint()] = "aaaa0001aaaa"
+	}
+	if n != nil {
+		o.Notifier, o.Waiting, o.PushTokens = n, h.b.Waiting, filepath.Join(t.TempDir(), "push-tokens.json")
+		if err := device.SavePushTokens(o.PushTokens, tokens); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if h.desk, err = device.New(o); err != nil {
 		t.Fatal(err)
@@ -314,6 +330,85 @@ func TestDeviceApprovesCommand(t *testing.T) {
 	if n := h.b.EndDeviceGrants(phone.Fingerprint()); n != 1 {
 		t.Errorf("%d grants of the device", n)
 	}
+}
+
+// sentNotices is a faked push service.
+type sentNotices chan device.Notice
+
+func (c sentNotices) Notify(_ context.Context, _ token.Token, n device.Notice) error {
+	c <- n
+	return nil
+}
+
+// T73 (steps 1 and 2), D135: the notice counts the open request and each one in
+// the queue, also a command. A request that leaves the queue does not count.
+func TestNoticeCountsWaitingRequests(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	sent := make(sentNotices, 10)
+	h := withNotifier(t, sent, []*devicetest.Device{phone}, withConfig(worldsYAML("")))
+	h.rec.Enqueue(fakeui.ReplyBlock(), fakeui.ReplyBlock(), fakeui.ReplyBlock())
+	notice := func(waiting int, name string) {
+		t.Helper()
+		h.waitTimers(2) // the deadline and the notice
+		h.clk.Advance(device.NoticeDelay)
+		select {
+		case n := <-sent:
+			if n.Waiting != waiting || n.Name != name {
+				t.Errorf("notice = %+v, want %d and %q", n, waiting, name)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("no notice")
+		}
+	}
+	waiting := func(n int) {
+		t.Helper()
+		h.waitFor("the queue", func() bool { return h.b.Waiting() == n })
+	}
+	command := func(ctx context.Context, id string) <-chan execResult {
+		req := execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refPass)
+		req.ID = "x-" + id
+		ch := make(chan execResult, 1)
+		go func() {
+			c, e := h.b.RequestExec(ctx, sess(id, "beispielprojekt"), req)
+			ch <- execResult{c, e}
+		}()
+		return ch
+	}
+	deny := func(popup int) {
+		t.Helper()
+		h.waitFor("the popup", func() bool { return len(h.rec.Requests()) == popup })
+		view := h.view(phone)
+		if err := h.decide(phone, view, phone.Deny(view)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	waiting(0)
+	first := h.ask(vmSess("s-1"), refPass)
+	waiting(1)
+	notice(1, "welt-a")
+	second := command(context.Background(), "s-2")
+	waiting(2)
+	third := command(context.Background(), "s-3")
+	waiting(3)
+	ctx, cancel := context.WithCancel(context.Background())
+	gone := command(ctx, "s-4")
+	waiting(4)
+	cancel()
+	h.end(gone)
+	waiting(3)
+
+	deny(1)
+	if r := h.wait(first); r.code() != protocol.CodeDenied {
+		t.Errorf("first answer = %s", r.code())
+	}
+	h.waitFor("the second popup", func() bool { return len(h.rec.Requests()) == 2 })
+	notice(2, "beispielprojekt")
+	deny(2)
+	deny(3)
+	h.end(second)
+	h.end(third)
+	waiting(0)
 }
 
 // UC23, D119: a device rejects a command.

@@ -147,8 +147,8 @@ func TestQueueWithoutDevices(t *testing.T) {
 // notices is a faked push service.
 type notices chan time.Time
 
-func (n notices) Notify(_ context.Context, _ token.Token, expires time.Time) error {
-	n <- expires
+func (n notices) Notify(_ context.Context, _ token.Token, notice device.Notice) error {
+	n <- notice.Expires
 	return nil
 }
 

@@ -1,10 +1,11 @@
 // Package apns sends the notice "a request waits" to a device of the human,
 // directly to the push service of Apple (F37, D110).
 //
-// The notice is the same for each request: it names no world, no project, no
-// reference, no number and no ID (D111). The text itself is in the app; the
-// daemon sends its key only. Apple sees the time, the device, the public
-// address of the Mac and the end of the deadline.
+// The notice holds the key of a text, the number of the waiting requests and
+// one name: the world or the project (D111, D135). It holds no VM, reference,
+// vault, command, environment, reason, session or ID. The text itself is in the
+// app. Apple reads the notice (RI30). It also sees the time, the device, the
+// public address of the Mac and the end of the deadline.
 package apns
 
 import (
@@ -26,6 +27,7 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/clock"
+	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/token"
 )
 
@@ -33,12 +35,34 @@ import (
 // configuration names another one (D110).
 const address = "https://api.push.apple.com"
 
-// TextKey is the key of the text in the app.
-const TextKey = "REQUEST_WAITS"
+// The keys of the two texts in the app. The service does not know plural forms,
+// so the daemon selects the text. Both texts get the same arguments: the number
+// and the name.
+const (
+	TextKeyOne  = "REQUEST_WAITS"
+	TextKeyMany = "REQUESTS_WAIT"
+)
 
-// payload is the complete content of each notice. It has no sound and no
-// button (D111).
-const payload = `{"aps":{"alert":{"loc-key":"` + TextKey + `"}}}`
+// payload is the complete content of a notice. It has no sound and no button
+// (D111).
+type payload struct {
+	APS struct {
+		Alert struct {
+			Key  string   `json:"loc-key"`
+			Args []string `json:"loc-args"`
+		} `json:"alert"`
+	} `json:"aps"`
+}
+
+func payloadOf(n device.Notice) ([]byte, error) {
+	var p payload
+	p.APS.Alert.Key = TextKeyOne
+	if n.Waiting > 1 {
+		p.APS.Alert.Key = TextKeyMany
+	}
+	p.APS.Alert.Args = []string{strconv.Itoa(n.Waiting), n.Name}
+	return json.Marshal(p)
+}
 
 const (
 	// sendTimeout limits one notice.
@@ -85,16 +109,20 @@ func New(o Options) (*Client, error) {
 	}}, nil
 }
 
-// Notify sends the notice to one device. The service drops it at the time
-// expires. No error holds the device token or the key.
-func (c *Client) Notify(ctx context.Context, to token.Token, expires time.Time) error {
+// Notify sends the notice to one device. The service drops it at the deadline
+// of the request. No error holds the device token or the key.
+func (c *Client) Notify(ctx context.Context, to token.Token, n device.Notice) error {
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
+	body, err := payloadOf(n)
+	if err != nil {
+		return errors.New("apns: cannot write the notice")
+	}
 	sender, err := c.senderToken()
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url+"/3/device/"+url.PathEscape(to.Reveal()), bytes.NewReader([]byte(payload)))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url+"/3/device/"+url.PathEscape(to.Reveal()), bytes.NewReader(body))
 	if err != nil {
 		return errors.New("apns: the device token is not valid")
 	}
@@ -103,7 +131,7 @@ func (c *Client) Notify(ctx context.Context, to token.Token, expires time.Time) 
 	req.Header.Set("Apns-Topic", c.opts.Topic)
 	req.Header.Set("Apns-Push-Type", "alert")
 	req.Header.Set("Apns-Priority", "10")
-	req.Header.Set("Apns-Expiration", strconv.FormatInt(expires.Unix(), 10))
+	req.Header.Set("Apns-Expiration", strconv.FormatInt(n.Expires.Unix(), 10))
 	res, err := c.http.Do(req)
 	if err != nil {
 		// The error of net/http holds the address with the device token.

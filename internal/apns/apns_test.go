@@ -119,44 +119,59 @@ func request(world, vm, project, item string, n int) approval.Request {
 	return r
 }
 
-// T73, D110, D111, D100: two different requests give the same notice. No name
-// leaves the daemon, and the header names the deadline.
-func TestNoticeNamesNothing(t *testing.T) {
-	srv := newService(t, http.StatusOK)
-	clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
-	desk, phone := newDesk(t, newClient(t, srv.URL, clk), clk, slog.New(slog.DiscardHandler))
-
-	var bodies []string
-	for i, req := range []approval.Request{
-		request("welt-a", "vm-beispiel", "beispielprojekt", "datenbank-dev", 1),
-		request("welt-b", "vm-anders", "anderesprojekt", "objektspeicher-dev", 3),
+// T73 (steps 1 to 4), D110, D111, D135: the notice holds the key of the text,
+// the number and the world or the project, and nothing else of the request.
+func TestNoticeNamesOnlyWorldOrProject(t *testing.T) {
+	local := request("welt-b", "vm-anders", "anderesprojekt", "objektspeicher-dev", 3)
+	local.Verified = session.Facts{SessionID: "s-lokal", Origin: session.OriginLocal, Project: "anderesprojekt", Cwd: "/srv/beispiel", Process: "beispiel-prozess"}
+	odd := local
+	odd.Verified.Project = "\u202e" + strings.Repeat("\"x", 40)
+	for name, tt := range map[string]struct {
+		req     approval.Request
+		waiting int
+		body    string
+		hidden  []string
+	}{
+		"one request of a world": {request("welt-a", "vm-beispiel", "beispielprojekt", "datenbank-dev", 1), 1,
+			`{"aps":{"alert":{"loc-key":"REQUEST_WAITS","loc-args":["1","welt-a"]}}}`, []string{"beispielprojekt"}},
+		"three requests, local": {local, 3,
+			`{"aps":{"alert":{"loc-key":"REQUESTS_WAIT","loc-args":["3","anderesprojekt"]}}}`, nil},
+		"a long name": {odd, 1,
+			`{"aps":{"alert":{"loc-key":"REQUEST_WAITS","loc-args":["1","` + strings.Repeat(`\"x`, 32) + `"]}}}`, nil},
 	} {
-		deadline := clk.Now().Add(time.Duration(i+2) * time.Minute)
-		ticket := desk.Open(req, deadline)
-		got := srv.wait(t)
-		ticket.Close(device.ErrDecided)
-		bodies = append(bodies, got.body)
-		if e := got.header.Get("Apns-Expiration"); e != strconv.FormatInt(deadline.Unix(), 10) {
-			t.Errorf("Apns-Expiration = %q", e)
-		}
-		if got.path != "/3/device/"+deviceToken {
-			t.Errorf("path = %q", got.path)
-		}
-		all := strings.ToLower(fmt.Sprint(got))
-		v := req.Verified
-		for _, name := range []string{v.World, v.VMName, v.Project, v.NodeID, string(v.SessionID), req.RequestID, req.Claims.SessionName, req.Claims.Task,
-			req.Claims.Reason, req.Credentials[0].Vault, req.Credentials[0].Title, phone.NodeID, "geraet-beispiel", phone.Fingerprint(), "a38-freigabe"} {
-			if strings.Contains(all, strings.ToLower(name)) {
-				t.Errorf("the notice holds %q", name)
+		t.Run(name, func(t *testing.T) {
+			srv := newService(t, http.StatusOK)
+			clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
+			desk, phone := newDesk(t, newClient(t, srv.URL, clk), clk, slog.New(slog.DiscardHandler), func(o *device.Options) {
+				o.Waiting = func() int { return tt.waiting }
+			})
+			deadline := clk.Now().Add(2 * time.Minute)
+			ticket := desk.Open(tt.req, deadline)
+			got := srv.wait(t)
+			ticket.Close(device.ErrDecided)
+			if got.body != tt.body {
+				t.Errorf("body = %s, want %s", got.body, tt.body)
 			}
-		}
-	}
-	if bodies[0] != bodies[1] || bodies[0] != `{"aps":{"alert":{"loc-key":"REQUEST_WAITS"}}}` {
-		t.Errorf("bodies = %q", bodies)
+			if e := got.header.Get("Apns-Expiration"); e != strconv.FormatInt(deadline.Unix(), 10) {
+				t.Errorf("Apns-Expiration = %q", e)
+			}
+			if got.path != "/3/device/"+deviceToken {
+				t.Errorf("path = %q", got.path)
+			}
+			all := strings.ToLower(fmt.Sprint(got))
+			v, c := tt.req.Verified, tt.req.Claims
+			hidden := append(tt.hidden, v.VMName, v.NodeID, v.Cwd, v.Process, string(v.SessionID), tt.req.RequestID, c.SessionName, c.Task, c.Reason,
+				tt.req.Credentials[0].Vault, tt.req.Credentials[0].Title, phone.NodeID, "geraet-beispiel", phone.Fingerprint(), "a38-freigabe")
+			for _, name := range hidden {
+				if name != "" && strings.Contains(all, strings.ToLower(name)) {
+					t.Errorf("the notice holds %q", name)
+				}
+			}
+		})
 	}
 }
 
-func newDesk(t *testing.T, c *Client, clk clock.Clock, log *slog.Logger) (*device.Desk, *devicetest.Device) {
+func newDesk(t *testing.T, c *Client, clk clock.Clock, log *slog.Logger, change ...func(*device.Options)) (*device.Desk, *devicetest.Device) {
 	t.Helper()
 	phone := devicetest.New(t, "nGeraet")
 	path := filepath.Join(t.TempDir(), "push-tokens.json")
@@ -167,16 +182,20 @@ func newDesk(t *testing.T, c *Client, clk clock.Clock, log *slog.Logger) (*devic
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := device.New(device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-beispiel")},
+	o := device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-beispiel")},
 		Store: config.NewFile("", nil), URL: func(context.Context) string { return "" }, Record: func(audit.Event) error { return nil },
-		Clock: clk, Logger: log, Notifier: c, Locked: func() bool { return true }, PushTokens: path})
+		Clock: clk, Logger: log, Notifier: c, Locked: func() bool { return true }, PushTokens: path}
+	for _, c := range change {
+		c(&o)
+	}
+	d, err := device.New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return d, phone
 }
 
-// T73 (step 4), D110: a failure of the push service changes nothing for the
+// T73 (step 5), D110: a failure of the push service changes nothing for the
 // request, and the log holds neither the device token nor a key.
 func TestNoticeFailure(t *testing.T) {
 	down := newService(t, http.StatusOK)
@@ -221,7 +240,7 @@ func TestSenderToken(t *testing.T) {
 	c := newClient(t, srv.URL, clk)
 	send := func() string {
 		t.Helper()
-		if err := c.Notify(t.Context(), token.New(deviceToken), clk.Now().Add(time.Minute)); err != nil {
+		if err := c.Notify(t.Context(), token.New(deviceToken), device.Notice{Waiting: 1, Expires: clk.Now().Add(time.Minute)}); err != nil {
 			t.Fatal(err)
 		}
 		return strings.TrimPrefix(srv.wait(t).header.Get("Authorization"), "bearer ")

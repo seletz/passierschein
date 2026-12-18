@@ -43,6 +43,9 @@ type Options struct {
 	EndGrants func(fingerprint string) int
 	// Notifier sends the notices. Without it, no device gets one.
 	Notifier Notifier
+	// Waiting returns the number of the requests that wait for a decision,
+	// with the open one. Nil means one (D135).
+	Waiting func() int
 	// Locked reports whether the screen of the Mac is locked. Nil, or false,
 	// also means that the daemon does not know it (D112, G69).
 	Locked func() bool
@@ -70,6 +73,7 @@ type Desk struct {
 	log       *slog.Logger
 
 	notifier      Notifier
+	waiting       func() int
 	locked        func() bool
 	pushTokenPath string
 
@@ -99,7 +103,7 @@ func New(opts Options) (*Desk, error) {
 	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, url: opts.URL,
 		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices),
 		rejections: map[string]rejection{},
-		notifier:   opts.Notifier, locked: opts.Locked, pushTokenPath: opts.PushTokens}
+		notifier:   opts.Notifier, waiting: opts.Waiting, locked: opts.Locked, pushTokenPath: opts.PushTokens}
 	if d.clock == nil {
 		d.clock = clock.System{}
 	}
