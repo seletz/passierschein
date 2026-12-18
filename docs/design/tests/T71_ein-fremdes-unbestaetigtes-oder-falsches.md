@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 9
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F33, F35, D105, D107, D101]
 ---
 # T71 — Ein fremdes, unbestätigtes oder falsches Gerät entscheidet nichts und sieht keine Anfrage
