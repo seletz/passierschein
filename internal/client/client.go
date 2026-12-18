@@ -167,6 +167,17 @@ func (c *Conn) FaultClear(ctx context.Context) (*protocol.FaultClearResult, erro
 	return roundTrip[*protocol.FaultClearResult](ctx, c, req, &req.ID)
 }
 
+// VMsList asks for the waiting and the admitted VMs (admin socket).
+func (c *Conn) VMsList(ctx context.Context) (*protocol.VMs, error) {
+	req := &protocol.VMsList{}
+	return roundTrip[*protocol.VMs](ctx, c, req, &req.ID)
+}
+
+// VMChange admits, changes or removes a VM (admin socket).
+func (c *Conn) VMChange(ctx context.Context, req *protocol.VMChange) (*protocol.VMChanged, error) {
+	return roundTrip[*protocol.VMChanged](ctx, c, req, &req.ID)
+}
+
 // roundTrip sets the correlation ID of req, sends it and waits for the
 // response with the same ID. An error response is a *protocol.Error.
 func roundTrip[R protocol.Message](ctx context.Context, c *Conn, req protocol.Message, id *string) (R, error) {
@@ -327,6 +338,10 @@ func responseID(m protocol.Message) string {
 	case *protocol.StatusResult:
 		return m.ID
 	case *protocol.FaultClearResult:
+		return m.ID
+	case *protocol.VMs:
+		return m.ID
+	case *protocol.VMChanged:
 		return m.ID
 	case *protocol.ExecCredentials:
 		return m.ID

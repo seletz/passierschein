@@ -102,7 +102,7 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 			return exitFailure
 		}
 	}
-	cfg, err := config.Load(path)
+	cfg, data, err := config.LoadData(path)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 		return exitFailure
@@ -115,7 +115,7 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 		return exitFailure
 	}
 	defer closeAll()
-	srv, err := daemon.New(daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), Logger: log})
+	srv, err := daemon.New(daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), ConfigPath: path, ConfigData: data, Logger: log})
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 		return exitFailure
