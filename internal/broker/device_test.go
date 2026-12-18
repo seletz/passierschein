@@ -585,6 +585,11 @@ func TestDeviceSeesNoRefusedRequest(t *testing.T) {
 		"request_credentials for test": {"", func(h *deviceHarness) protocol.Code {
 			return h.do(sess("s-1", "beispielprojekt"), refTest).code()
 		}, protocol.CodeExecRequired},
+		"a VM of an unknown world": {worldsYAML(""), func(h *deviceHarness) protocol.Code {
+			vm := vmSess("s-1")
+			vm.Facts.World = "welt-x"
+			return h.do(vm, refPass).code()
+		}, protocol.CodeNotAllowed},
 		"a directory without a project": {"", func(h *deviceHarness) protocol.Code {
 			return h.do(sess("s-1", ""), refPass).code()
 		}, protocol.CodeNotAllowed},
