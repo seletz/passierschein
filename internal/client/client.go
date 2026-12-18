@@ -16,6 +16,7 @@ import (
 	"net"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/seletz/passierschein/internal/protocol"
 )
@@ -214,10 +215,16 @@ func roundTrip[R protocol.Message](ctx context.Context, c *Conn, req protocol.Me
 	return r, nil
 }
 
+// lastReadTimeout limits the time that the client reads after a failed
+// write.
+const lastReadTimeout = time.Second
+
 // write sends one message. A failed write ends the connection: the
 // daemon closed it (broken pipe), or the reader closed it after the end of
 // the input (use of closed network connection). Both races end with the
-// same error as a request that was open at the end: [ErrClosed].
+// same error as a request that was open at the end: [ErrClosed]. If the
+// daemon gave a reason without a request before the end (peer_rejected,
+// D84), the error is this reason.
 func (c *Conn) write(m protocol.Message) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
@@ -228,8 +235,20 @@ func (c *Conn) write(m protocol.Message) error {
 		return err
 	}
 	if _, err := c.conn.Write(append(line, '\n')); err != nil {
-		_ = c.conn.Close()
+		// The reason can still be in the connection: give the reader a
+		// short time to read it up to the end.
+		if c.conn.SetReadDeadline(time.Now().Add(lastReadTimeout)) != nil {
+			_ = c.conn.Close()
+		}
 		<-c.done
+		select {
+		case m := <-c.untagged:
+			if e, ok := m.(*protocol.ErrorResponse); ok {
+				perr := e.Error
+				return &perr
+			}
+		default:
+		}
 		return fmt.Errorf("client: cannot send the request: %w", c.closedErr())
 	}
 	return nil
