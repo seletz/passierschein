@@ -13,6 +13,8 @@ beleg:
   quelle: ['#223']
   notiz: zu bestätigen durch Stefan
   annahme: true
+redaktion:
+  - {datum: '2026-12-18', issue: '#223'}
 ---
 # D131 — Der Abschnitt device_approval schaltet den Knoten der Freigabe ein
 
@@ -25,7 +27,7 @@ beleg:
 - `a38 device status` zeigt den Zustand. Der Daemon liefert ihn über den Admin-Socket, getrennt von den Welten.
 - Der Zustand liegt unter `paths.device_dir/node`. Der Standard ist `$XDG_STATE_HOME/a38/device-approval`, ohne die Variable `~/.local/state/a38/device-approval`.
 - Die Liste der Geräte steht unter `device_approval.devices`. Ein Eintrag nennt Name, Knoten-ID, beide öffentlichen Schlüssel und die Art der Bestätigung.
-- `device_approval.environments` nimmt nur `dev` an ({{ ref("D115") }}). Jeder andere Wert verhindert den Start, und die Meldung nennt ihn.
+- Der Abschnitt hat keinen Schlüssel für Umgebungen: Ein Gerät gibt jede Umgebung frei ({{ ref("D115") }}). Ein unbekannter Schlüssel verhindert den Start.
 - Das Protokoll des Geräts ist HTTP mit JSON auf diesem Knoten. Es hat drei Aufgaben: Aufnahme, Abholen, Entscheidung.
 - Ein Knoten mit dem Tag eines Daemons, einer VM oder des Assistenten ist nie ein Gerät, auch wenn die Liste ihn nennt.
 - Jede Ablehnung hat dieselbe Antwort. Den Grund nennt nur das Log des Daemons.
