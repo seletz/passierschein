@@ -13,7 +13,7 @@ Stand: 2026-12-18. Bezug: [Issue 208](https://github.com/seletz/passierschein/is
 
 Der Spike entscheidet nichts. Er zeigt Varianten und empfiehlt je Wahl genau eine. Die Wahl trifft der Eigentümer. Der Spike ändert kein Artefakt des Designs.
 
-Der Spike hat kein echtes Gerät, keine echte Secure Enclave, kein Entwicklerkonto, kein APNs und kein echtes Tailnet benutzt. Der Code liegt unter `spikes/geraete-app/`.
+Der Spike hat auf keinem echten Gerät etwas installiert. Er hat den Zustand eines iPads nur gelesen. keine echte Secure Enclave, kein Entwicklerkonto, kein APNs und kein echtes Tailnet benutzt. Der Code liegt unter `spikes/geraete-app/`.
 
 ## Frage
 
@@ -35,14 +35,15 @@ Der Spike hat kein echtes Gerät, keine echte Secure Enclave, kein Entwicklerkon
 - **[Gemessen]** Wiederholung, veränderter Hash, andere Anfrage, fremdes Gerät und abgelaufene Anfrage scheitern.
 - **[Gemessen]** TailscaleKit bindet sich in die App ein. Die App nimmt sich über ihren eigenen Knoten auf und gibt eine Anfrage frei, in einem erfundenen Tailnet auf `127.0.0.1`.
 - **Empfehlung: Vorlage A mit der Geste „Halten“.**
-- **Face ID ist keine bewusste Handlung.** Bei Touch ID legt der Mensch den Finger auf. Bei Face ID genügt der Blick auf das Gerät, den er zum Lesen ohnehin braucht (**[Annahme]**). Die Geste vor Face ID trägt deshalb die Absicht.
+- **Face ID ist keine bewusste Handlung.** Bei Touch ID legt der Mensch den Finger auf, am Mac und am iPad Air 4. Bei Face ID genügt der Blick auf das Gerät, den er zum Lesen ohnehin braucht (**[Annahme]**). Die Geste vor Face ID trägt deshalb die Absicht.
+- **Der Test auf dem iPad des Eigentümers ist vorbereitet, aber nicht gelaufen.** Das iPad war gesperrt, und auf dem Mac fehlt ein Zertifikat „Apple Development“. Im Apple-Konto ist nichts angelegt.
 - **Die Bindung aus Bericht 81 hat eine Lücke:** Sie trägt die gewählte Laufzeit nicht. Der Mensch darf aber eine kürzere Laufzeit wählen ({{ ref("D63") }}). Der Prototyp ergänzt das Feld `lifetime_seconds`.
 
 ## Was der Spike gebaut hat
 
 | Teil | Inhalt | Nachweis |
 |---|---|---|
-| Stub (`signing.go`, `broker.go`, `enrol.go`, `http.go`) | Aufnahme, signierte Anfrage, Prüfung der Entscheidung; nur Standardbibliothek, nur Loopback | `TestEnrol` (7 Fälle), `TestDecide` (23 Fälle), `TestPending`, `TestDeviceRefusesForeignDaemon`, `TestHTTP` |
+| Stub (`signing.go`, `broker.go`, `enrol.go`, `http.go`) | Aufnahme, signierte Anfrage, Prüfung der Entscheidung; nur Standardbibliothek; Loopback, nur für den Test mit dem iPad im lokalen Netz | `TestEnrol` (7 Fälle), `TestDecide` (23 Fälle), `TestPending`, `TestDeviceRefusesForeignDaemon`, `TestHTTP` |
 | App (`ios/`) | SwiftUI für iPhone und iPad, drei Vorlagen, drei Gesten; Bau nur mit `xcodebuild` | `testTemplateAButton`, `testTemplateAHold`, `testTemplateBSlide`, `testTemplateCHoldAndReject` |
 | Eigener Knoten (`ios/App/Node.swift`, `tailnet/`) | TailscaleKit in der App, Knoten `a38-freigabe` vor dem Stub | `roundtrip.sh … node` |
 
@@ -107,7 +108,7 @@ sequenceDiagram
 |---|---|---|
 | Schlüssel der Freigabe | `P256.Signing.PrivateKey` in Software | `SecureEnclave.P256.Signing.PrivateKey` |
 | Ablage | privater Schlüssel in einer Datei der App, lesbar für den Mac | verschlüsselter Block; nur diese Secure Enclave öffnet ihn |
-| Bestätigung | keine: Die Geste genügt. Kein Dialog erscheint. | `biometryCurrentSet`: Face ID oder Touch ID bei jeder Freigabe |
+| Bestätigung | keine: Die Geste genügt. Kein Dialog erscheint. Die Texte nennen immer „Face ID“. | `biometryCurrentSet`: Face ID oder Touch ID bei jeder Freigabe |
 | Gerätecode als Ersatz | nicht prüfbar | nicht angeboten; Bericht 81 belegt es nur aus der Doku |
 | Neue Biometrie | keine Wirkung | macht den Schlüssel ungültig; neue Aufnahme nötig |
 | Format der Signatur | P-256, SHA-256, DER | dasselbe Format nach Doku; offen bis zum Test |
@@ -177,13 +178,13 @@ Handlungen bis zur Freigabe eines Zugangsdatums, ohne Rollen und ohne Face ID (g
 
 | Geste | Vorlage im Bild | Stärken | Schwächen |
 |---|---|---|---|
-| **G1** Schaltfläche | A | wie am Mac | Ein Tippen genügt. Danach sieht Face ID den Menschen ohnehin an. |
-| **G2** Schieben | B | Ein Tippen und ein kurzes Schieben geben nichts frei (**[Gemessen]**). | braucht für VoiceOver einen eigenen Weg; der Prototyp hat ihn nicht |
-| **G3** Halten, 1 s | C, A empfohlen | Ein Tippen gibt nichts frei (**[Gemessen]**). Die Fläche füllt sich sichtbar. Loslassen bricht ab. | Die Geste ist weniger bekannt. Die Beschriftung „Hold:“ muss sie erklären. |
+| **GS1** Schaltfläche | A | wie am Mac | Ein Tippen genügt. Danach sieht Face ID den Menschen ohnehin an. Mit Touch ID ist diese Schwäche kleiner. |
+| **GS2** Schieben | B | Ein Tippen und ein kurzes Schieben geben nichts frei (**[Gemessen]**). | braucht für VoiceOver einen eigenen Weg; der Prototyp hat ihn nicht |
+| **GS3** Halten, 1 s | C, A empfohlen | Ein Tippen gibt nichts frei (**[Gemessen]**). Die Fläche füllt sich sichtbar. Loslassen bricht ab. | Die Geste ist weniger bekannt. Die Beschriftung „Hold:“ muss sie erklären. |
 
 ![A mit Halten, iPhone hell und dunkel, Kommando und Zugangsdaten](../../assets/spikes/83-empfehlung-a-halten.png)
 
-**Empfehlung: G3.** Eine Sekunde Halten ist eine bewusste Handlung, braucht wenig Platz und passt in die Fußzeile von A. `testTemplateAHold` prüft die Kombination.
+**Empfehlung: GS3.** Eine Sekunde Halten ist eine bewusste Handlung, braucht wenig Platz und passt in die Fußzeile von A. Sie gilt für Geräte mit Face ID und mit Touch ID gleich. `testTemplateAHold` prüft die Kombination.
 
 ## Wahl 3: Ablehnen mit oder ohne Face ID
 
@@ -220,99 +221,126 @@ Was der Spike nicht belegt:
 
 **Empfehlung: K1**, vorbehaltlich des Tests mit echtem Gerät. K2 bleibt der Ersatz. Die App baut mit und ohne Framework aus demselben Projekt.
 
-## Anleitung: Test mit einem echten Gerät
+## Anleitung: Test mit dem iPad Air 4
 
-Den Test führt der Eigentümer aus. Er braucht ein iPhone oder iPad ab iOS 18.1 mit Face ID oder Touch ID, ein Kabel und ein Team in Xcode. Ein kostenloses Team genügt (**[Annahme]**); sein Profil läuft nach 7 Tagen ab. Die Befehle laufen im Ordner `spikes/geraete-app`.
+Die Anleitung gilt für das iPad Air der 4. Generation des Eigentümers. Es hat **Touch ID im Einschaltknopf** und kein Face ID. Es hängt per Kabel am Mac.
 
-### Vorbereiten
+### Stand am 2026-12-18
 
-1. Legen Sie ein Tailnet nur für den Test an. Nutzen Sie kein Tailnet einer Welt.
-2. Erzeugen Sie dort zwei Auth-Keys, die je einmal gelten: einen für den Mac, einen für das Gerät.
-3. Bauen Sie das Framework für das Gerät:
+Der Eigentümer hat Signatur, Installation und Start der Test-App auf dem iPad erlaubt. Der Spike hat das nicht ausgeführt:
+
+- **[Gemessen]** Das iPad ist gekoppelt, der Entwicklermodus ist an, iPadOS 27.2.1 läuft. Das iPad war **gesperrt** (`passcodeRequired: true`).
+- **[Gemessen]** Auf dem Mac liegt nur eine „Developer ID Application“. Für iOS braucht Xcode ein Zertifikat „Apple Development“. Xcode legt es neu an, mit einem neuen Schlüssel im Schlüsselbund. Diese Änderung am Konto nannte die Erlaubnis nicht.
+- **[Gemessen]** Die App baut für iOS ohne Signatur.
+
+Der Spike hat im Apple-Konto **nichts angelegt** und auf dem iPad nichts installiert. Die Skripte `device-build.sh` und `device-test.sh` sind nie gelaufen.
+
+### Schritt 1: Signieren und installieren
+
+1. Entsperren Sie das iPad und lassen Sie es entsperrt.
+2. Öffnen Sie Xcode, „Settings“, „Accounts“. Ihr Apple-Konto muss dort stehen.
+3. Nennt `xcrun devicectl list devices` das iPad als `physical`, kopieren Sie seine Kennung.
+4. Führen Sie aus:
+
+    ```sh
+    cd spikes/geraete-app
+    TEAM=<Team-ID> DEVICE=<Kennung> scripts/device-build.sh
+    ```
+
+5. Fragt der Mac nach dem Schlüsselbund, will `codesign` den neuen Schlüssel benutzen.
+
+| Schritt | Ändert Ihr Apple-Konto? | Was entsteht |
+|---|---|---|
+| Zertifikat | **ja**, wenn keines besteht | „Apple Development“ und ein Schlüssel im Schlüsselbund „Anmeldung“ |
+| Gerät registrieren | **ja** | Das iPad steht in der Liste der Geräte. Es zählt zu den 100 iPads je Jahr. |
+| App-ID | **ja** | Kennung `invalid.example.a38-geraete-app.spike208` oder eine Wildcard des Teams |
+| Profil | **ja** | Entwicklungsprofil „iOS Team Provisioning Profile“ |
+| Bauen, installieren, starten | nein | App „a38 Prototype“ auf dem iPad |
+| Test | nein | Schlüssel in der Secure Enclave, nur für diese App |
+
+Die Tabelle beschreibt die automatische Signatur von Xcode (**[Annahme]**, nicht ausgeführt). Die App hat keine Berechtigung für Mitteilungen.
+
+### Schritt 2: Test starten
+
+1. iPad und Mac hängen im selben WLAN. Für diesen Test braucht es kein Tailnet.
+2. Führen Sie in einem Terminal aus:
+
+    ```sh
+    DEVICE=<Kennung> scripts/device-test.sh
+    ```
+
+3. Das Skript startet den Stub und die App. Die App nimmt sich selbst auf. Fragt der Mac nach eingehenden Verbindungen, erlauben Sie sie. Fragt das iPad nach dem lokalen Netzwerk, tippen Sie auf „Erlauben“ und starten Sie das Skript neu.
+4. Vergleichen Sie den Fingerabdruck auf dem iPad mit dem im Terminal. Tippen Sie ihn im Terminal ohne Leerzeichen ein.
+5. Nach 10 s erscheint die erste Anfrage. Setzen Sie das Häkchen, halten Sie „Hold“ und legen Sie den Finger auf den Einschaltknopf.
+
+Der Stub ist dabei im lokalen Netz ohne TLS erreichbar. Er enthält nur erfundene Daten. Beenden Sie ihn danach mit `ctrl-c`.
+
+### Schritt 3: Prüfen
+
+| Nr. | Was Sie tun | Worauf Sie achten |
+|---|---|---|
+| 1 | Eine Anfrage freigeben | Touch ID erscheint bei jeder Freigabe. Der Stub schreibt `decision` mit `approve`. Damit hat Go die Signatur der echten Secure Enclave geprüft. |
+| 2 | Mehrmals einen nicht eingerichteten Finger auflegen | Der Dialog bietet **keinen** Gerätecode an. Nach der Sperre von Touch ID bleibt die Freigabe gesperrt. Notieren Sie die Meldung der App mit Domäne und Nummer. |
+| 3 | Eine Anfrage ablehnen | Kein Dialog erscheint. Der Stub schreibt `deny`. |
+| 4 | Den Finger nur auflegen, ohne die Geste | Nichts wird freigegeben. |
+| 5 | Die Vorlagen B und C benutzen (Auswahl auf der Seite „No request waits“, App ohne Skript öffnen, der Stub läuft weiter) | Welche Vorlage lesen Sie wirklich? |
+| 6 | `scripts/device-test.sh button` starten | Reicht bei Touch ID die Schaltfläche? Der Finger ist hier schon eine bewusste Handlung. |
+| 7 | Zuletzt: einen Finger in den Einstellungen ergänzen, dann freigeben | Die Freigabe scheitert. Ablehnen geht weiter. Ein neuer Lauf des Skripts nimmt das iPad neu auf. |
+
+**Dauer:** Der Stub schreibt je Entscheidung `ms_request_to_fetch` (Anfrage bis Abruf) und `ms_fetch_to_decision` (Abruf bis Entscheidung). Die App fragt zweimal je Sekunde, solange sie offen ist. Die Dauer einer Mitteilung misst dieser Test nicht, weil APNs fehlt. Im Simulator tippt ein Skript; seine Werte taugen nicht als Vergleich.
+
+### Schritt 4: Weg ins Tailnet
+
+Dieser Teil braucht einen eigenen Termin. Er tritt einem Tailnet bei.
+
+1. Legen Sie ein Tailnet nur für den Test an. Erzeugen Sie zwei Auth-Keys, die je einmal gelten.
+2. Bauen Sie das Framework und danach die App damit:
 
     ```sh
     scripts/build-tailscalekit.sh device /tmp/tailscalekit
-    ```
-
-4. Bauen Sie die App. `TEAM` ist Ihre Team-ID, `APP_ID` eine eigene, freie Kennung, `KIT` der Ordner aus Schritt 3 ohne den letzten Teil:
-
-    ```sh
     xcodebuild build -project ios/A38Device.xcodeproj -scheme A38Device \
-      -xcconfig ios/node.xcconfig A38_TAILSCALEKIT_DIR="$KIT" \
-      DEVELOPMENT_TEAM="$TEAM" A38_BUNDLE_ID="$APP_ID" \
-      -destination 'generic/platform=iOS' -derivedDataPath ios/build-device \
-      -allowProvisioningUpdates
-    ```
-
-5. Installieren Sie die App. `xcrun devicectl list devices` nennt das Gerät:
-
-    ```sh
-    xcrun devicectl device install app --device "$GERAET" \
+      -xcconfig ios/node.xcconfig A38_TAILSCALEKIT_DIR=<Ordner von TailscaleKit.framework> \
+      -destination "id=$DEVICE" DEVELOPMENT_TEAM="$TEAM" -derivedDataPath ios/build-device
+    xcrun devicectl device install app --device "$DEVICE" \
       ios/build-device/Build/Products/Debug-iphoneos/A38Device.app
     ```
 
-### Daemon-Stub starten
-
-1. Starten Sie den Knoten. Das Programm liest den ersten Auth-Key aus `TS_AUTHKEY` und gibt ihn nicht aus. Geben Sie ihn verdeckt ein:
+3. Starten Sie den Knoten am Mac. Geben Sie den ersten Auth-Key verdeckt ein:
 
     ```sh
-    cd tailnet
-    go build -tags ts_omit_logtail -o /tmp/a38-relay ./relay
+    cd tailnet && go build -tags ts_omit_logtail -o /tmp/a38-relay ./relay
     read -rs TS_AUTHKEY && export TS_AUTHKEY
     /tmp/a38-relay -control https://controlplane.tailscale.com -dir /tmp/a38-relay-state
     ```
 
-2. Das Programm nennt die Adresse des Knotens. Starten Sie damit den Stub in einem zweiten Terminal:
-
-    ```sh
-    go run ./cmd/stub -url http://<Adresse> -delay 20s \
-      -requests credentials,command,credentials,command
-    ```
-
-### Aufnehmen
-
-1. Öffnen Sie die App. Fügen Sie die Zeile des Stubs ein, zum Beispiel über die gemeinsame Zwischenablage.
-2. Schalten Sie „Use the own node of the app“ ein. Geben Sie den zweiten Auth-Key ein. Tippen Sie auf „Enrol“.
-3. Vergleichen Sie den Fingerabdruck auf dem Gerät mit dem im Terminal. Tippen Sie ihn im Terminal vollständig ein.
-
-Die Zeile am unteren Rand muss „Secure Enclave, current biometry only“ lauten. Steht dort „SIMULATOR“, ist es der falsche Bau.
-
-### Prüfen
-
-| Nr. | Was Sie tun | Worauf Sie achten |
-|---|---|---|
-| 1 | Eine Anfrage freigeben | Face ID oder Touch ID erscheint bei jeder Freigabe. Der Stub schreibt `decision` mit `approve`. Damit hat Go die Signatur der echten Secure Enclave geprüft. |
-| 2 | Face ID absichtlich scheitern lassen: Kamera verdecken, mehrmals | Der Dialog bietet **keinen** Gerätecode an. Nach der Sperre der Biometrie bleibt die Freigabe gesperrt. Notieren Sie die Meldung der App mit Domäne und Nummer. |
-| 3 | Eine Anfrage ablehnen | Kein Dialog erscheint. Der Stub schreibt `deny`. |
-| 4 | Face ID neu einrichten oder einen Finger ergänzen, dann freigeben | Die Freigabe scheitert. Ablehnen geht weiter. Eine neue Aufnahme hilft („Forget the daemon“). |
-| 5 | Die App von Tailscale in einem anderen Tailnet verbinden, dann freigeben | Die App erreicht den Stub trotzdem. |
-| 6 | WLAN ausschalten, im Mobilfunk freigeben | Die App erreicht den Stub. Schätzen Sie die Zeit vom Öffnen bis zur Anzeige. |
-| 7 | Das Gerät 1 min, 10 min und eine Nacht sperren, dann die App öffnen | Die App zeigt die nächste Anfrage ohne Neustart. Hängt sie, notieren Sie die Dauer. |
-| 8 | Das Kommando in Vorlage A, B und C lesen und freigeben (Auswahl auf der Seite „No request waits“) | Welche Vorlage lesen Sie wirklich? |
-
-**Dauer:** Der Stub schreibt je Entscheidung `ms_request_to_fetch` (Anfrage bis Abruf) und `ms_fetch_to_decision` (Abruf bis Entscheidung). Schließen Sie die App vor der Anfrage und öffnen Sie sie erst nach der Zeile `request`. Dann enthält der erste Wert den Start des Knotens. Die Dauer einer Mitteilung misst dieser Test nicht, weil APNs fehlt. Die Werte aus dem Simulator taugen nicht als Vergleich, weil dort ein Skript tippt.
-
-Die Geste „Halten“ in Vorlage A braucht ein Startargument: `xcrun devicectl device process launch --device "$GERAET" "$APP_ID" -template A -gesture hold`.
+4. Starten Sie den Stub mit der Adresse, die der Knoten nennt: `go run ./cmd/stub -url http://<Adresse> -delay 20s`.
+5. Fügen Sie die Zeile des Stubs in die App ein. Schalten Sie „Use the own node of the app“ ein und geben Sie den zweiten Auth-Key ein.
+6. Prüfen Sie: Erreicht die App den Stub, während die App von Tailscale in einem anderen Tailnet aktiv ist? Geht es über ein anderes Netz, zum Beispiel einen Hotspot? Geht es nach 1 min, 10 min und einer Nacht mit gesperrtem iPad?
 
 ### Aufräumen
 
-1. Löschen Sie die App vom Gerät.
-2. Entfernen Sie beide Knoten in der Verwaltung des Test-Tailnets.
-3. Löschen Sie `/tmp/a38-relay-state`. Dort liegt der Schlüssel des Knotens im Klartext.
+1. **App:** Halten Sie das Symbol „a38 Prototype“ auf dem iPad und wählen Sie „App löschen“. Oder: `xcrun devicectl device uninstall app --device "$DEVICE" invalid.example.a38-geraete-app.spike208`. Damit sind auch die Schlüssel unbrauchbar.
+2. **Apple-Konto** unter `developer.apple.com/account`, „Certificates, Identifiers & Profiles“:
+    - „Profiles“: das Profil mit der Kennung `…spike208` löschen.
+    - „Identifiers“: die App-ID mit der Endung `.spike208` löschen.
+    - „Devices“: das iPad deaktivieren. Der Platz wird erst mit dem neuen Jahr der Mitgliedschaft frei (**[Annahme]**).
+    - „Certificates“: „Apple Development“ widerrufen, wenn Sie es nur für diesen Test haben.
+3. **Schlüsselbund:** das Zertifikat „Apple Development“ und seinen Schlüssel löschen, wenn Sie es widerrufen haben. Lassen Sie „Developer ID Application“ unberührt.
+4. **Tailnet** (nur nach Schritt 4): beide Knoten in der Verwaltung entfernen und `/tmp/a38-relay-state` löschen. Dort liegt der Schlüssel des Knotens im Klartext.
 
 ## Entscheidungen für den Eigentümer
 
 | Nr. | Frage | Optionen | Vorschlag |
 |---|---|---|---|
 | 1 | Welche Vorlage? | A, B, C | A |
-| 2 | Welche Geste? | G1, G2, G3 | G3 |
+| 2 | Welche Geste? | GS1, GS2, GS3 | GS3 |
 | 3 | Braucht die Ablehnung Face ID? | R1 ja; R2 nein, zweiter Schlüssel | R2 |
 | 4 | Wie kommt die App ins Tailnet? | K1 eigener Knoten; K2 App von Tailscale | K1, nach dem Test am Gerät |
 | 5 | Trägt die Bindung die Laufzeit? | ja; nein (dann gilt auf dem Gerät nur die Laufzeit der Konfiguration) | ja |
 
 ## Offene Punkte
 
-- Alle Punkte der Tabelle „Prüfen“.
+- Alle Punkte aus Schritt 3 und Schritt 4 der Anleitung.
 - QR-Code für die Aufnahme. Der Prototyp nutzt eine Zeile Text.
 - Mitteilungen (APNs) und die Frist für unterwegs (Bericht 81, Nr. 5 und 6).
 - Anfragen mit vielen Zugangsdaten, eine Abweichung von einem Grant, sehr lange Kommandos und prod sind nicht gezeichnet.

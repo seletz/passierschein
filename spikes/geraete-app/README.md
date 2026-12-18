@@ -3,7 +3,8 @@
 This folder contains throwaway code for issue #208.
 It is not production code. Do not use it in the product.
 
-All data is invented. The stub listens on the loopback interface only. The
+All data is invented. The stub listens on the loopback interface; only
+`scripts/device-test.sh` (for the owner) opens it to the local network. The
 simulator build has software keys and no call of LocalAuthentication or of
 the keychain. No developer account, no signing identity, no real tailnet.
 
@@ -19,7 +20,7 @@ The report is in `docs/explanation/spikes/83-prototyp-der-geraete-app.md`.
 | `ios/App` | SwiftUI app for iPhone and iPad, three templates, three gestures |
 | `ios/UITests` | Round trip against the stub; touches that must not approve |
 | `tailnet/` | Own Go module: node `a38-freigabe` (`relay`) and an invented tailnet for the test |
-| `scripts/` | Build, round trip, screenshots, TailscaleKit |
+| `scripts/` | Build, round trip, screenshots, TailscaleKit; `device-*.sh` only for the owner |
 
 ## Run
 

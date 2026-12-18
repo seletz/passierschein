@@ -1,5 +1,6 @@
 // Command stub is the daemon part for the prototype of the device app. It
-// listens on the loopback interface only and serves invented requests.
+// listens on the loopback interface and serves invented requests. Only with
+// -lan (test with a real device) it listens on another interface.
 package main
 
 import (
@@ -25,7 +26,12 @@ func main() {
 	delay := flag.Duration("delay", 0, "time between the confirmation of the device and each request")
 	auto := flag.Bool("auto-confirm", false, "TEST ONLY: confirm each device without the owner")
 	payload := flag.String("payload-file", "", "write the enrolment payload to this file (mode 0600)")
+	lan := flag.Bool("lan", false, "permit an address that is not loopback; for the test with a real device")
 	flag.Parse()
+	if err := checkAddr(*addr, *lan); err != nil {
+		fmt.Fprintln(os.Stderr, "stub:", err)
+		os.Exit(2)
+	}
 	if err := run(*addr, *url, *names, *ttl, *delay, *auto, *payload); err != nil {
 		fmt.Fprintln(os.Stderr, "stub:", err)
 		os.Exit(1)
@@ -39,14 +45,18 @@ func event(name string, fields map[string]any) {
 	fmt.Println(string(p))
 }
 
-func run(addr, url, names string, ttl, delay time.Duration, auto bool, payloadFile string) error {
+func checkAddr(addr string, lan bool) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return err
 	}
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		return errors.New("the stub listens on a loopback address only")
+	if ip := net.ParseIP(host); !lan && (ip == nil || !ip.IsLoopback()) {
+		return errors.New("the stub listens on a loopback address only (see -lan)")
 	}
+	return nil
+}
+
+func run(addr, url, names string, ttl, delay time.Duration, auto bool, payloadFile string) error {
 	if url == "" {
 		url = "http://" + addr
 	}

@@ -242,7 +242,7 @@ struct ApproveButton: View {
     let model: ApprovalModel
     var body: some View {
         Button { Task { await model.approve() } } label: {
-            Label(model.lockText ?? (model.isCommand ? "Run with Face ID" : "\(model.approveText) with Face ID"), systemImage: "faceid")
+            Label(model.lockText ?? ((model.isCommand ? "Run" : model.approveText) + " with \(DeviceKeys.biometry.name)"), systemImage: DeviceKeys.biometry.icon)
                 .frame(maxWidth: .infinity).padding(.vertical, 5)
         }
         .buttonStyle(.borderedProminent)
@@ -297,7 +297,7 @@ struct HoldToApprove: View {
     @State private var pressing = false
 
     var body: some View {
-        Label(model.lockText ?? "Hold: \(model.approveText)", systemImage: "faceid")
+        Label(model.lockText ?? "Hold: \(model.approveText)", systemImage: DeviceKeys.biometry.icon)
             .font(.headline)
             .foregroundStyle(model.canApprove ? Color.white : .secondary)
             .frame(maxWidth: .infinity, minHeight: 56)

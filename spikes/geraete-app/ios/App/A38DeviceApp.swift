@@ -64,6 +64,13 @@ struct RootView: View {
             }
         }
         // Polling, and with it the node, lives only while the app is open.
+        .task {
+            // scripts/device-test.sh: the enrolment needs no typing. The human
+            // still compares the fingerprint at the Mac.
+            if ProcessInfo.processInfo.environment["A38_AUTO"] == "1", case .notEnrolled = session.phase {
+                await session.enrol(line, node: nil, authKey: nil)
+            }
+        }
         .task(id: scene == .background) {
             if scene == .background { await TailnetRoute.shared.stop() } else { await session.poll() }
         }

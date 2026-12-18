@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 udid=$1 kind=$2 mode=$3 out=$4 only=${5:-}
-app=example.invalid.a38-geraete-app
+app=invalid.example.a38-geraete-app.spike208
 mkdir -p "$out"
 xcrun simctl bootstatus "$udid" -b >/dev/null
 xcrun simctl install "$udid" ios/build/Build/Products/Debug-iphonesimulator/A38Device.app

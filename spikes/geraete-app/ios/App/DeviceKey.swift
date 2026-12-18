@@ -23,7 +23,7 @@ enum KeyError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noEnclave: return "This device has no Secure Enclave."
-        case .cancelled: return "Face ID was stopped. Try again or reject the request."
+        case .cancelled: return "\(DeviceKeys.biometry.name) was stopped. Try again or reject the request."
         case .refused(let code): return "The key did not open (\(code))."
         }
     }
@@ -38,7 +38,8 @@ struct DeviceKeys: Codable, Sendable {
     var fingerprint: String { Wire.fingerprint(approvalPublic) }
 
     #if targetEnvironment(simulator)
-    static let kind = "SIMULATOR: software key, no Face ID"
+    static let kind = "SIMULATOR: software key, no biometry"
+    static let biometry = (name: "Face ID", icon: "faceid")
 
     static func create() throws -> DeviceKeys {
         let a = P256.Signing.PrivateKey(), r = P256.Signing.PrivateKey()
@@ -60,6 +61,14 @@ struct DeviceKeys: Codable, Sendable {
     }
     #else
     static let kind = "Secure Enclave, current biometry only"
+
+    /// Touch ID (for example iPad Air 4, in the top button) or Face ID. The
+    /// question opens no dialog.
+    static let biometry: (name: String, icon: String) = {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return context.biometryType == .touchID ? ("Touch ID", "touchid") : ("Face ID", "faceid")
+    }()
 
     static func create() throws -> DeviceKeys {
         guard SecureEnclave.isAvailable else { throw KeyError.noEnclave }
