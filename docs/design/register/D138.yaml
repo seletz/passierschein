@@ -1,0 +1,9 @@
+id: D138
+zustand: eingeloest
+titel: Eine neue Sitzung einer VM ersetzt ihre alte Sitzung mit demselben Namen
+bezug: '#205'
+schluessel: '#205/sitzung-ersetzen'
+lauf: '2.2'
+branch: feat/205-tailnet-2-identitaet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

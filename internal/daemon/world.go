@@ -92,7 +92,7 @@ func (s *Server) handleWorld(ctx context.Context, w World, c net.Conn) {
 		}
 	}
 	if reason != "" {
-		if write, skipped := s.rejects.note(rejectKey{key.world, node.NodeID, reason}, s.clock.Now()); write {
+		if write, skipped := s.rejects.note(logKey{key.world, node.NodeID, reason}, s.clock.Now()); write {
 			s.log.Warn("connection of a world rejected", "world", key.world, "reason", reason, "node_id", node.NodeID, "tags", node.Tags, "skipped", skipped)
 		}
 		out := &wire{r: bufio.NewReader(c), w: c, log: s.log}

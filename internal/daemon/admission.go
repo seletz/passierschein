@@ -27,10 +27,6 @@ var (
 	errVMBusy      = errors.New("the VM has too many connections")
 )
 
-// endTimeout limits the time that a change waits for the end of the
-// sessions of a VM.
-const endTimeout = 5 * time.Second
-
 // vmKey names a VM: a node ID counts only together with its world (D83).
 type vmKey struct{ world, nodeID string }
 
