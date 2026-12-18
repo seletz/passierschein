@@ -164,6 +164,15 @@ type Stats struct {
 	// DeliveriesUnderGrant counts the other deliveries: an earlier grant
 	// covered the request, without a popup.
 	DeliveriesUnderGrant int `json:"deliveries_under_grant"`
+	// ExecDeliveries counts the deliveries of the exec way. The other
+	// deliveries have no command and belong to the way mcp (D77).
+	ExecDeliveries int `json:"exec_deliveries"`
+	// Executions counts the execution events: the results of commands as
+	// "a38 mcp" reports them (D65).
+	Executions int `json:"executions"`
+	// ExecutionsFailed counts the executions with an exit code other than
+	// 0, a signal, a timeout or a command that did not start.
+	ExecutionsFailed int `json:"executions_failed"`
 	// Revocations counts the revocation events.
 	Revocations int `json:"revocations"`
 	// Errors counts the error events without the marks of the global
@@ -365,6 +374,9 @@ func Compute(entries []audit.Entry, sc Scope, loc *time.Location, top int) Stats
 				break
 			}
 			st.Deliveries++
+			if e.Command != nil && e.Command.Way == audit.WayExec {
+				st.ExecDeliveries++
+			}
 			day().Deliveries++
 			sessions.get(sessionName(e)).Deliveries++
 			projects.get(projectName(e)).Deliveries++
@@ -375,6 +387,14 @@ func Compute(entries []audit.Entry, sc Scope, loc *time.Location, top int) Stats
 				st.DeliveriesAfterPopup++
 			} else {
 				st.DeliveriesUnderGrant++
+			}
+		case audit.EventExecution:
+			if !in {
+				break
+			}
+			st.Executions++
+			if ExecutionFailed(e.Execution) {
+				st.ExecutionsFailed++
 			}
 		}
 	}
@@ -771,4 +791,11 @@ func Grants(entries []audit.Entry, sessionID string) []Grant {
 		}
 	}
 	return out
+}
+
+// ExecutionFailed reports whether the result of a command is not a clean
+// end: an exit code other than 0, a signal, a timeout or a command that
+// did not start. An execution event without a result counts as failed.
+func ExecutionFailed(x *audit.Execution) bool {
+	return x == nil || x.NotStarted || x.TimedOut || x.Signal != "" || x.ExitCode != 0
 }

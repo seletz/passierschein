@@ -533,16 +533,16 @@ Der Spike legt kein Artefakt an und ändert keines. Die Titel sind Entwürfe fü
 
 ### Use Cases
 
-- **UC13 erweitern** („Ein Agent in der VM fordert Zugangsdaten an“) für O1:
+- **{{ ref("UC13") }} erweitern** („Ein Agent in der VM fordert Zugangsdaten an“) für O1:
     - Vorbedingung: Die Welt ist konfiguriert, ihr Knoten läuft, die VM ist aufgenommen.
     - Ablauf: wie {{ ref("UC1") }}. Schritt 3 ersetzt die Peer-Daten durch `WhoIs` auf dem Knoten der Welt. Die geprüften Fakten nennen Welt, VM aus der Liste und Tag.
     - Abweichungen: Knoten ohne Tag, mit falschem Tag, geteilt oder nicht aufgenommen → Ablehnung ohne Freigabeanfrage. Welt nicht erreichbar → `daemon_unavailable` in `a38 mcp`.
     - Mit O2: ein Schritt „Der Daemon sendet `pa` einen Hinweis“ zwischen Bündel und Freigabe.
 - **Neuer Use Case** „Der Mensch richtet eine Welt ein“: Konfiguration der Welt, Beitrittsschlüssel über stdin oder Anmelde-URL, Regel und `tests` der Policy, Prüfung mit `a38 doctor`.
 - **Neuer Use Case** „Der Mensch nimmt eine VM in eine Welt auf und entfernt sie“: erster Verbindungsversuch eines unbekannten Knotens, Bestätigung über den Admin-Socket oder `a38 tui`, Entfernen mit Knoten und Abbildern.
-- **UC14** ergänzen: neuer Code für einen abgelehnten Knoten, etwa `peer_rejected`; Knoten einer Welt nicht bereit.
-- **UC15** ergänzen: Einsatzfall VM mit O1; Bindung in test und prod in der VM nach {{ ref("G35") }}.
-- **UC16** ergänzen: Die Welt begrenzt die erreichbaren Umgebungen.
+- **{{ ref("UC14") }}** ergänzen: neuer Code für einen abgelehnten Knoten, etwa `peer_rejected`; Knoten einer Welt nicht bereit.
+- **{{ ref("UC15") }}** ergänzen: Einsatzfall VM mit O1; Bindung in test und prod in der VM nach {{ ref("G35") }}.
+- **{{ ref("UC16") }}** ergänzen: Die Welt begrenzt die erreichbaren Umgebungen.
 - {{ ref("UC1") }} bleibt unverändert.
 
 ### Entscheidungen (Entwürfe)

@@ -4,6 +4,7 @@
  ENTRY 57  (esc back)
   Time         2026-10-15 11:50:00 UTC
   Type         request
+  Way          mcp
   Result       -
   Detail       -
   Request ID   -
@@ -28,7 +29,6 @@
   Chain        BROKEN HERE: the hash does not match the content
   Prev hash    895d29b3a3a59e6350bf5779a72a844b770b5ba7c01ffe7cac94359985ba56dd
   Hash         e23ec58ae069573da17c7dda72164ea3897bfea52c2472d86d08d47e210a896a
-
 
 
 

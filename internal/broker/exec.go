@@ -253,14 +253,18 @@ func (b *Broker) execTerms(refs []protocol.Reference, program string) (config.En
 	ttl := time.Duration(-1)
 	for _, ref := range refs {
 		v, _ := b.cfg.Vault(ref.Vault)
-		if r := b.cfg.Binding(v.Environment); bindingRank(r) > bindingRank(binding) {
-			binding = r
+		// policy.Effective holds the rules of prod and of the lifetime 0
+		// (D63, D76): the shortest lifetime has the binding command.
+		p := policy.Effective(b.cfg, v.Environment)
+		if bindingRank(p.Binding) > bindingRank(binding) {
+			binding = p.Binding
 		}
-		if l := b.cfg.GrantLifetime(v.Environment); ttl < 0 || l < ttl {
-			ttl = l
+		if ttl < 0 || p.GrantLifetime < ttl {
+			ttl = p.GrantLifetime
 		}
 	}
-	if env == config.EnvProd || ttl <= 0 {
+	if ttl < 0 {
+		// No reference: the strictest terms.
 		ttl, binding = 0, config.BindingCommand
 	}
 	if binding == config.BindingProgram && withoutStatement(program) {

@@ -9,6 +9,7 @@
   deviations     24   39% went beyond a live grant
   size          1.5   median entries per popup, largest 3
  DELIVERIES     178   74% under a grant without popup (131), 47 after a popup
+ EXECUTIONS       0   0 not clean; deliveries of the exec way 0
  DENIED EARLY    17   by the policy, an unknown item or a full bundle
  REVOCATIONS 1 · ERRORS 0 · LOCKS 0 (ended 0)
 
@@ -30,7 +31,6 @@
   op://demo.app.k8s-dev/datenbank-dev/password                                       95   84     9
   op://demo.app.k8s-dev/storage-dev/secret-key                                       87   78     7
   op://demo.app.k8s-test/storage-test/secret-key                                     17    0    17
-
 
 
 

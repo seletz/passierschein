@@ -39,6 +39,34 @@ type Source struct {
 	// Accounts returns the state of each 1Password account from the
 	// status of the daemon (D78). nil means: the view shows no accounts.
 	Accounts func(ctx context.Context) ([]AccountState, error)
+	// Environments holds the delivery ways, the grant lifetime and the
+	// binding of each environment from the configuration file (D66). The
+	// zero value means: the view shows no line for the environments.
+	Environments Environments
+}
+
+// Environments is the content of the line ENV of the overview. The values
+// come from the configuration file, not from the daemon; the line says
+// that.
+type Environments struct {
+	// States lists the effective terms of each environment.
+	States []EnvironmentState
+	// Missing says why the view shows no values, for example because the
+	// configuration file does not load. It is used if States is empty.
+	Missing string
+}
+
+// EnvironmentState is the setting of one environment in the overview
+// (D66).
+type EnvironmentState struct {
+	// Name is dev, test or prod.
+	Name string
+	// Delivery lists the delivery ways; empty means the way is off.
+	Delivery []string
+	// Lifetime is the grant lifetime. Zero means one command, once (D76).
+	Lifetime time.Duration
+	// Binding is none, program or command.
+	Binding string
 }
 
 // AccountState is the state of one 1Password account in the overview
@@ -238,6 +266,7 @@ type Model struct {
 	loaded   bool
 	loadErr  error
 	entries  []audit.Entry
+	hidden   map[uint64]bool
 	verified bool
 	verify   audit.Verification
 	verErr   error
@@ -348,7 +377,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loaded = true
 		m.loadErr = msg.err
 		if msg.err == nil {
-			m.entries = msg.entries
+			m.entries, m.hidden = hideValueInCommand(msg.entries)
 		}
 		m.recompute()
 	case verifiedMsg:
@@ -548,4 +577,23 @@ func (m *Model) editInput(k tea.KeyPressMsg) {
 			m.inputText += auditstats.Clean(t)
 		}
 	}
+}
+
+// hideValueInCommand returns the entries for the views and the numbers of
+// the hidden entries (G51). A hidden entry has no arguments, working
+// directory, task or reason, so no view and no search shows them. The
+// slice of the source stays as it is.
+func hideValueInCommand(entries []audit.Entry) ([]audit.Entry, map[uint64]bool) {
+	hidden := auditstats.ValueInCommand(entries)
+	if len(hidden) == 0 {
+		return entries, hidden
+	}
+	out := make([]audit.Entry, len(entries))
+	for i, e := range entries {
+		if hidden[e.Seq] {
+			e = auditstats.Hide(e)
+		}
+		out[i] = e
+	}
+	return out, hidden
 }

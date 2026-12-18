@@ -6,7 +6,7 @@ Credential broker for coding agents: `a38 serve` (Go daemon on the Mac, only com
 
 ## Rules
 
-- **The design is frozen.** Design run 1 is accepted and frozen (2026-11-11); never change the body of its artefacts. A design error becomes a new artefact in run 2 with `dg-register` (skill `dg-register`); a replaced decision gets the status `ersetzt`, and that PR stays a draft for the owner. Never assign a number by hand, never write a bare ID in text (`{{ ref("D1") }}`). A test names its test case (`// T2: ...`).
+- **The design is frozen.** Design run 1 is accepted and frozen (2026-11-11); never change the body of its artefacts. Design run 2 is open; its partial state 2.1 holds the work for 0.3.0 up to the field test, and run 2 freezes after that test (#117). A design error becomes a new artefact in run 2 with `dg-register` (skill `dg-register`); a replaced decision gets the status `ersetzt`, and that PR stays a draft for the owner. Never assign a number by hand, never write a bare ID in text (`{{ ref("D1") }}`). A test names its test case (`// T2: ...`).
 - **Use cases:** a use case with a complex flow shows a Mermaid sequence diagram (fenced block `mermaid`; Zensical renders it).
 - **Spikes** answer open questions. Report in `docs/explanation/spikes/`, throwaway code in `spikes/`.
 - **Worktrees only** (`wt switch --create <type>/<issue>-<name>`), never work on `develop`. Never `wt --yes`; hook approvals are the owner's decision. Merge only through a PR. The coordinator checks each PR (CI, tests, diff) and then merges it (the owner, 2026-11-11).

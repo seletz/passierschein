@@ -4,12 +4,12 @@ id: 'F22'
 titel: 'Auslieferungsweg, Laufzeit und Bindung des Grants je Umgebung im Daemon'
 bereich: 'Grants und Auslieferung'
 lauf: '2.0'
-stand: '2026-11-15'
+stand: '2026-12-02'
 order: 5
 headless: true
 status: aktiv
 stufe: 4
-umsetzung: zu-bauen
+umsetzung: vorhanden
 implementiert: [D60, D62, D63, D66]
 use_cases: [UC15, UC16]
 ---

@@ -364,3 +364,7 @@ func FormatDelivery(ways []Delivery) string {
 	}
 	return strings.Join(parts, ", ")
 }
+
+// Environments returns dev, test and prod in this order. The caller owns
+// the result.
+func Environments() []Environment { return slices.Clone(environmentOrder) }

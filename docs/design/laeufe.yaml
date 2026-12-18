@@ -34,3 +34,7 @@ laeufe:
         bedeutung: Nachträge und Korrekturen aus der Entwicklung der Stufen 1 bis 3
         seit: '2026-11-11'
         quelle: ['#13']
+      - id: '2.1'
+        bedeutung: '0.3.0: exec-Weg und mehrere Konten, vor dem Praxistest 0.3.0 (ab D60, F21, T32, G35, RI13, UC15)'
+        seit: '2026-11-15'
+        quelle: ['#91', '#117']
