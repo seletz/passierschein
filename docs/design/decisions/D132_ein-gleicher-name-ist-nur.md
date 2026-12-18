@@ -21,7 +21,7 @@ beleg:
 **Entscheidung (Annahme):** Ein gleicher Name der Sitzung ist nur dann ein Konflikt, wenn beide Sitzungen dieselbe Herkunft haben. Der Eigentümer bestätigt das oder wählt einen gemeinsamen Namensraum.
 
 1. **Herkunft:** Alle lokalen Sitzungen haben eine gemeinsame Herkunft. Jede VM ist eine eigene Herkunft; der Schlüssel ist die Welt mit der Knoten-ID ({{ ref("D83") }}).
-2. **Gleiche Herkunft:** Es gilt {{ ref("D25") }} unverändert. Die Anfragen beider Sitzungen enden mit `session_name_conflict`.
+2. **Gleiche Herkunft:** Zwischen lokalen Sitzungen gilt {{ ref("D25") }} unverändert. Die Anfragen beider Sitzungen enden mit `session_name_conflict`. Innerhalb einer VM ersetzt die neue Sitzung die alte ({{ ref("D138") }}).
 3. **Verschiedene Herkunft:** Beide Sitzungen arbeiten weiter. Die Freigabeanfrage und das Audit-Log nennen bei einer VM die Welt und den Namen der VM als geprüfte Fakten. Der Mensch unterscheidet die Sitzungen daran.
 
 **Verhältnis zu {{ ref("D25") }}:** {{ ref("D25") }} nimmt in Kauf, dass eine Sitzung eine andere blockiert, indem sie deren Namen nennt. Die Entscheidung stammt aus der Zeit vor den VMs. Diese Entscheidung engt sie für die VMs ein und ersetzt sie nicht.
