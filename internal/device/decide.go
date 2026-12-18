@@ -176,6 +176,11 @@ func (d *Desk) Pending(nodeID string, s Signed) (Signed, error) {
 	}
 	o := offerOf(t.req, t.deadline)
 	o.Device, o.IssuedAt = fp, now.Unix()
+	if o.IssuedAt >= o.ExpiresAt {
+		// Both are whole seconds. In the second of the deadline there is no
+		// new offer: issued_at is always before expires_at.
+		return Signed{}, ErrNothing
+	}
 	var err error
 	if o.Nonce, err = randomText(); err != nil {
 		return Signed{}, err
