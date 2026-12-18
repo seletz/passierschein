@@ -34,6 +34,8 @@ type World struct {
 	Waiting []WaitingVM
 	// Admitted lists the admitted VMs.
 	Admitted []AdmittedVM
+	// Rejected lists the VMs that the human discarded (D139).
+	Rejected []RejectedVM
 }
 
 // WaitingVM is a VM that the human did not admit yet (D87).
@@ -45,6 +47,16 @@ type WaitingVM struct {
 	ClaimedName string
 	// FirstSeen is the time of the first attempt.
 	FirstSeen time.Time
+}
+
+// RejectedVM is a VM whose attempt the human discarded.
+type RejectedVM struct {
+	// NodeID, Tags and ClaimedName are those of the [WaitingVM].
+	NodeID      string
+	Tags        []string
+	ClaimedName string
+	// Until is the end of the rejection.
+	Until time.Time
 }
 
 // AdmittedVM is the assignment of a VM in the configuration.
@@ -60,6 +72,8 @@ const (
 	VMUpdate = "update"
 	// VMRemove removes an admitted VM.
 	VMRemove = "remove"
+	// VMDiscard discards the attempt of a waiting VM.
+	VMDiscard = "discard"
 )
 
 // VMChange is a change that the human confirmed. The daemon writes it into
@@ -93,10 +107,12 @@ func (m *Model) worlds() tea.Cmd {
 	}
 }
 
-// vmRow is one line of the VMs of a world: a waiting or an admitted VM.
+// vmRow is one line of the VMs of a world: a waiting, an admitted or a
+// rejected VM.
 type vmRow struct {
 	waiting  *WaitingVM
 	admitted *AdmittedVM
+	rejected *RejectedVM
 }
 
 // selectedWorld returns the world at the cursor, or nil.
@@ -107,7 +123,8 @@ func (m *Model) selectedWorld() *World {
 	return &m.worldList[clampInt(m.worldCursor, 0, len(m.worldList)-1)]
 }
 
-// vmRows returns the VMs of the world at the cursor, the waiting ones first.
+// vmRows returns the VMs of the world at the cursor, the waiting ones first
+// and the rejected ones last.
 func (m *Model) vmRows() []vmRow {
 	w := m.selectedWorld()
 	if w == nil {
@@ -119,6 +136,9 @@ func (m *Model) vmRows() []vmRow {
 	}
 	for i := range w.Admitted {
 		out = append(out, vmRow{admitted: &w.Admitted[i]})
+	}
+	for i := range w.Rejected {
+		out = append(out, vmRow{rejected: &w.Rejected[i]})
 	}
 	return out
 }
@@ -144,6 +164,8 @@ func (m *Model) stateCell(state string, width int) string {
 		return m.th.CautionText.Render(pad(state, width))
 	case "not_joined":
 		return m.th.BadText.Render(pad("NOT JOINED", width))
+	case "rejected":
+		return m.th.Muted.Render(pad("REJECTED", width))
 	}
 	return m.th.BadText.Render(pad(strings.ToUpper(state), width))
 }
@@ -203,16 +225,18 @@ func (m *Model) worldLines(w, h int) []string {
 	top := clampInt(m.vmCursor-visible+1, 0, max(len(rows)-visible, 0))
 	for i := top; i < min(top+visible, len(rows)); i++ {
 		state, id, name, project := "admitted", "", "", "-"
-		if v := rows[i].waiting; v != nil {
-			state, id, name = "waiting", v.NodeID, cut(dash(v.ClaimedName), 16)+" (claimed)"
-		} else {
-			v := rows[i].admitted
-			id, name, project = v.NodeID, v.Name, v.Project
+		switch row := rows[i]; {
+		case row.waiting != nil:
+			state, id, name = "waiting", row.waiting.NodeID, cut(dash(row.waiting.ClaimedName), 16)+" (claimed)"
+		case row.rejected != nil:
+			state, id, name = "rejected", row.rejected.NodeID, cut(dash(row.rejected.ClaimedName), 16)+" (claimed)"
+		default:
+			id, name, project = row.admitted.NodeID, row.admitted.Name, row.admitted.Project
 		}
 		tail := " " + pad(dash(id), 20) + " " + pad(dash(name), 26) + " " + pad(dash(project), 18)
 		if i == m.vmCursor {
-			if state == "waiting" {
-				state = "WAITING"
+			if state != "admitted" {
+				state = strings.ToUpper(state)
 			}
 			lines = append(lines, m.selected(pad(state, 9)+tail, w))
 			continue
@@ -222,7 +246,8 @@ func (m *Model) worldLines(w, h int) []string {
 	return lines
 }
 
-// vmForm is the dialog of a waiting VM or the form of an admitted VM. It
+// vmForm is the dialog of a waiting or rejected VM or the form of an
+// admitted VM. It
 // takes each key until it closes. It keeps its own copy of the facts, so
 // that a reload does not change what the human confirms.
 type vmForm struct {
@@ -232,6 +257,7 @@ type vmForm struct {
 	claimed          string
 	tags             []string
 	firstSeen        time.Time
+	until            time.Time // the end of a rejection, or zero
 	oldName, oldProj string
 	projects         []string
 
@@ -251,9 +277,14 @@ func (m *Model) openForm() {
 	}
 	w, row := m.selectedWorld(), rows[clampInt(m.vmCursor, 0, len(rows)-1)]
 	f := &vmForm{world: w.Name, projects: slices.Clone(w.Projects), project: -1}
-	if v := row.waiting; v != nil {
+	switch {
+	case row.waiting != nil:
+		v := row.waiting
 		f.action, f.nodeID, f.claimed, f.tags, f.firstSeen = VMAdmit, v.NodeID, v.ClaimedName, slices.Clone(v.Tags), v.FirstSeen
-	} else {
+	case row.rejected != nil:
+		v := row.rejected
+		f.action, f.nodeID, f.claimed, f.tags, f.until = VMAdmit, v.NodeID, v.ClaimedName, slices.Clone(v.Tags), v.Until
+	default:
 		v := row.admitted
 		f.action, f.nodeID, f.oldName, f.oldProj, f.name = VMUpdate, v.NodeID, v.Name, v.Project, v.Name
 		f.project = slices.Index(f.projects, v.Project)
@@ -269,11 +300,20 @@ func (f *vmForm) projectName() string {
 	return f.projects[f.project]
 }
 
+// canDiscard reports whether the dialog offers the discard: only for a VM
+// that waits.
+func (f *vmForm) canDiscard() bool { return f.action == VMAdmit && f.until.IsZero() }
+
+// assigns reports whether the human gives the VM a name and a project.
+func (f *vmForm) assigns() bool { return f.action == VMAdmit || f.action == VMUpdate }
+
 // ready reports whether ctrl+s has an effect.
 func (f *vmForm) ready() bool {
 	switch f.action {
 	case VMRemove:
 		return f.typed == f.oldName
+	case VMDiscard:
+		return true
 	case VMUpdate:
 		return f.name != "" && f.projectName() != "" && (f.name != f.oldName || f.projectName() != f.oldProj)
 	}
@@ -281,7 +321,8 @@ func (f *vmForm) ready() bool {
 }
 
 // formKey handles a key in the dialog. No single key confirms a change: the
-// human types a name first. The enter key has no effect.
+// human types a name first, or opens the discard and confirms it. The enter
+// key has no effect.
 func (m *Model) formKey(k tea.KeyPressMsg) tea.Cmd {
 	f := m.form
 	if f.busy {
@@ -299,12 +340,17 @@ func (m *Model) formKey(k tea.KeyPressMsg) tea.Cmd {
 			return m.changeVM()
 		}
 	case key.Matches(k, m.keys.Remove):
-		if f.action == VMUpdate {
+		switch {
+		case f.action == VMUpdate:
 			f.action, f.err = VMRemove, ""
+		case f.canDiscard():
+			f.action, f.err = VMDiscard, ""
 		}
-	case f.action != VMRemove && slices.Contains([]string{"down", "tab"}, k.String()):
+	case f.action == VMDiscard:
+		// The discard has no text and no selection.
+	case f.assigns() && slices.Contains([]string{"down", "tab"}, k.String()):
 		f.project = min(f.project+1, len(f.projects)-1)
-	case f.action != VMRemove && slices.Contains([]string{"up", "shift+tab"}, k.String()):
+	case f.assigns() && slices.Contains([]string{"up", "shift+tab"}, k.String()):
 		f.project = max(f.project-1, min(0, len(f.projects)-1))
 	case k.String() == "backspace":
 		if r := []rune(*text); len(r) > 0 {
@@ -324,7 +370,10 @@ func (m *Model) changeVM() tea.Cmd {
 	f.busy, f.err = true, ""
 	c := VMChange{Action: f.action, World: f.world, NodeID: f.nodeID}
 	name := f.oldName
-	if f.action != VMRemove {
+	if f.action == VMDiscard {
+		name = f.nodeID
+	}
+	if f.assigns() {
 		c.Name, c.Project, name = f.name, f.projectName(), f.name
 	}
 	return func() tea.Msg {
@@ -343,9 +392,9 @@ func (m *Model) vmChanged(msg vmChangedMsg) tea.Cmd {
 		return nil
 	}
 	m.form = nil
-	what := map[string]string{VMAdmit: "admitted in", VMUpdate: "changed in", VMRemove: "removed from"}[msg.change.Action]
+	what := map[string]string{VMAdmit: "admitted in", VMUpdate: "changed in", VMRemove: "removed from", VMDiscard: "rejected in"}[msg.change.Action]
 	m.message = fmt.Sprintf("%s is %s %s.", msg.name, what, msg.change.World)
-	if msg.change.Action != VMAdmit {
+	if msg.change.Action == VMUpdate || msg.change.Action == VMRemove {
 		m.message += " Ended sessions: " + strconv.Itoa(msg.ended) + "."
 	}
 	return m.worlds()
@@ -366,12 +415,24 @@ func (m *Model) formLines(w int) []string {
 		return "  " + m.th.Label.Render(pad(label, 13)) + " " + cut(value, vw-1) + "█"
 	}
 	head := func(text string) string { return m.th.Title.Render(ansi.Truncate(" "+text, w, "…")) }
+	attempt := func() string {
+		const layout = "2006-01-02 15:04:05"
+		if !f.until.IsZero() {
+			return "  " + m.th.CautionText.Render("Rejected until "+f.until.In(m.opts.Location).Format(layout))
+		}
+		return field("First attempt", f.firstSeen.In(m.opts.Location).Format(layout))
+	}
 	var lines []string
 	switch f.action {
+	case VMDiscard:
+		lines = append(lines, head("REJECT A VM"), "", field("World", f.world), field("Node ID", f.nodeID), field("Tags", dash(strings.Join(f.tags, ", "))),
+			attempt(), field("Claimed name", dash(f.claimed)), "",
+			cut(" The VM does not wait again for 24 hours. It stays in the list as rejected,", w),
+			cut(" and you can still admit it. A restart of the daemon forgets the rejection.", w))
 	case VMAdmit:
 		lines = append(lines, head("ADMIT A VM"), "", head("VERIFIED BY THE DAEMON"), field("World", f.world),
 			field("Node ID", f.nodeID+"  (counts only in "+f.world+")"), field("Tags", dash(strings.Join(f.tags, ", "))),
-			field("First attempt", f.firstSeen.In(m.opts.Location).Format("2006-01-02 15:04:05")),
+			attempt(),
 			head("CLAIMED BY THE NODE, NOT VERIFIED"), field("Name", dash(f.claimed)), "",
 			m.th.Muted.Render(cut(" Compare the node ID with the admin console of the tailnet.", w)))
 	case VMUpdate:
@@ -382,7 +443,7 @@ func (m *Model) formLines(w int) []string {
 			cut(" Remove the node also in the admin console of the tailnet.", w), "",
 			cut(" Type the name of the VM to remove it.", w), entry("Name", f.typed))
 	}
-	if f.action != VMRemove {
+	if f.assigns() {
 		lines = append(lines, entry("Name in a38", f.name))
 		top := clampInt(f.project-formProjects+1, 0, max(len(f.projects)-formProjects, 0))
 		for i := top; i < min(top+formProjects, len(f.projects)); i++ {
@@ -418,12 +479,14 @@ func (m *Model) formLines(w int) []string {
 	}
 	lines = append(lines, "")
 	switch {
+	case f.busy && f.action == VMDiscard:
+		lines = append(lines, m.th.Muted.Render(" Asking the daemon …"))
 	case f.busy:
 		lines = append(lines, m.th.Muted.Render(" The daemon writes the configuration …"))
 	case f.err != "":
 		lines = append(lines, " "+m.th.BadText.Render(cut(f.err, w-2)))
 	case f.ready():
-		verb := map[string]string{VMAdmit: "admit", VMUpdate: "save", VMRemove: "remove"}[f.action]
+		verb := map[string]string{VMAdmit: "admit", VMUpdate: "save", VMRemove: "remove", VMDiscard: "reject"}[f.action]
 		lines = append(lines, " "+m.th.Strong.Render("ctrl+s "+verb)+m.th.Muted.Render("   esc cancel"))
 	default:
 		need := map[string]string{VMAdmit: "type a name and select a project", VMUpdate: "no change", VMRemove: "type the name"}[f.action]
