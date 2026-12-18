@@ -3,8 +3,10 @@ package daemon
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/seletz/passierschein/internal/config"
@@ -12,12 +14,18 @@ import (
 	"github.com/seletz/passierschein/internal/protocol"
 )
 
-// Limits of one connection of a device.
+// Limits of the connections on the node of the approval.
 const (
 	deviceReadTimeout = 10 * time.Second
 	deviceIdleTimeout = time.Minute
 	deviceHeaderBytes = 8 << 10
+	// maxDeviceConns is the maximum number of connections from one address.
+	// An app needs one or two.
+	maxDeviceConns = 16
 )
+
+// deviceTimeouts are the time limits of a connection of a device.
+type deviceTimeouts struct{ read, idle time.Duration }
 
 // serveDevices starts the node of the approval and serves the protocol of
 // the device until ctx ends (D105). The listener has no handler for an
@@ -31,19 +39,24 @@ func (s *Server) serveDevices(ctx context.Context) {
 		return
 	}
 	srv := &http.Server{
-		Handler:           device.Handler(s.devices, s.identifyDevice, s.log),
-		ReadHeaderTimeout: deviceReadTimeout,
-		ReadTimeout:       deviceReadTimeout,
-		WriteTimeout:      deviceReadTimeout,
-		IdleTimeout:       deviceIdleTimeout,
+		Handler: device.Handler(s.devices, s.identifyDevice, func(n device.Node, reason error) {
+			s.noteDevice(n.ID, nil, reason.Error())
+		}),
+		ReadHeaderTimeout: s.deviceTimeouts.read,
+		ReadTimeout:       s.deviceTimeouts.read,
+		WriteTimeout:      s.deviceTimeouts.read,
+		IdleTimeout:       s.deviceTimeouts.idle,
 		MaxHeaderBytes:    deviceHeaderBytes,
 		// The log of package net/http can hold bytes of the peer.
 		ErrorLog: slog.NewLogLogger(slog.DiscardHandler, slog.LevelError),
 	}
+	limited := &limitListener{Listener: l, conns: map[string]int{}, refused: func() {
+		s.noteDevice("", nil, "too many connections from one address")
+	}}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()
 	s.log.Info("the node of the approval starts", "node", s.deviceNode.World())
-	if err := srv.Serve(l); err != nil && ctx.Err() == nil {
+	if err := srv.Serve(limited); err != nil && ctx.Err() == nil {
 		s.log.Error("the node of the approval stopped", "error", err)
 	}
 }
@@ -66,10 +79,77 @@ func (s *Server) identifyDevice(r *http.Request) (device.Node, bool) {
 		reason = "the node has a tag that a device must not have"
 	}
 	if reason != "" {
-		s.log.Warn("request of a node on the approval rejected", "node_id", node.NodeID, "tags", node.Tags, "reason", reason)
+		s.noteDevice(node.NodeID, node.Tags, reason)
 		return device.Node{}, false
 	}
 	return device.Node{ID: node.NodeID, Name: cleanName(node.Name)}, true
+}
+
+// noteDevice writes a refused message to the log. A node that sends them in
+// a loop gets one line in each minute, as on the node of a world.
+func (s *Server) noteDevice(nodeID string, tags []string, reason string) {
+	if write, skipped := s.rejects.note(rejectKey{s.deviceNode.World(), nodeID, reason}, s.clock.Now()); write {
+		s.log.Warn("message on the node of the approval refused", "node_id", nodeID, "tags", tags, "reason", reason, "skipped", skipped)
+	}
+}
+
+// limitListener closes a new connection if its address has too many already.
+// The address names the node: the network of a tailnet checks it.
+type limitListener struct {
+	net.Listener
+	refused func()
+
+	mu    sync.Mutex
+	conns map[string]int
+}
+
+// Accept returns the next connection within the limit.
+func (l *limitListener) Accept() (net.Conn, error) {
+	for {
+		c, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		addr := c.RemoteAddr().String()
+		if host, _, err := net.SplitHostPort(addr); err == nil {
+			addr = host
+		}
+		if l.enter(addr) {
+			return &limitedConn{Conn: c, leave: sync.OnceFunc(func() { l.leave(addr) })}, nil
+		}
+		_ = c.Close()
+		l.refused()
+	}
+}
+
+func (l *limitListener) enter(addr string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.conns[addr] >= maxDeviceConns {
+		return false
+	}
+	l.conns[addr]++
+	return true
+}
+
+func (l *limitListener) leave(addr string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.conns[addr]--; l.conns[addr] <= 0 {
+		delete(l.conns, addr)
+	}
+}
+
+// limitedConn gives its place back when it closes.
+type limitedConn struct {
+	net.Conn
+	leave func()
+}
+
+// Close closes the connection.
+func (c *limitedConn) Close() error {
+	defer c.leave()
+	return c.Conn.Close()
 }
 
 // neverDevice reports whether a node with the tag is no device.

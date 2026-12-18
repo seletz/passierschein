@@ -53,8 +53,18 @@ func (b *Broker) deviceLocked(d *audit.Device) (string, *protocol.Error) {
 	if d == nil || d.DecidedVia != audit.DecidedDevice {
 		return "", nil
 	}
-	if b.hasDevice == nil || !b.hasDevice(d.KeyFingerprint) {
-		return "", protocol.Errorf(protocol.CodeDenied, "the device that approved the request was removed")
+	if e := b.removedLocked(d.KeyFingerprint); e != nil {
+		return "", e
 	}
 	return d.KeyFingerprint, nil
+}
+
+// removedLocked returns an error if the device with the fingerprint is not in
+// the list any more. An empty fingerprint is the Mac. The caller holds the
+// lock.
+func (b *Broker) removedLocked(fingerprint string) *protocol.Error {
+	if fingerprint == "" || (b.hasDevice != nil && b.hasDevice(fingerprint)) {
+		return nil
+	}
+	return protocol.Errorf(protocol.CodeDenied, "the device that approved the request was removed")
 }

@@ -20,6 +20,7 @@ Der Weg ist HTTP mit JSON im Tailnet. Der Standardport ist `8439`.
 
 Der Daemon erkennt das Gerät an der Knoten-ID aus `WhoIs`. Der Pfad nennt kein Gerät.
 Jede Nachricht ist höchstens 64 KiB groß. Ein unbekanntes Feld ist ein Fehler.
+Eine Adresse hat höchstens 16 Verbindungen. Der Daemon schließt eine Verbindung nach zehn Sekunden ohne vollständige Nachricht und nach einer Minute ohne neue Nachricht.
 
 ## Signaturen
 
@@ -119,8 +120,7 @@ Der Grund steht im Log und bei einer Entscheidung im Audit-Log.
 
 | Code | Status | Bedeutung |
 |---|---|---|
-| `rejected` | 403 | Der Daemon nimmt Knoten, Signatur oder Bindung nicht an. |
-| `enrolment_closed` | 403 | Kein Fenster der Aufnahme ist offen. |
+| `rejected` | 403 | Der Daemon nimmt Knoten, Signatur oder Bindung nicht an. Bei der Aufnahme auch: falscher Code, fehlerhafte Nachricht oder kein offenes Fenster ({{ ref("G82") }}). Der Daemon schließt die Verbindung. |
 | `invalid_request` | 400 | Die Nachricht hat nicht das Format. |
 | `not_found` | 404 | Den Aufruf gibt es nicht. |
 | `decided` | 409 | Schon entschieden ({{ ref("D114") }}). |
