@@ -64,12 +64,15 @@ func TestCanonicalOfVMUnambiguous(t *testing.T) {
 // each change of them.
 func TestVMRoundTrip(t *testing.T) {
 	for name, tamper := range map[string]string{
-		"world":   `UPDATE entries SET tailnet = replace(tailnet, 'welt-a', 'welt-b') WHERE seq = 2`,
-		"node ID": `UPDATE entries SET tailnet = replace(tailnet, 'nBeispiel1', 'nBeispiel2') WHERE seq = 2`,
-		"VM name": `UPDATE entries SET tailnet = replace(tailnet, 'vm-beispiel', 'vm-anders') WHERE seq = 2`,
-		"tags":    `UPDATE entries SET tailnet = replace(tailnet, 'tag:agent', 'tag:pa') WHERE seq = 2`,
-		"way":     `UPDATE entries SET tailnet = replace(tailnet, '"tailnet"', '"unix"') WHERE seq = 2`,
-		"removed": `UPDATE entries SET tailnet = '' WHERE seq = 2`,
+		"world":      `UPDATE entries SET tailnet = replace(tailnet, 'welt-a', 'welt-b') WHERE seq = 2`,
+		"node ID":    `UPDATE entries SET tailnet = replace(tailnet, 'nBeispiel1', 'nBeispiel2') WHERE seq = 2`,
+		"VM name":    `UPDATE entries SET tailnet = replace(tailnet, 'vm-beispiel', 'vm-anders') WHERE seq = 2`,
+		"tags":       `UPDATE entries SET tailnet = replace(tailnet, 'tag:agent', 'tag:pa') WHERE seq = 2`,
+		"way":        `UPDATE entries SET tailnet = replace(tailnet, '"tailnet"', '"unix"') WHERE seq = 2`,
+		"removed":    `UPDATE entries SET tailnet = '' WHERE seq = 2`,
+		"extra key":  `UPDATE entries SET tailnet = replace(tailnet, '{"way"', '{"note":"x","way"') WHERE seq = 2`,
+		"double key": `UPDATE entries SET tailnet = replace(tailnet, '{"way"', '{"world":"welt-b","way"') WHERE seq = 2`,
+		"text after": `UPDATE entries SET tailnet = tailnet || ' ' WHERE seq = 2`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := context.Background()
@@ -147,5 +150,21 @@ func TestOpenFileWithoutTailnet(t *testing.T) {
 	}
 	if v, err := s2.Verify(ctx); err != nil || !v.OK || v.Entries != 4 {
 		t.Errorf("Verify after the upgrade = %+v, %v", v, err)
+	}
+}
+
+// D126: a local entry has an empty column. An object without the fields of a
+// VM is a change of the file, although no field of the entry changes.
+func TestVerifyFindsTailnetObjectOnLocalEntry(t *testing.T) {
+	for _, text := range []string{`{"way":"tailnet"}`, `{"way":"tailnet","world":"","node_id":"","vm_name":"","tags":null}`, `{}`, `null`} {
+		ctx := context.Background()
+		s, path, _ := openTemp(t)
+		if _, err := s.Append(ctx, event(audit.EventRequest, "beispielprojekt", refDB())); err != nil {
+			t.Fatal(err)
+		}
+		rawExec(t, path, `UPDATE entries SET tailnet = '`+text+`' WHERE seq = 1`)
+		if v, err := s.Verify(ctx); err != nil || v.OK || v.FirstBadSeq != 1 {
+			t.Errorf("%s: Verify = %+v, %v; want entry 1", text, v, err)
+		}
 	}
 }

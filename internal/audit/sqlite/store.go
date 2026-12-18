@@ -431,7 +431,9 @@ func encodeTailnet(ev audit.Event) (string, error) {
 }
 
 // decodeTailnet reads the column tailnet into the facts. A wrong way is an
-// error: the canonical form has only the way tailnet.
+// error: the canonical form has only the way tailnet. The hash covers the
+// fields and not the text, so a text that the store did not write in this
+// form is also an error, for example one with one more key.
 func decodeTailnet(text string, facts *session.Facts) error {
 	t, err := decodeJSON[storedTailnet](text)
 	if err != nil || t == nil {
@@ -439,6 +441,12 @@ func decodeTailnet(text string, facts *session.Facts) error {
 	}
 	if t.Way != audit.TransportTailnet {
 		return errors.New("the way of the entry is not tailnet")
+	}
+	if t.World == "" || t.NodeID == "" || t.VMName == "" || len(t.Tags) == 0 {
+		return errors.New("the entry does not have all fields of a VM")
+	}
+	if written, err := encodeJSON(t); err != nil || written != text {
+		return errors.New("the column tailnet has a text that a38 did not write")
 	}
 	facts.World, facts.NodeID, facts.VMName, facts.Tags = t.World, t.NodeID, t.VMName, t.Tags
 	return nil

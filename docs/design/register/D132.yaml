@@ -1,0 +1,9 @@
+id: D132
+zustand: eingeloest
+titel: Ein gleicher Name ist nur zwischen Sitzungen derselben Herkunft ein Konflikt
+bezug: '#205'
+schluessel: '#205/name-je-herkunft'
+lauf: '2.2'
+branch: feat/205-tailnet-2-identitaet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
