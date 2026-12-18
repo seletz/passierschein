@@ -170,17 +170,37 @@ func (s *Server) safeCall(ctx context.Context, id string, msg protocol.Message, 
 	return handle(ctx, msg)
 }
 
-// serveAgent serves one connection of the agent socket: the hello
-// handshake, then the requests of the session.
-func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, peer Peer) {
+// localFacts returns the verified facts of a peer on the agent socket,
+// without a session ID. The project follows from the working directory.
+func (s *Server) localFacts(peer Peer) session.Facts {
+	facts := session.Facts{
+		Origin:  session.OriginLocal,
+		PeerPID: peer.PID,
+		PeerUID: peer.UID,
+		Process: peer.Process,
+		Cwd:     peer.Cwd,
+	}
+	if peer.Cwd != "" {
+		if p, ok := s.cfg.ProjectFor(peer.Cwd); ok {
+			facts.Project = p.Name
+		}
+	}
+	return facts
+}
+
+// serveAgent serves one connection of an agent, on the agent socket or on
+// the node of a world: the hello handshake, then the requests of the
+// session. facts are the verified facts without a session ID.
+func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, facts session.Facts) {
 	w := &wire{r: bufio.NewReader(rwc), w: rwc, log: s.log}
-	sess, ok := s.handshake(w, peer)
+	sess, ok := s.handshake(w, facts)
 	if !ok {
 		return
 	}
 	id := sess.Facts.SessionID
 	s.reg.add(id, sess.Name)
-	s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "peer_pid", peer.PID)
+	s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "origin", facts.Origin,
+		"peer_pid", facts.PeerPID, "world", facts.World, "node_id", facts.NodeID, "vm_name", facts.VMName)
 
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
@@ -198,10 +218,10 @@ func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, peer Peer) {
 }
 
 // handshake reads the hello message and makes the session. The verified
-// facts come from the peer data and the configuration only; the session
+// facts come from the caller, never from the agent; the session
 // name and the agent name from hello are claims (D4, D25). On a failure
 // handshake writes the error, and the caller ends the connection.
-func (s *Server) handshake(w *wire, peer Peer) (session.Session, bool) {
+func (s *Server) handshake(w *wire, facts session.Facts) (session.Session, bool) {
 	line, err := protocol.ReadLine(w.r)
 	if err != nil {
 		if protocol.CodeOf(err) != "" {
@@ -231,19 +251,7 @@ func (s *Server) handshake(w *wire, peer Peer) (session.Session, bool) {
 		w.send("", faulted(""))
 		return session.Session{}, false
 	}
-	facts := session.Facts{
-		SessionID: id,
-		Origin:    session.OriginLocal,
-		PeerPID:   peer.PID,
-		PeerUID:   peer.UID,
-		Process:   peer.Process,
-		Cwd:       peer.Cwd,
-	}
-	if peer.Cwd != "" {
-		if p, ok := s.cfg.ProjectFor(peer.Cwd); ok {
-			facts.Project = p.Name
-		}
-	}
+	facts.SessionID = id
 	return session.Session{Facts: facts, Name: hello.SessionName, Agent: hello.Agent}, true
 }
 

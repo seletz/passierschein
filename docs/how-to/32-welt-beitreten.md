@@ -9,7 +9,7 @@ tags:
 
 Eine Welt ist ein Tailnet mit VMs, in denen Agents laufen.
 Der Daemon bekommt in dieser Welt einen eigenen Knoten ({{ ref("UC18") }}).
-Der Knoten weist heute noch jede VM ab; Identität und Aufnahme folgen.
+Der Knoten nimmt nur VMs an, die in der Konfiguration unter `vms` dieser Welt stehen ({{ ref("D84") }}).
 
 ## Voraussetzungen
 

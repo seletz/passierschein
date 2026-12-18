@@ -153,20 +153,28 @@ func (b *Broker) admitExec(c *call, req *protocol.RequestExec) (*execCall, *prot
 		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeInvalidRequest,
 			"timeout_seconds is more than exec.max_timeout (%d seconds)", maxTimeout))
 	}
+	if e := policy.CheckOrigin(b.cfg, c.s.Facts, c.refs); e != nil {
+		return nil, b.reject(c, audit.EventDenial, c.refs, e)
+	}
 	if e := policy.CheckWay(b.cfg, c.s.Facts.Project, c.refs, config.DeliveryExec); e != nil {
 		if e.Code == protocol.CodeConfigInvalid {
 			b.notifyInvalidProject(c.s.Facts.Project)
 		}
 		return nil, b.reject(c, audit.EventDenial, c.refs, e)
 	}
-	if !b.inProject(c.s.Facts.Project, req.Cwd) {
-		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeNotAllowed,
-			"the working directory is not in the project of the session"))
-	}
-	program, ok := b.realProgram(req.Program)
-	if !ok {
-		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeNotAllowed,
-			"the path of the program cannot be resolved"))
+	// D92: in a VM, the working directory and the program are statements of
+	// "a38 mcp". The daemon cannot look them up on its own computer.
+	program := req.Program
+	if c.s.Facts.Origin != session.OriginVM {
+		if !b.inProject(c.s.Facts.Project, req.Cwd) {
+			return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeNotAllowed,
+				"the working directory is not in the project of the session"))
+		}
+		var ok bool
+		if program, ok = b.realProgram(req.Program); !ok {
+			return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeNotAllowed,
+				"the path of the program cannot be resolved"))
+		}
 	}
 	if b.execPending(c.s.Facts.SessionID, req.ID) {
 		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeInvalidRequest,

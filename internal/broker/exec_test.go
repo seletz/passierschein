@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -448,7 +449,7 @@ func TestExecApprovalRequestAndAudit(t *testing.T) {
 		t.Errorf("execution = %+v, %+v", x.Execution, x.Result)
 	}
 	// The verified facts stay apart from the claims of a38 mcp.
-	if x.Verified != s.Facts {
+	if !reflect.DeepEqual(x.Verified, s.Facts) {
 		t.Errorf("verified facts = %+v", x.Verified)
 	}
 

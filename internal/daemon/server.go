@@ -287,5 +287,5 @@ func (s *Server) handleLocal(ctx context.Context, c net.Conn, admin bool) {
 		s.serveAdmin(ctx, c)
 		return
 	}
-	s.serveAgent(ctx, c, peer)
+	s.serveAgent(ctx, c, s.localFacts(peer))
 }

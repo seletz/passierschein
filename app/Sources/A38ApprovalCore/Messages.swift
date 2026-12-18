@@ -31,9 +31,16 @@ public struct Facts: Sendable, Equatable {
     public var peerUID: Int
     public var process: String?
     public var cwd: String?
+    /// The world, the node and the name of the VM. They are set only for
+    /// the origin vm; the peer data of a process is then empty.
+    public var world: String?
+    public var nodeID: String?
+    public var vmName: String?
+    public var tags: [String]
 
     public init(sessionID: String, origin: Origin, project: String, peerPID: Int? = nil,
-                peerUID: Int, process: String? = nil, cwd: String? = nil) {
+                peerUID: Int, process: String? = nil, cwd: String? = nil, world: String? = nil,
+                nodeID: String? = nil, vmName: String? = nil, tags: [String] = []) {
         self.sessionID = sessionID
         self.origin = origin
         self.project = project
@@ -41,6 +48,10 @@ public struct Facts: Sendable, Equatable {
         self.peerUID = peerUID
         self.process = process
         self.cwd = cwd
+        self.world = world
+        self.nodeID = nodeID
+        self.vmName = vmName
+        self.tags = tags
     }
 }
 

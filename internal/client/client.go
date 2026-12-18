@@ -59,6 +59,14 @@ func dial(ctx context.Context, path string, set protocol.Set) (*Conn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("client: cannot connect to %s: %w", path, err)
 	}
+	return newConn(nc, set), nil
+}
+
+// NewAgent returns a client of the agent protocol on a connection that is
+// open, for example over a tailnet. The client closes the connection.
+func NewAgent(nc net.Conn) *Conn { return newConn(nc, protocol.AgentResponses) }
+
+func newConn(nc net.Conn, set protocol.Set) *Conn {
 	c := &Conn{
 		conn:     nc,
 		set:      set,
@@ -67,7 +75,7 @@ func dial(ctx context.Context, path string, set protocol.Set) (*Conn, error) {
 		done:     make(chan struct{}),
 	}
 	go c.readLoop()
-	return c, nil
+	return c
 }
 
 // Close ends the connection. Each open request ends with [ErrClosed].

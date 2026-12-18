@@ -42,6 +42,32 @@ struct DecodingTests {
         #expect(r.existingGrant == nil)
     }
 
+    @Test("D84, D90: a request from a VM names the world, the node and the VM")
+    func vmFacts() throws {
+        guard case .request(let r) = try decodeMessage(Fixtures.json(Fixtures.vmRequestTree())) else {
+            Issue.record("not a request")
+            return
+        }
+        #expect(r.verified == Facts(sessionID: "s-0001", origin: .vm, project: "beispielprojekt", peerUID: 0,
+                                    world: "welt-a", nodeID: "nBeispiel1CNTRL", vmName: "vm-beispiel", tags: ["tag:agent"]))
+    }
+
+    @Test("A VM without its world, node or name is an error, and a local process has none of them",
+          arguments: ["world", "node_id", "vm_name"])
+    func vmFactsComplete(key: String) throws {
+        var vm = Fixtures.vmRequestTree()
+        var facts = try #require(vm["verified"] as? [String: Any])
+        facts[key] = nil
+        vm["verified"] = facts
+        #expect(throws: ProtocolError.self) { try decodeMessage(Fixtures.json(vm)) }
+
+        var local = Fixtures.requestTree()
+        facts = try #require(local["verified"] as? [String: Any])
+        facts[key] = "welt-a"
+        local["verified"] = facts
+        #expect(throws: ProtocolError.self) { try decodeMessage(Fixtures.json(local)) }
+    }
+
     @Test("The deviation sample names the existing grant")
     func deviation() throws {
         let r = try Fixtures.sampleRequest("deviation")

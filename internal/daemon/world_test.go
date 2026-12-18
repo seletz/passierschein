@@ -1,15 +1,22 @@
 package daemon
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/seletz/passierschein/internal/client"
+	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
 )
 
 // fakeWorld is the node of a world with a listener of the test.
@@ -18,7 +25,11 @@ type fakeWorld struct {
 	ln     net.Listener
 	err    error
 	closed chan struct{}
+	node   PeerNode
+	whois  error
 }
+
+func (w *fakeWorld) WhoIs(context.Context, string) (PeerNode, error) { return w.node, w.whois }
 
 func (w *fakeWorld) World() string { return w.name }
 
@@ -45,27 +56,148 @@ func newFakeWorld(t *testing.T, name string) (*fakeWorld, string) {
 	return &fakeWorld{name: name, ln: ln, closed: make(chan struct{})}, path
 }
 
-// D84, D85: the daemon closes a connection from a world with peer_rejected
-// before it reads a message, as long as it cannot identify the peer. No
-// handler is called.
+// worldConfig is a configuration with two worlds. Only welt-a has an
+// admitted VM.
+func worldConfig(t *testing.T) *config.Config {
+	cfg := testConfig(t, nil)
+	vm := config.VM{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Project: "beispielprojekt"}
+	cfg.Worlds = []config.World{
+		{Name: "welt-a", Port: 8438, VMTag: "tag:agent", Environments: []config.Environment{config.EnvDev}, Projects: []string{"beispielprojekt"}, VMs: []config.VM{vm}},
+		{Name: "welt-b", Port: 8438, VMTag: "tag:agent", Environments: []config.Environment{config.EnvDev}},
+	}
+	return cfg
+}
+
+// T54 (steps 1 to 4), T55 (step 2): the daemon rejects each node that is
+// not an admitted VM of the world before it reads a message. No handler is
+// called. The answer does not say which node IDs are admitted.
 func TestWorldRejectsPeer(t *testing.T) {
+	vm := PeerNode{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Tags: []string{"tag:agent"}}
+	with := func(f func(*PeerNode)) PeerNode { n := vm; f(&n); return n }
+	for _, tt := range []struct {
+		name, world string
+		node        PeerNode
+		whois       error
+		reason      string
+	}{
+		{name: "WhoIs fails", world: "welt-a", node: vm, whois: errors.New("no match"), reason: "unknown"},
+		{name: "no node ID", world: "welt-a", node: with(func(n *PeerNode) { n.NodeID = "" }), reason: "unknown"},
+		{name: "no tag", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = nil }), reason: "no tag"},
+		{name: "node of the assistant", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:pa"} }), reason: "tag"},
+		{name: "assistant with the tag of a VM", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:agent", "tag:pa"} }), reason: "tag"},
+		{name: "node of a daemon with the tag of a VM", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:agent", "tag:a38-host"} }), reason: "tag"},
+		{name: "shared node", world: "welt-a", node: with(func(n *PeerNode) { n.Shared = true }), reason: "shared"},
+		{name: "not admitted", world: "welt-a", node: with(func(n *PeerNode) { n.NodeID = "nBeispiel2CNTRL" }), reason: "not admitted"},
+		{name: "admitted in another world", world: "welt-b", node: vm, reason: "not admitted"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, path := newFakeWorld(t, tt.world)
+			w.node, w.whois = tt.node, tt.whois
+			broker := newFakeBroker()
+			var buf bytes.Buffer
+			r := startServer(t, worldConfig(t), broker, func(s *Server) {
+				s.worlds = []World{w}
+				s.log = slog.New(slog.NewTextHandler(&buf, nil))
+			})
+			c, err := client.DialAgent(testCtx(t), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = c.Close() })
+			_, err = c.Hello(testCtx(t), "beispiel", "coding-agent")
+			wantCode(t, err, protocol.CodePeerRejected)
+			if strings.Contains(err.Error(), "nBeispiel") {
+				t.Errorf("the answer names a node ID: %v", err)
+			}
+			select {
+			case <-c.Done():
+			case <-time.After(testTimeout):
+				t.Error("the daemon did not close the connection")
+			}
+			if n := broker.callCount(); n != 0 {
+				t.Errorf("the handler was called %d times", n)
+			}
+			r.stop(t)
+			if log := buf.String(); !strings.Contains(log, tt.reason) || !strings.Contains(log, "world="+tt.world) {
+				t.Errorf("the log does not hold the reason %q and the world", tt.reason)
+			}
+		})
+	}
+}
+
+// T54 (step 5), T55 (step 4), D83, D92: the facts of a session come from
+// the world, WhoIs and the configuration. A text of the agent changes none.
+func TestWorldSessionFacts(t *testing.T) {
 	w, path := newFakeWorld(t, "welt-a")
+	// The name of the node is a statement of the node, not a fact.
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Name: "anderer-name", Tags: []string{"tag:agent"}}
 	broker := newFakeBroker()
-	startServer(t, testConfig(t, nil), broker, func(s *Server) { s.worlds = []World{w} })
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
 	c, err := client.DialAgent(testCtx(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
-	_, err = c.Hello(testCtx(t), "beispiel", "coding-agent")
-	wantCode(t, err, protocol.CodePeerRejected)
-	select {
-	case <-c.Done():
-	case <-time.After(testTimeout):
-		t.Error("the daemon did not close the connection")
+	welcome, err := c.Hello(testCtx(t), "welt-b", "welt-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if welcome.Project != "beispielprojekt" {
+		t.Errorf("project = %q", welcome.Project)
+	}
+	if _, err := c.GrantStatus(testCtx(t)); err != nil {
+		t.Fatal(err)
+	}
+	got := broker.lastSession().Facts
+	want := session.Facts{SessionID: session.ID(welcome.SessionID), Origin: session.OriginVM, Project: "beispielprojekt",
+		World: "welt-a", NodeID: "nBeispiel1CNTRL", VMName: "vm-beispiel", Tags: []string{"tag:agent"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("facts = %+v\nwant    %+v", got, want)
+	}
+}
+
+// T56 (step 1): no admin command works over the node of a world.
+func TestWorldRejectsAdmin(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
+	for _, m := range []protocol.Message{
+		&protocol.GrantsList{ID: "a1"}, &protocol.GrantRevoke{ID: "a2", GrantID: "g1"}, &protocol.Status{ID: "a3"}, &protocol.FaultClear{ID: "a4"},
+	} {
+		for _, hello := range []bool{false, true} {
+			nc, err := net.Dial("unix", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = nc.SetDeadline(time.Now().Add(testTimeout))
+			r := bufio.NewReader(nc)
+			if hello {
+				writeMessage(t, nc, &protocol.Hello{Agent: "coding-agent"})
+				if line, err := r.ReadString('\n'); err != nil || !strings.Contains(line, "welcome") {
+					t.Fatalf("hello: %q, %v", line, err)
+				}
+			}
+			writeMessage(t, nc, m)
+			if line, err := r.ReadString('\n'); err != nil || !strings.Contains(line, string(protocol.CodeInvalidRequest)) {
+				t.Errorf("%s (after hello: %v) = %q, %v; want invalid_request", m.MessageType(), hello, line, err)
+			}
+			_ = nc.Close()
+		}
 	}
 	if n := broker.callCount(); n != 0 {
-		t.Errorf("the handler was called %d times", n)
+		t.Errorf("a handler was called %d times", n)
+	}
+}
+
+func writeMessage(t *testing.T, c net.Conn, m protocol.Message) {
+	t.Helper()
+	line, err := protocol.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write(append(line, '\n')); err != nil {
+		t.Fatal(err)
 	}
 }
 
