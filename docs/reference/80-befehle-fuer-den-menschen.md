@@ -327,7 +327,7 @@ Der Daemon prüft jede Verbindung, bevor er eine Nachricht liest ({{ ref("D84") 
 Er nimmt nur einen Knoten an, der das Tag der VMs trägt und unter `worlds[].vms` dieser Welt steht.
 Der Daemon schreibt eine Aufnahme selbst in die Konfiguration und wendet sie ohne Neustart an ({{ ref("D91") }}).
 Hat sich die Datei seit dem Start geändert, schreibt er nicht. Starte ihn dann neu.
-Je Welt warten höchstens 16 VMs. Ein Neustart verwirft die wartenden VMs.
+Je Welt warten höchstens 16 VMs. Ein Neustart vergisst die wartenden und die abgelehnten VMs.
 Jeder andere Knoten erhält `peer_rejected`. Den Grund nennt nur das Log des Daemons.
 Eine VM erreicht nur Vaults der Umgebung dev, auch wenn die Welt test oder prod nennt. Die Grenze je Welt ({{ ref("D88") }}) folgt.
 
@@ -556,9 +556,10 @@ Der Reiter nennt die Zahl der wartenden VMs, auch wenn ein anderer Reiter offen 
 | `4` | öffnet den Reiter |
 | `←` `→` | wechselt die Welt |
 | `↑` `↓` | wechselt die VM |
-| `enter` | öffnet die Aufnahme einer wartenden VM oder das Formular einer aufgenommenen VM |
+| `enter` | öffnet die Aufnahme einer wartenden oder abgelehnten VM oder das Formular einer aufgenommenen VM |
 | `↑` `↓` im Dialog | wählt das Projekt |
 | `ctrl+s` im Dialog | bestätigt. Die Taste ist gesperrt, bis Name und Projekt feststehen. |
+| `ctrl+d` in der Aufnahme | öffnet das Verwerfen einer wartenden VM. `ctrl+s` bestätigt es ({{ ref("D139") }}). |
 | `ctrl+d` im Formular | öffnet das Entfernen. Der Mensch tippt dazu den Namen der VM. |
 | `esc` im Dialog | schließt ohne Änderung |
 
