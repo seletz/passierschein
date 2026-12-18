@@ -295,12 +295,12 @@ func TestWorldRejectedLog(t *testing.T) {
 	}
 }
 
-func TestRejectLog(t *testing.T) {
-	l := newRejectLog()
+func TestLogLimit(t *testing.T) {
+	l := newLogLimit(1)
 	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
-	key := rejectKey{"welt-a", "nBeispiel1CNTRL", "no tag"}
+	key := logKey{"welt-a", "nBeispiel1CNTRL", "no tag"}
 	for i, tt := range []struct {
-		key     rejectKey
+		key     logKey
 		after   time.Duration
 		write   bool
 		skipped int
@@ -308,9 +308,9 @@ func TestRejectLog(t *testing.T) {
 		{key, 0, true, 0},
 		{key, time.Second, false, 0},
 		{key, 59 * time.Second, false, 0},
-		{rejectKey{"welt-b", "nBeispiel1CNTRL", "no tag"}, 59 * time.Second, true, 0},
-		{rejectKey{"welt-a", "nBeispiel2CNTRL", "no tag"}, 59 * time.Second, true, 0},
-		{rejectKey{"welt-a", "nBeispiel1CNTRL", "shared"}, 59 * time.Second, true, 0},
+		{logKey{"welt-b", "nBeispiel1CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{logKey{"welt-a", "nBeispiel2CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{logKey{"welt-a", "nBeispiel1CNTRL", "shared"}, 59 * time.Second, true, 0},
 		{key, time.Minute, true, 2},
 		{key, time.Minute + time.Second, false, 0},
 	} {
@@ -320,18 +320,29 @@ func TestRejectLog(t *testing.T) {
 	}
 
 	// Many nodes at the same time share one line, and the memory has a limit.
-	l = newRejectLog()
+	l = newLogLimit(1)
 	lines := 0
-	for i := range 3 * maxRejectKeys {
-		if write, _ := l.note(rejectKey{"welt-a", fmt.Sprintf("nBeispiel%dCNTRL", i), "no tag"}, now); write {
+	for i := range 3 * maxLogKeys {
+		if write, _ := l.note(logKey{"welt-a", fmt.Sprintf("nBeispiel%dCNTRL", i), "no tag"}, now); write {
 			lines++
 		}
 	}
-	if lines != maxRejectKeys+1 || len(l.entries) > maxRejectKeys+1 {
-		t.Errorf("%d lines and %d entries, want %d", lines, len(l.entries), maxRejectKeys+1)
+	if lines != maxLogKeys+1 || len(l.entries) > maxLogKeys+1 {
+		t.Errorf("%d lines and %d entries, want %d", lines, len(l.entries), maxLogKeys+1)
 	}
-	if write, _ := l.note(rejectKey{"welt-a", "nNeuCNTRL", "no tag"}, now.Add(time.Hour)); !write || len(l.entries) != 1 {
+	if write, _ := l.note(logKey{"welt-a", "nNeuCNTRL", "no tag"}, now.Add(time.Hour)); !write || len(l.entries) != 1 {
 		t.Errorf("old entries stay: %d", len(l.entries))
+	}
+
+	// With more lines in each interval, the next interval gives the count.
+	l = newLogLimit(3)
+	for i, want := range []bool{true, true, true, false, false} {
+		if write, skipped := l.note(key, now); write != want || skipped != 0 {
+			t.Errorf("line %d: note() = %v, %d, want %v, 0", i, write, skipped, want)
+		}
+	}
+	if write, skipped := l.note(key, now.Add(time.Minute)); !write || skipped != 2 {
+		t.Errorf("next interval: note() = %v, %d, want true, 2", write, skipped)
 	}
 }
 
@@ -360,13 +371,109 @@ func TestWorldSessionNameOfOtherOrigin(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	// Two sessions of one VM conflict as before; the local one goes on.
-	second := vm()
-	for _, c := range []*client.Conn{first, second} {
-		_, err := request(t, c, "datenbank-dev")
-		wantCode(t, err, protocol.CodeSessionNameConflict)
-	}
+	// A new session of the VM does not touch the local one.
+	_ = vm()
 	if _, err := request(t, local, "datenbank-dev"); err != nil {
 		t.Errorf("local session: %v", err)
+	}
+}
+
+// D138: a VM that returns with the name of its old session replaces it. The
+// old session ends with its grants before the new one starts, and an open
+// request of it gives nothing.
+func TestWorldSessionReplacesOwnOldSession(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	open := make(chan struct{}, 1)
+	broker.creds = func(ctx context.Context, s session.Session, req *protocol.RequestCredentials) (*protocol.Credentials, *protocol.Error) {
+		if req.References[0].Item == "wartet" {
+			open <- struct{}{}
+			<-ctx.Done()
+		}
+		return credentialsFor(req), nil
+	}
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
+	vm := func(name string) (*client.Conn, session.ID) {
+		t.Helper()
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		welcome, err := c.Hello(testCtx(t), name, "coding-agent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c, session.ID(welcome.SessionID)
+	}
+	unnamed, _ := vm("")
+	other, _ := vm("beispiel-pruefer")
+	old, oldID := vm("beispiel-koordinator")
+	result := make(chan error, 1)
+	go func() {
+		_, err := request(t, old, "wartet")
+		result <- err
+	}()
+	<-open
+
+	next, nextID := vm("beispiel-koordinator")
+	if n := broker.endedCount(oldID); n != 1 {
+		t.Errorf("SessionEnded ran %d times for the old session before the new one started, want 1", n)
+	}
+	if err := <-result; err == nil {
+		t.Error("the open request of the old session got a value")
+	}
+	select {
+	case <-old.Done():
+	case <-time.After(testTimeout):
+		t.Error("the old connection stays")
+	}
+	_, _ = vm("")
+	for name, c := range map[string]*client.Conn{"new session": next, "session without a name": unnamed, "session with another name": other} {
+		if _, err := request(t, c, "datenbank-dev"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if n := broker.endedCount(nextID); n != 0 {
+		t.Error("the new session ended")
+	}
+}
+
+// G60: an admitted VM that connects again and again does not fill the log.
+// Each session still ends in the broker, which writes the audit entries.
+func TestWorldSessionLog(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	var buf bytes.Buffer
+	r := startServer(t, worldConfig(t), broker, func(s *Server) {
+		s.worlds = []World{w}
+		s.log = slog.New(slog.NewTextHandler(&buf, nil))
+	})
+	const sessions = sessionLogLines + 15
+	for range sessions {
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		welcome, err := c.Hello(testCtx(t), "", "coding-agent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.Close()
+		broker.waitEnded(t, session.ID(welcome.SessionID))
+	}
+	// The local sessions have no limit.
+	for range sessions {
+		c, welcome := r.agent(t, "")
+		_ = c.Close()
+		broker.waitEnded(t, session.ID(welcome.SessionID))
+	}
+	r.stop(t)
+	for _, text := range []string{"session started", "session ended"} {
+		if n := strings.Count(buf.String(), text); n != sessionLogLines+sessions {
+			t.Errorf("%d lines %q, want %d of the VM and %d local ones", n, text, sessionLogLines, sessions)
+		}
 	}
 }

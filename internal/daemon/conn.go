@@ -196,7 +196,7 @@ func (s *Server) localFacts(peer Peer) session.Facts {
 func (s *Server) serveAgent(ctx context.Context, rwc io.ReadWriter, facts session.Facts) {
 	w := &wire{r: bufio.NewReader(rwc), w: rwc, log: s.log}
 	if sess, ok := s.handshake(w, facts); ok {
-		s.serveSession(ctx, w, sess)
+		s.serveSession(ctx, w, sess, nil)
 	}
 }
 
@@ -214,26 +214,40 @@ func (s *Server) serveVM(ctx context.Context, c net.Conn, facts session.Facts) {
 	if err := c.SetReadDeadline(time.Time{}); err != nil {
 		return
 	}
-	s.serveSession(ctx, w, sess)
+	s.serveSession(ctx, w, sess, func() { _ = c.Close() })
 }
 
 // serveSession serves the requests of a session until its connection ends.
-func (s *Server) serveSession(ctx context.Context, w *wire, sess session.Session) {
+// end ends the connection of a VM; it is nil for a local session.
+func (s *Server) serveSession(ctx context.Context, w *wire, sess session.Session, end func()) {
 	facts := sess.Facts
 	id := sess.Facts.SessionID
-	s.reg.add(id, sessionName{world: facts.World, nodeID: facts.NodeID, name: sess.Name})
-	s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "origin", facts.Origin,
-		"peer_pid", facts.PeerPID, "world", facts.World, "node_id", facts.NodeID, "vm_name", facts.VMName)
+	old := s.reg.add(id, sessionName{world: facts.World, nodeID: facts.NodeID, name: sess.Name}, end)
+	// A VM can connect in a loop. The audit log does not depend on these
+	// lines.
+	write, skipped := true, 0
+	if facts.Origin == session.OriginVM {
+		write, skipped = s.sessions.note(logKey{facts.World, facts.NodeID, "session"}, s.clock.Now())
+	}
+	if write {
+		s.log.Info("session started", "session_id", id, "project", sess.Facts.Project, "origin", facts.Origin,
+			"peer_pid", facts.PeerPID, "world", facts.World, "node_id", facts.NodeID, "vm_name", facts.VMName,
+			"replaced_sessions", len(old), "skipped", skipped)
+	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer func() {
-		s.reg.remove(id)
 		cancel()
 		s.agent.SessionEnded(sess)
+		s.reg.remove(id)
 		wg.Wait()
-		s.log.Info("session ended", "session_id", id)
+		if write {
+			s.log.Info("session ended", "session_id", id)
+		}
 	}()
+	// The grants of the old session end before the new one starts (D138).
+	endAll(old)
 	w.send("", &protocol.Welcome{SessionID: string(id), Project: sess.Facts.Project})
 	s.serveRequests(ctx, w, protocol.AgentRequests, &wg, func(ctx context.Context, msg protocol.Message) protocol.Message {
 		return s.agentRequest(ctx, sess, msg)
