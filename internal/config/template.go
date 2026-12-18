@@ -116,7 +116,6 @@ worlds: []
 # Example:
 #   device_approval:
 #     port: %d
-#     environments: [dev]
 
 # The 1Password accounts. Each account has its own service account and
 # token. The daemon reads the token of an account from the macOS keychain

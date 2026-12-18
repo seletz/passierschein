@@ -33,7 +33,7 @@ sequenceDiagram
     else Mac schläft nach der Mitteilung ein
         A->>D: Anfrage
         D-)P: Mitteilung
-        P-)G: „Eine Anfrage wartet.“
+        P-)G: „Eine Anfrage wartet.“<br/>beispielprojekt
         Note over D: Mac schläft ein
         H->>G: öffnet die App
         G--xD: keine Verbindung
@@ -41,7 +41,7 @@ sequenceDiagram
     else Mac ist wach und gesperrt
         A->>D: Anfrage
         D-)P: Mitteilung
-        P-)G: „Eine Anfrage wartet.“
+        P-)G: „Eine Anfrage wartet.“<br/>beispielprojekt
         Note over G,H: weiter mit der Freigabe<br/>auf dem Gerät
     end
 ```

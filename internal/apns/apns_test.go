@@ -167,7 +167,7 @@ func newDesk(t *testing.T, c *Client, clk clock.Clock, log *slog.Logger) (*devic
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := device.New(device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-beispiel")}, Environments: []config.Environment{config.EnvDev},
+	d, err := device.New(device.Options{Key: key, Devices: []config.Device{phone.Entry("geraet-beispiel")},
 		Store: config.NewFile("", nil), URL: func(context.Context) string { return "" }, Record: func(audit.Event) error { return nil },
 		Clock: clk, Logger: log, Notifier: c, Locked: func() bool { return true }, PushTokens: path})
 	if err != nil {

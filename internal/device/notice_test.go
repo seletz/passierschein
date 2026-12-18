@@ -55,7 +55,7 @@ func noticeDesk(t *testing.T, locked func() bool, devices map[string]*softDevice
 	t.Helper()
 	n := &notices{sent: make(chan string, 10)}
 	return newHarness(t, func(o *Options) {
-		o.Environments, o.Notifier, o.Locked = []config.Environment{config.EnvDev}, n, locked
+		o.Notifier, o.Locked = n, locked
 		o.PushTokens = filepath.Join(t.TempDir(), "push-tokens.json")
 		tokens := map[string]string{}
 		for text, d := range devices {
@@ -119,8 +119,8 @@ func TestNoticeTime(t *testing.T) {
 	}
 }
 
-// T74 (step 2), D112, D115: no notice after a decision, after the deadline
-// and for a request outside dev.
+// T74 (step 2), T76, D112, D136: no notice after a decision, after the deadline
+// and for a request that no device gets.
 func TestNoNotice(t *testing.T) {
 	a := newDevice(t, "nA")
 	for name, end := range map[string]func(*harness, *Ticket){
@@ -157,7 +157,7 @@ func TestNoNotice(t *testing.T) {
 	r := request("r1")
 	r.Credentials[0].Environment = config.EnvTest
 	if h.desk.Open(r, h.clk.Now().Add(time.Minute)) != nil {
-		t.Error("a device gets a request of test")
+		t.Error("a device gets a request of test without a command")
 	}
 	h.desk.Open(request("r2"), h.clk.Now().Add(-time.Second))
 	n.want(t, 0)
@@ -171,7 +171,7 @@ func TestPushTokenLife(t *testing.T) {
 	n := &notices{sent: make(chan string, 10)}
 	var opts Options
 	h := newHarness(t, func(o *Options) {
-		o.Environments, o.Notifier, o.Locked = []config.Environment{config.EnvDev}, n, func() bool { return true }
+		o.Notifier, o.Locked = n, func() bool { return true }
 		o.PushTokens = filepath.Join(t.TempDir(), "state", "push-tokens.json")
 		o.Logger = slog.New(slog.NewTextHandler(&log, nil))
 		opts = *o
@@ -250,7 +250,7 @@ func TestPushTokensBroken(t *testing.T) {
 	var log bytes.Buffer
 	a := newDevice(t, "nA")
 	h := newHarness(t, func(o *Options) {
-		o.Environments, o.Devices, o.PushTokens = []config.Environment{config.EnvDev}, []config.Device{a.entry("geraet-a")}, path
+		o.Devices, o.PushTokens = []config.Device{a.entry("geraet-a")}, path
 		o.Logger = slog.New(slog.NewTextHandler(&log, nil))
 	})
 	if h.open(request("r1")); !strings.Contains(log.String(), "no device gets a notice") || strings.Contains(log.String(), tokenA) {

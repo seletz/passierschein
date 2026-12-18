@@ -40,7 +40,7 @@ func TestDeviceApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := cfg.DeviceApproval
-	if a == nil || a.Port != 8439 || len(a.Environments) != 1 || a.Environments[0] != EnvDev || len(a.Devices) != 1 {
+	if a == nil || a.Port != 8439 || len(a.Devices) != 1 {
 		t.Fatalf("DeviceApproval = %+v", a)
 	}
 	d := a.Devices[0]
@@ -76,7 +76,7 @@ func TestDeviceApprovalDefaults(t *testing.T) {
 	}
 }
 
-// T76 (step 5), D115: a wrong value stops the start, and the finding names
+// D115, D108: a wrong value stops the start, and the finding names
 // it.
 func TestDeviceApprovalRejects(t *testing.T) {
 	key, plain, other := deviceKey(t), deviceKey(t), deviceKey(t)
@@ -84,11 +84,7 @@ func TestDeviceApprovalRejects(t *testing.T) {
 	offCurve := base64.StdEncoding.EncodeToString(append([]byte{4}, make([]byte, 64)...))
 	for _, tt := range []struct{ name, yaml, want string }{
 		{"empty section", "device_approval:\n", "device_approval"},
-		{"unknown environment", "device_approval:\n  environments: [labor]\n", `"labor"`},
-		{"test", "device_approval:\n  environments: [dev, test]\n", `"test"`},
-		{"prod", "device_approval:\n  environments: [prod]\n", `"prod"`},
-		{"no environment", "device_approval:\n  environments: []\n", "empty"},
-		{"environment twice", "device_approval:\n  environments: [dev, dev]\n", "more than once"},
+		{"a limit of the environments (D115)", "device_approval:\n  environments: [dev]\n", "environments"},
 		{"port", "device_approval:\n  port: 70000\n", "port"},
 		{"unknown key", "device_approval:\n  timeout: 5m\n", "timeout"},
 		{"no name", "device_approval:\n  devices:\n" + deviceItem(`""`, "nGeraet1CNTRL", key, plain, "touch_id"), "name"},

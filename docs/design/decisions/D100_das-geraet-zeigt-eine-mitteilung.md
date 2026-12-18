@@ -26,6 +26,6 @@ beleg:
 - Die Mitteilung ist ein Hinweis. Sie ist keine Entscheidung und trägt keine Anfrage.
 - Der Push-Dienst garantiert die Zustellung nicht. Ohne Mitteilung öffnet der Mensch die App selbst.
 
-**Offen:** Text ({{ ref("D111") }}), Zeitpunkt ({{ ref("D112") }}) und Sicht von Apple ({{ ref("D110") }}) sind Annahmen.
+**Einzelheiten:** Text ({{ ref("D111") }}), Zeitpunkt ({{ ref("D112") }}) und Sicht von Apple ({{ ref("D110") }}).
 
 **Quelle:** Stefan am 2026-12-18 in [Issue 184](https://github.com/seletz/passierschein/issues/184): „Mitteilungen (Notifications) sind Pflicht.“

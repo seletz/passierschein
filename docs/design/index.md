@@ -42,10 +42,11 @@ Teilstände:
   ([Issue 207](https://github.com/seletz/passierschein/issues/207)): Use
   Cases {{ ref("UC21") }} bis {{ ref("UC25") }}, Entscheidungen
   {{ ref("D98") }} bis {{ ref("D123") }},
-  {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }}, Features {{ ref("F33") }} bis
+  {{ ref("D127") }} bis {{ ref("D129") }} und {{ ref("D135") }} bis
+  {{ ref("D137") }}, Features {{ ref("F33") }} bis
   {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T90") }}, Gaps
-  {{ ref("G63") }} bis {{ ref("G73") }}, {{ ref("G76") }} bis {{ ref("G78") }}, Risiken {{ ref("RI20") }} bis
-  {{ ref("RI29") }}.
+  {{ ref("G63") }} bis {{ ref("G73") }} und {{ ref("G76") }} bis {{ ref("G81") }}, Risiken
+  {{ ref("RI20") }} bis {{ ref("RI30") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
@@ -87,8 +88,8 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | D | {{ ref("D1") }}–{{ ref("D139") }} |
 | F | {{ ref("F1") }}–{{ ref("F40") }} |
 | T | {{ ref("T1") }}–{{ ref("T90") }} |
-| G | {{ ref("G1") }}–{{ ref("G82") }} |
-| RI | {{ ref("RI1") }}–{{ ref("RI29") }} |
+| G | {{ ref("G1") }}–{{ ref("G84") }} |
+| RI | {{ ref("RI1") }}–{{ ref("RI30") }} |
 
 ## Bestätigt und angenommen
 
@@ -142,12 +143,17 @@ Eine Entscheidung hat eine von zwei Herkünften:
   Stefan am 2026-12-18 in
   [Issue 184](https://github.com/seletz/passierschein/issues/184) und
   [Issue 197](https://github.com/seletz/passierschein/issues/197)
-  entschieden. {{ ref("D102") }} bis {{ ref("D123") }}, {{ ref("D127") }},
-  {{ ref("D128") }} und {{ ref("D129") }} sind Annahmen, bis Stefan sie
-  bestätigt. Vier davon würden gültige Entscheidungen ersetzen:
-  {{ ref("D103") }} würde {{ ref("D53") }} ersetzen, {{ ref("D106") }} würde {{ ref("D7") }} und
-  {{ ref("D31") }} ersetzen, {{ ref("D109") }} würde {{ ref("D40") }} ersetzen, {{ ref("D113") }}
-  würde die Frist aus {{ ref("D30") }} ersetzen. Die alten Entscheidungen bleiben bis dahin gültig.
+  entschieden. Am selben Tag hat er auf der Entscheidungsseite
+  {{ ref("D102") }}, {{ ref("D103") }}, {{ ref("D110") }} bis {{ ref("D113") }} und {{ ref("D115") }}
+  bis {{ ref("D118") }} entschieden. {{ ref("D103") }} öffnet {{ ref("D53") }} nur für die
+  App auf dem Gerät. {{ ref("D113") }} ändert nur die Frist aus {{ ref("D30") }}, und nur
+  mit einem aufgenommenen Gerät. Der Rest beider Entscheidungen gilt weiter.
+- **Freigabe auf einem eigenen Gerät, wartet auf Stefan:** {{ ref("D104") }} bis
+  {{ ref("D109") }}, {{ ref("D114") }}, {{ ref("D119") }} bis {{ ref("D123") }}, {{ ref("D127") }} bis
+  {{ ref("D129") }} und {{ ref("D135") }} bis {{ ref("D137") }} sind Annahmen, bis Stefan sie
+  bestätigt. Zwei davon würden gültige Entscheidungen ersetzen:
+  {{ ref("D106") }} würde {{ ref("D7") }} und {{ ref("D31") }} ersetzen, {{ ref("D109") }} würde
+  {{ ref("D40") }} ersetzen. Die alten Entscheidungen bleiben bis dahin gültig.
 
 Drei Entscheidungen ruhen auf Spikes: {{ ref("D39") }} (1Password-SDK),
 {{ ref("D31") }} und {{ ref("D45") }} (Freigabe-UI), {{ ref("D46") }}

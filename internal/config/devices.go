@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -16,19 +15,13 @@ import (
 // DefaultDevicePort is the port of the node of the approval (D105).
 const DefaultDevicePort = 8439
 
-// deviceEnvironments are the environments that a device can ever approve
-// (D115, assumption: dev only). A wider list needs a new decision; this is
-// the one place to change.
-var deviceEnvironments = []Environment{EnvDev}
-
 // DeviceApproval is the approval on an own device of the human (D98). The
 // daemon has a node for it in a tailnet of its own, apart from the worlds
-// (D105).
+// (D105). A device approves each environment; there is no limit to configure
+// (D115).
 type DeviceApproval struct {
 	// Port is the TCP port of the node in the tailnet of the approval.
 	Port int
-	// Environments lists the environments that a device can approve (D115).
-	Environments []Environment
 	// Devices lists the devices that the human confirmed (D108).
 	Devices []Device
 }
@@ -64,9 +57,8 @@ const (
 )
 
 type rawDeviceApproval struct {
-	Port         yaml.Node   `yaml:"port"`
-	Environments yaml.Node   `yaml:"environments"`
-	Devices      []rawDevice `yaml:"devices"`
+	Port    yaml.Node   `yaml:"port"`
+	Devices []rawDevice `yaml:"devices"`
 }
 
 type rawDevice struct {
@@ -94,12 +86,6 @@ func parseDeviceApproval(present bool, raw *rawDeviceApproval, fail func(string,
 		failKey("port: %v", err)
 	} else if a.Port < 1 || a.Port > 65535 {
 		failKey("port: the value must be 1 to 65535")
-	}
-	a.Environments = parseWorldEnvironments(raw.Environments, failKey)
-	for _, env := range a.Environments {
-		if !slices.Contains(deviceEnvironments, env) {
-			failKey("environments: a device cannot approve %q; only dev is possible (D115)", env)
-		}
 	}
 	a.Devices = parseDevices(raw.Devices, failKey)
 	return a
