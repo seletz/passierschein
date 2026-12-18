@@ -352,7 +352,8 @@ func (d *Desk) confirm(ctx context.Context, reg registration, expires time.Time)
 }
 
 // confirmedWith checks the confirmation of the human. A faked UI confirms
-// nothing: its devices are valid only with the fake backend (D109).
+// nothing, and with the fake backend any program can be the app: such a device
+// is valid only with the fake backend (D109).
 func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) {
 	if !a.OK {
 		return "", false
@@ -362,6 +363,9 @@ func (d *Desk) confirmedWith(a approval.AuthResult) (config.Confirmation, bool) 
 	}
 	switch a.Policy {
 	case "biometrics", "biometrics_or_companion", "owner":
+		if d.fakeBackend {
+			return config.ConfirmedNone, true
+		}
 		return config.ConfirmedTouchID, true
 	}
 	return "", false
@@ -423,7 +427,7 @@ func CheckStart(realBackend bool, devices []config.Device) error {
 	}
 	for _, d := range devices {
 		if d.ConfirmedWith != config.ConfirmedTouchID {
-			return fmt.Errorf("the device %q was enrolled without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
+			return fmt.Errorf("the device %q was enrolled with the fake backend or without Touch ID; it is valid only with the fake backend. Remove it from device_approval.devices", d.Name)
 		}
 	}
 	return nil

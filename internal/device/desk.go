@@ -32,6 +32,10 @@ type Options struct {
 	// Faked says that UI confirms without Touch ID. Set it only with the
 	// fake backend (D109).
 	Faked bool
+	// FakeBackend says that the daemon has no real backend. It then takes any
+	// program as the approval app, so an answer with Touch ID proves nothing:
+	// the device is valid only with the fake backend (D109).
+	FakeBackend bool
 	// URL returns the address of the node of the approval, or the empty
 	// text if the node has none.
 	URL func(ctx context.Context) string
@@ -61,16 +65,17 @@ type Options struct {
 // Desk holds the devices and the requests that wait for them. All methods
 // are safe for concurrent use.
 type Desk struct {
-	key       *ecdsa.PrivateKey
-	daemonKey []byte // the public key in X9.63 form
-	store     Store
-	ui        EnrolUI
-	faked     bool
-	url       func(context.Context) string
-	record    func(audit.Event) error
-	endGrants func(string) int
-	clock     clock.Clock
-	log       *slog.Logger
+	key         *ecdsa.PrivateKey
+	daemonKey   []byte // the public key in X9.63 form
+	store       Store
+	ui          EnrolUI
+	faked       bool
+	fakeBackend bool
+	url         func(context.Context) string
+	record      func(audit.Event) error
+	endGrants   func(string) int
+	clock       clock.Clock
+	log         *slog.Logger
 
 	notifier      Notifier
 	waiting       func() int
@@ -100,7 +105,7 @@ func New(opts Options) (*Desk, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, url: opts.URL,
+	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, fakeBackend: opts.FakeBackend, url: opts.URL,
 		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices),
 		rejections: map[string]rejection{},
 		notifier:   opts.Notifier, waiting: opts.Waiting, locked: opts.Locked, pushTokenPath: opts.PushTokens}

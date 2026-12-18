@@ -338,6 +338,24 @@ func TestFakeEnrolUI(t *testing.T) {
 	}
 }
 
+// D109: with the fake backend the app must still answer with Touch ID, but the
+// list does not name it: the daemon does not know who answered.
+func TestEnrolmentWithFakeBackend(t *testing.T) {
+	for _, fake := range []bool{false, true} {
+		h := newHarness(t, func(o *Options) { o.FakeBackend = fake })
+		want := config.ConfirmedTouchID
+		if fake {
+			want = config.ConfirmedNone
+		}
+		if with, ok := h.desk.confirmedWith(touchID); !ok || with != want {
+			t.Errorf("fake backend %v: Touch ID = %q, %v, want %q", fake, with, ok, want)
+		}
+		if _, ok := h.desk.confirmedWith(approval.AuthResult{Policy: "skipped", OK: true}); ok {
+			t.Errorf("fake backend %v: an answer without Touch ID confirms", fake)
+		}
+	}
+}
+
 func readFile(path string) []byte {
 	b, _ := os.ReadFile(path)
 	return b
