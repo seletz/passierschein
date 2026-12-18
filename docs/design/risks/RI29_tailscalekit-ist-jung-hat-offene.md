@@ -18,7 +18,7 @@ register:
 
 {{ design_kopf(page) }}
 
-**Beschreibung:** Die App enthält den Code von Tailscale selbst. Ein Fehler darin sperrt die Freigabe auf dem Gerät. Eine Sicherheitskorrektur erreicht das Gerät erst, wenn Stefan neu baut und installiert. Im Standard sendet der Code Logs an Tailscale.
+**Beschreibung:** Die App enthält den Code von Tailscale selbst. Ein Fehler darin sperrt die Freigabe auf dem Gerät. Eine Sicherheitskorrektur erreicht das Gerät erst, wenn die CI neu baut und Stefan den Build installiert. Im Standard sendet der Code Logs an Tailscale.
 
 **Bewertung:** Die Wahrscheinlichkeit ist mittel: Ein Fehler nach dem Anhalten der App ist offen gemeldet ({{ ref("G73") }}). Die Auswirkung ist mittel: Das Popup am Mac bleibt, aber eine Lücke im Knoten bleibt länger offen.
 

@@ -1,0 +1,9 @@
+id: G80
+zustand: eingeloest
+titel: Wer die Geheimnisse für die Signatur der App anlegt und wo der signierte Build liegt, ist offen
+bezug: '#207'
+schluessel: '#207/signatur-in-der-ci'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

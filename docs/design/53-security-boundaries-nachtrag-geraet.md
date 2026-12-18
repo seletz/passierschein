@@ -18,8 +18,8 @@ trägt keine eigene Nummer. Die Klassen sind dieselben: **enforced**,
 
 **Stand:** Designlauf 2, Teilstand 2.3,
 [Issue 207](https://github.com/seletz/passierschein/issues/207). Stefan hat
-{{ ref("D98") }}, {{ ref("D99") }}, {{ ref("D100") }} und {{ ref("D101") }} am 2026-12-18 entschieden.
-{{ ref("D102") }} bis {{ ref("D123") }}, {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }} sind Annahmen. Die
+am 2026-12-18 {{ ref("D98") }} bis {{ ref("D103") }}, {{ ref("D110") }} bis {{ ref("D113") }} und
+{{ ref("D115") }} bis {{ ref("D118") }} entschieden. Die übrigen Entscheidungen zum Gerät sind Annahmen. Die
 Testfälle {{ ref("T67") }} bis {{ ref("T90") }} sind zu bauen. Eine Klasse **enforced** gilt erst, wenn ihr
 Testfall grün ist.
 
@@ -64,7 +64,7 @@ Testfall grün ist.
 | Grenze | Zwischen | Transport | Was die Grenze überquert |
 |---|---|---|---|
 | B9 Freigabe auf dem Gerät | Z2 ↔ Z10 | Knoten der Freigabe im Tailnet des Eigentümers ({{ ref("D99") }}, {{ ref("D105") }}) | Anzeige ohne Secret-Werte, vom Daemon signiert; Entscheidung, vom Gerät signiert |
-| B10 Mitteilung | Z2 → Z7 → Z10 | HTTPS zum Push-Dienst von Apple ({{ ref("D110") }}) | fester Text ohne Namen, Ende der Gültigkeit, Gerätetoken |
+| B10 Mitteilung | Z2 → Z7 → Z10 | HTTPS zum Push-Dienst von Apple ({{ ref("D110") }}) | fester Text, Zahl, Welt oder Projekt im Klartext, Ende der Gültigkeit, Gerätetoken |
 
 ## B9 Freigabe auf dem Gerät
 
@@ -84,7 +84,8 @@ Testfall grün ist.
 | Der Schlüssel ohne Biometrie gibt nie frei. | enforced | getrennte Schlüssel und Kennungen ({{ ref("D123") }}) | {{ ref("T86") }} |
 | Zu einer Anfrage gibt es nur eine Entscheidung. | enforced | erste gültige Entscheidung, in einem Schritt ({{ ref("D114") }}) | {{ ref("T78") }} |
 | Eine Ablehnung liefert nichts aus und wird nie zur Freigabe. | enforced | Entscheidung in der Bindung ({{ ref("D107") }}) | {{ ref("T79") }}, {{ ref("T69") }} |
-| Ein Gerät gibt nur dev frei. | enforced | Grenze im Daemon ({{ ref("D115") }}) | {{ ref("T76") }} |
+| Ein Gerät lockert keine Regel für test und prod. | enforced | Auslieferungsweg, Laufzeit und Bindung im Daemon ({{ ref("D115") }}, {{ ref("D136") }}) | {{ ref("T76") }} |
+| Eine Freigabe für prod gilt für genau ein Kommando. | enforced | Laufzeit 0, Hash der Anzeige in der Bindung ({{ ref("D136") }}) | {{ ref("T76") }}, {{ ref("T69") }} |
 | Die Anzeige stammt vom Daemon. | enforced | Signatur des Daemons, geprüft in der App ({{ ref("D107") }}) | {{ ref("T83") }} |
 | Mit dem echten Backend gilt nur ein am Mac bestätigtes Gerät. | enforced | Prüfung beim Start ({{ ref("D109") }}) | {{ ref("T82") }} |
 | Das Gerät erreicht weder Admin-Befehle noch das Agent-Protokoll. | enforced | eigener Listener ({{ ref("D105") }}, {{ ref("D44") }}) | {{ ref("T77") }} |
@@ -97,6 +98,7 @@ Testfall grün ist.
 | Der Daemon erkennt, ob der Mensch die Geste ausgeführt hat. | **not-provided** | Nur die App prüft das Halten ({{ ref("D127") }}, {{ ref("T89") }}). | – |
 | Eine Ablehnung stammt sicher vom Eigentümer. | **not-provided** | Wer das entsperrte Gerät hält, lehnt ab ({{ ref("D123") }}). Das liefert nichts aus. | – |
 | Der Daemon erkennt, ob ein Schlüssel in einer Secure Enclave liegt. | **not-provided** | Der Daemon vertraut der Aufnahme ({{ ref("D106") }}). | – |
+| Der Mensch liest ein langes Kommando für test oder prod ganz. | **not-provided** | Die App kürzt nichts ({{ ref("T90") }}). Ob der Mensch liest, prüft niemand ({{ ref("RI21") }}, {{ ref("G79") }}). | – |
 | Der Mensch sieht, was er signiert. | **not-provided** gegen ein kompromittiertes Gerät | Schadcode auf dem Gerät zeigt andere Fakten ({{ ref("RI25") }}). | – |
 | Der QR-Code der Aufnahme ist vor fremden Blicken geschützt. | **not-provided** | Er trägt den Auth-Key und den Einmalcode. Er nimmt allein kein Gerät auf ({{ ref("RI28") }}). | – |
 | Nur der Mensch ändert die Liste der Geräte. | **not-provided** | Ein Prozess desselben Benutzers ändert die Datei ({{ ref("RI24") }}, {{ ref("RI5") }}). | – |
@@ -108,13 +110,13 @@ Testfall grün ist.
 
 | Maßnahme | Klasse | Mechanismus | Nachweis |
 |---|---|---|---|
-| Die Mitteilung nennt keinen Namen, keine Zahl und keinen Wert. | enforced | fester Text in der App ({{ ref("D111") }}) | {{ ref("T73") }} |
+| Die Mitteilung nennt nur festen Text, Zahl und Welt oder Projekt, nie einen Wert, eine Referenz oder ein Kommando. | enforced | feste Felder im Daemon ({{ ref("D111") }}, {{ ref("D135") }}) | {{ ref("T73") }} |
 | Der Daemon sendet nur an den Push-Dienst von Apple. | enforced | feste Adresse im Code ({{ ref("D110") }}) | {{ ref("T73") }} |
 | Die Mitteilung entscheidet nichts. | enforced | kein Knopf, keine Kennung der Anfrage ({{ ref("D111") }}) | {{ ref("T73") }} |
 | Ein Bündel löst höchstens eine Mitteilung je Gerät aus. | enforced | Zähler im Daemon ({{ ref("D112") }}) | {{ ref("T74") }} |
 | Das Log nennt weder Gerätetoken noch APNs-Schlüssel. | enforced | Fehlermeldung ohne Adresse ({{ ref("D110") }}) | {{ ref("T73") }}, {{ ref("T81") }} |
-| Apple erfährt nicht, wann eine Anfrage wartet. | **not-provided** | Jede Mitteilung läuft über Apple ({{ ref("RI20") }}). | – |
-| Apple liest den Text nicht. | **not-provided** | APNs überträgt ihn lesbar. Der Text ist fest ({{ ref("D111") }}). | – |
+| Apple erfährt nicht, wann eine Anfrage wartet. | **not-provided** | Jede Mitteilung läuft über Apple. Stefan akzeptiert das Risiko ({{ ref("RI20") }}). | – |
+| Apple und ein Betrachter des Sperrbildschirms lesen Zahl und Namen nicht. | **not-provided** | APNs überträgt beides lesbar ({{ ref("D111") }}). Stefan akzeptiert das Risiko ({{ ref("RI30") }}). | – |
 | Die Mitteilung kommt an. | **not-provided** | Der Push-Dienst garantiert es nicht ({{ ref("D100") }}). | – |
 | Eine falsche Mitteilung ist unmöglich. | **not-provided** | Ein gestohlener APNs-Schlüssel genügt dafür ({{ ref("RI23") }}). Sie gibt nichts frei. | – |
 
@@ -127,6 +129,9 @@ Testfall grün ist.
 - Sperre und Schlaf des Mac ({{ ref("G69") }}, {{ ref("G55") }}).
 - Ein Daemon an einem anderen Ort ({{ ref("G70") }},
   [Issue 204](https://github.com/seletz/passierschein/issues/204)).
+- Ein Kommando für test und prod auf dem kleinen Bildschirm ({{ ref("G79") }}).
+- Geheimnisse der CI für die App und Ort des signierten Builds ({{ ref("G80") }}).
+- Eine öffentliche Verteilung über TestFlight ({{ ref("G81") }}).
 - Tests am echten Gerät ({{ ref("G72") }}, {{ ref("T84") }}).
 
 **Quelle:** [Issue 207](https://github.com/seletz/passierschein/issues/207),

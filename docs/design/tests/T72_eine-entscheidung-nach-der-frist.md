@@ -23,9 +23,9 @@ beweist: [F36, F35, D113, D106]
 2. Das Gerät entscheidet eine Sekunde nach der Frist.
 3. Das Gerät nennt in der Bindung einen späteren Ablauf als der Daemon.
 4. Die Uhr des Tests springt während einer offenen Anfrage über die Frist, wie nach einem Schlaf des Mac.
-5. Der Test misst die Frist ohne Gerät, mit Gerät und mit Gerät bei einem Bündel aus test.
+5. Der Test misst die Frist ohne Gerät, mit Gerät bei einem Bündel aus dev und mit Gerät bei einem Bündel aus test.
 
-**Erwartung:** 1 bis 3 enden ohne Grant. Bei 2 und 4 erhält der Agent `timeout`. 5: zwei Minuten ohne Gerät, fünf Minuten mit Gerät, zwei Minuten für das Bündel aus test.
+**Erwartung:** 1 bis 3 enden ohne Grant. Bei 2 und 4 erhält der Agent `timeout`. 5: zwei Minuten ohne Gerät, mit Gerät in beiden Umgebungen fünf Minuten. Bis die Bedingung aus {{ ref("D113") }} erfüllt ist, erwartet der Test auch mit Gerät zwei Minuten.
 
 **Scheitert, wenn:** die Uhr oder eine Angabe des Geräts die Frist verlängert.
 
