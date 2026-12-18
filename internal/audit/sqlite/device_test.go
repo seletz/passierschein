@@ -137,3 +137,32 @@ func TestOpenFileWithoutDevice(t *testing.T) {
 		t.Errorf("Verify after the upgrade = %+v, %v", v, err)
 	}
 }
+
+// T81, D119: Verify finds each change of the column, also one that the hash
+// does not cover.
+func TestVerifyDeviceColumn(t *testing.T) {
+	ctx := context.Background()
+	for name, tt := range map[string]struct {
+		set string
+		ok  bool
+	}{
+		"no change": {`device`, true},
+		"extra key": {`'{"note":"x",' || substr(device, 2)`, false},
+		"a space":   {`device || ' '`, false},
+		"empty":     {`''`, false},
+		"no JSON":   {`'x'`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, path, _ := openTemp(t)
+			for _, ev := range []audit.Event{event(audit.EventRequest, "beispielprojekt", refDB()), deviceEvent(event(audit.EventDecision, "beispielprojekt", refDB()))} {
+				if _, err := s.Append(ctx, ev); err != nil {
+					t.Fatal(err)
+				}
+			}
+			rawExec(t, path, `UPDATE entries SET device = `+tt.set+` WHERE seq = 2`)
+			if v, err := s.Verify(ctx); err != nil || v.OK != tt.ok || (!tt.ok && v.FirstBadSeq != 2) {
+				t.Errorf("Verify() = %+v, %v", v, err)
+			}
+		})
+	}
+}
