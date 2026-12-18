@@ -75,7 +75,7 @@ jobs:
     # 26.6 only. The label is a public preview of GitHub; see
     # docs/reference/55-ci.md for the risk.
     runs-on: xcode-27
-    # A normal run takes 5 to 10 minutes. The limit stops a hanging job. It
+    # A normal run takes 12 to 14 minutes. The limit stops a hanging job. It
     # counts from the start on a runner, not from the wait for one.
     timeout-minutes: 30
     env:
@@ -100,11 +100,15 @@ jobs:
       - name: Set up mise
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
+          # 1.5 GB: only develop saves it (docs/reference/55-ci.md).
+          cache_save: ${{ github.event_name != 'pull_request' }}
           cache_save_post: true
           cache_key_prefix: mise-macos-swift-v1
 
-      - name: Cache Go
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Only develop, the nightly run and a manual run save it.
+      - name: Restore the Go cache
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             /Users/runner/go/pkg/mod
@@ -151,8 +155,10 @@ jobs:
       # Passierschein.app, signed inside out, checked, zipped, with SBOM
       # and checksums. The Developer ID and the notarization need the
       # secrets and run only in release.yml and signed-snapshot.yml.
+      # Only the darwin targets: the bundle needs no other. ci.yml builds and
+      # checks all four targets for each pull request and each push.
       - name: Snapshot for the release bundle
-        run: mise run release:snapshot
+        run: mise run release:snapshot:darwin
 
       - name: Assemble the release bundle
         run: mise run release:app
@@ -179,6 +185,15 @@ jobs:
       # windows open in the GUI session of the runner; no Touch ID.
       - name: End-to-end run with the approval app
         run: mise run app:e2e
+
+      - name: Save the Go cache
+        if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /Users/runner/go/pkg/mod
+            /Users/runner/Library/Caches/go-build
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
       # Last step, so that a missing secret does not hide the other results.
       - name: 1Password integration test (T15)
