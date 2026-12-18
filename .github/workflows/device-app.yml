@@ -1,0 +1,55 @@
+name: Device app
+
+# The app for iPhone and iPad (device-app/) in the simulator: source check,
+# compile check of the Secure Enclave code, unit tests and UI tests against
+# the Go stub on 127.0.0.1.
+#
+# The job has no secret, signs nothing and uploads nothing. It does not run
+# the tests over the own node: they need a build of TailscaleKit from source
+# (docs/reference/86-geraete-app.md).
+#
+# Cost: a macOS minute counts ten times in a private repository, so the
+# workflow runs only when the app or this file changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    # Keep the list of docs/reference/55-ci.md in step with it.
+    paths:
+      - "device-app/**"
+      - ".github/workflows/device-app.yml"
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its old run.
+concurrency:
+  group: device-app-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  device-app:
+    # The only image with Xcode 27 and simulators for iOS 27; see macos.yml.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up mise
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache_key_prefix: mise-device-app-v1
+
+      - name: Check the sources and the Secure Enclave code
+        run: mise run device-app:check
+
+      - name: Unit tests
+        run: mise run device-app:test -- unit
+
+      - name: UI tests on iPhone
+        run: mise run device-app:test -- iphone
+
+      - name: UI tests on iPad
+        run: mise run device-app:test -- ipad
