@@ -1,0 +1,4 @@
+time=2026-12-18T18:46:18.410+01:00 level=INFO msg="daemon started" config=$SCRATCH/q2/config.yaml backend=fake ui=script agent_socket=/private/tmp/claude-501/s
+time=2026-12-18T18:46:30.161+01:00 level=INFO msg="session started" session_id=s-2af0043dcb49c0eb53d7cea310af8090 project=beispielprojekt peer_pid=52463
+time=2026-12-18T18:47:00.174+01:00 level=INFO msg="session ended" session_id=s-2af0043dcb49c0eb53d7cea310af8090
+time=2026-12-18T18:47:24.661+01:00 level=INFO msg="daemon stopped"
