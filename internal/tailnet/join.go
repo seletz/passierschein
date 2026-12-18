@@ -24,6 +24,14 @@ const DefaultJoinTimeout = time.Minute
 // logoutTimeout limits the removal of a node that has the wrong tags.
 const logoutTimeout = 10 * time.Second
 
+// joinPrefix starts the name of the temporary directory of a join. The name
+// of a world never starts with a dot.
+const joinPrefix = ".join-"
+
+// oldJoin is the age after which no join can still use its temporary
+// directory. It is much longer than the timeout of a join.
+const oldJoin = time.Hour
+
 // ErrHasState means that the world has the state of a node already. A join
 // never overwrites it.
 var ErrHasState = errors.New("the world has a state already; a38 does not overwrite it")
@@ -91,8 +99,11 @@ func Join(ctx context.Context, opts JoinOptions) (Info, error) {
 	if err := checkDir(parent); err != nil {
 		return Info{}, err
 	}
+	if err := removeOldJoins(parent, time.Now()); err != nil {
+		return Info{}, err
+	}
 	// MkdirTemp makes the directory with the mode 0700.
-	tmp, err := os.MkdirTemp(parent, ".join-*")
+	tmp, err := os.MkdirTemp(parent, joinPrefix+"*")
 	if err != nil {
 		return Info{}, err
 	}
@@ -117,6 +128,34 @@ func Join(ctx context.Context, opts JoinOptions) (Info, error) {
 		return Info{}, fmt.Errorf("cannot move the state to %s: %w", opts.Dir, err)
 	}
 	return info, nil
+}
+
+// removeOldJoins removes the temporary directories of joins that were
+// killed. Each can hold a node key.
+func removeOldJoins(parent string, now time.Time) error {
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), joinPrefix) {
+			continue
+		}
+		info, err := e.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if now.Sub(info.ModTime()) < oldJoin {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(parent, e.Name())); err != nil {
+			return fmt.Errorf("cannot remove the directory of an old join: %w", err)
+		}
+	}
+	return nil
 }
 
 // joinIn runs the node in dir until it is in the tailnet, checks its tag
