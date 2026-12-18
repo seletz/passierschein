@@ -110,7 +110,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
 | {{ ref("T63") }} | umgesetzt | `broker`: `TestExecResultWithoutDeliveryLimit`, `TestExecResultLimitIgnoresDeliveries` | Issue 158; {{ ref("D96") }} ist eine Annahme |
-| {{ ref("T64") }} | umgesetzt | `broker`: `TestExecRejectsWhenSixtyFourWait` | Issue 158; {{ ref("D97") }} ist eine Annahme. Die zweite Prüfung vor der Auslieferung (parallele Anfragen während der Freigabe) hat keinen eigenen Test. |
+| {{ ref("T64") }} | umgesetzt | `broker`: `TestExecRejectsWhenSixtyFourWait`, `TestExecRejectsWhenListFillsDuringApproval` | Issue 158; {{ ref("D97") }} ist eine Annahme. |
 | {{ ref("T65") }} | umgesetzt | `broker`: `TestExecSessionEndClosesWaitingDeliveries`; `cmd/a38`: `TestAuditListNoResult` | Issue 158; {{ ref("D97") }} ist eine Annahme |
 
 ## Was die Lücken bedeuten

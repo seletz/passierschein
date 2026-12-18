@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/approval/fakeui"
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/auditstats"
@@ -196,4 +197,42 @@ func TestExecSessionEndClosesWaitingDeliveries(t *testing.T) {
 		t.Errorf("execution events = %d, want 3", n)
 	}
 	h.chainOK()
+}
+
+// T64: parallel requests fill the list while a command waits for its
+// approval. The check before the delivery rejects it: no delivery, no
+// dropped delivery (D97, point 2).
+func TestExecRejectsWhenListFillsDuringApproval(t *testing.T) {
+	s := sess("s-1", "beispielprojekt")
+	h := newHarness(t)
+	h.fill(s, 63)
+	open, release := make(chan struct{}), make(chan struct{})
+	h.rec.Enqueue(func(ctx context.Context, req approval.Request) (approval.Decision, error) {
+		close(open)
+		<-release
+		return fakeui.ReplyApproveAll()(ctx, req)
+	})
+	done := make(chan execResult, 1)
+	go func() {
+		// Another program: the grant of /usr/bin/true does not cover it.
+		done <- h.exec(s, execReq(t, "/usr/bin/false", nil, "DB_PASSWORD", refTest))
+	}()
+	<-open
+	if r := h.exec(s, execReq(t, "/usr/bin/true", nil, "DB_PASSWORD", refTest)); r.err != nil {
+		t.Fatalf("64th request: %v", r.err)
+	}
+	close(release)
+	r := <-done
+	if r.code() != protocol.CodeInvalidRequest || r.creds != nil || !strings.Contains(r.err.Message, "too many commands wait for their result") {
+		t.Fatalf("request during the approval: %v, %v; want invalid_request", r.creds, r.err)
+	}
+	if n := len(h.eventsOf(audit.EventDelivery)); n != 64 {
+		t.Errorf("deliveries = %d, want 64", n)
+	}
+	if n := len(h.eventsOf(audit.EventDenial)); n != 1 {
+		t.Errorf("denial events = %d, want 1", n)
+	}
+	if n := h.b.execPendingCount(s.Facts.SessionID); n != 64 {
+		t.Errorf("waiting deliveries = %d, want 64", n)
+	}
 }
