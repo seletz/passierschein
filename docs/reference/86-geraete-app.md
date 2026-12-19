@@ -10,6 +10,7 @@ tags:
 Die Geräte-App zeigt eine Anfrage auf einem eigenen iPhone oder iPad.
 Der Mensch gibt sie dort frei oder lehnt sie ab.
 Die App liegt im Ordner `device-app/` des Repos.
+Die Anleitung [Geräte-App bauen und ausprobieren](../how-to/42-geraete-app-bauen-und-ausprobieren.md) nennt die Befehle.
 Das Design steht im [Pull Request 214](https://github.com/seletz/passierschein/pull/214).
 Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spikes/83-prototyp-der-geraete-app.md).
 
@@ -56,30 +57,14 @@ Beide Wege haben eigene Tests.
 Der Standard ist heute der Build ohne eigenen Knoten. Das Design nennt den eigenen Knoten als Annahme ({{ ref("D104") }}). Die Wahl des Eigentümers ist offen.
 Der Build mit Knoten nutzt den Knoten, wenn die Zeile der Aufnahme `auth_key` enthält.
 Der Build ohne Knoten meldet bei so einer Zeile: „This build has no own node for the tailnet.“
+Der Mac fragt bei der Aufnahme immer nach einem Auth-Key (Stand von Issue 223). Mit dem echten Daemon gelingt die Aufnahme deshalb nur im Build mit Knoten.
 
 ### Build mit eigenem Knoten
 
-1. Baue TailscaleKit aus einem festen Commit von libtailscale:
-
-    ```sh
-    mise run device-app:tailscalekit
-    ```
-
-    Der Task braucht github.com und den Go-Modul-Proxy.
-    Das Framework enthält die Adresse des Log-Servers von Tailscale nicht. Der Task prüft das.
-
-2. Baue die App:
-
-    ```sh
-    mise run device-app:build -- node
-    ```
-
-3. Führe die Tests im Test-Tailnet auf `127.0.0.1` aus:
-
-    ```sh
-    mise run device-app:test:node -- iphone
-    mise run device-app:test:node -- ipad
-    ```
+`device-app:tailscalekit` baut TailscaleKit aus einem festen Commit von libtailscale, nur für den Simulator.
+Das Framework enthält die Adresse des Log-Servers von Tailscale nicht. Der Task prüft das.
+`device-app:build -- node` baut die App damit. `device-app:test:node` führt die Tests in einem Test-Tailnet auf `127.0.0.1` aus.
+Die Schritte stehen in der Anleitung [Geräte-App bauen und ausprobieren](../how-to/42-geraete-app-bauen-und-ausprobieren.md#app-mit-eigenem-knoten-bauen-und-testen).
 
 Die Tests prüfen Aufnahme, Freigabe nach einem Neustart des Knotens, Ablehnung und einen Daemon ohne Antwort.
 Im Simulator lehnt die App jeden anderen Kontrollserver ab.
