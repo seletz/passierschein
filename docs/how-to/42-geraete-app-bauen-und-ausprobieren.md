@@ -94,7 +94,7 @@ Für das nächste Szenario beginne bei Schritt 2 mit dem Befehl `launch` und der
 |---|---|
 | `credentials` | Zugangsdaten für dev |
 | `two` | zwei Anfragen nacheinander |
-| `short` | Anfrage mit einer Frist von acht Sekunden |
+| `short` | Anfrage mit einer Frist von 30 Sekunden |
 | `command` | Kommando für test mit langen Argumenten |
 | `prod` | Kommando für prod, ohne Auswahl der Laufzeit |
 | `deviation` | Abweichung von einem aktiven Grant |

@@ -220,10 +220,11 @@ final class ApprovalTests: AppTestCase {
     func testAnExpiredRequestLeavesTheScreen() throws {
         let stub = try Stub("short")
         let app = enrol(stub)
-        wait(app, "hold")
+        let first = pages(app, until: ["hold", "expired", "gone"], 15)
+        XCTAssertEqual(first.last, "hold", "the app showed \(first)")
         // The daemon can answer "no request" before the clock of the app ends.
         // It does not tell the reason, so the app has another page for that.
-        let seen = pages(app, until: ["expired", "gone"], 20)
+        let seen = pages(app, until: ["expired", "gone"], 45)
         XCTAssertTrue(["expired", "gone"].contains(seen.last), "the app showed \(seen)")
         XCTAssertFalse(element(app, "hold").exists)
         XCTAssertEqual(try stub.decisions, [])

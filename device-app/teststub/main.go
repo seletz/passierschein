@@ -134,7 +134,9 @@ func start(name, port, url, control string) (*scenario, string, error) {
 		second.ID = "req-second"
 		s.requests = []stub.Request{dev, second}
 	case "short":
-		s.ttl = 8 * time.Second
+		// The time runs from the enrolment. A slow runner can need more than
+		// ten seconds until the test sees the card.
+		s.ttl = 30 * time.Second
 		s.requests = []stub.Request{dev}
 	case "command":
 		s.requests = []stub.Request{longCommand()}
