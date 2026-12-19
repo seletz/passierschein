@@ -164,6 +164,10 @@ run = "bash device-app/scripts/test.sh"
 description = "macOS only: build TailscaleKit for the simulator from a fixed commit of libtailscale, without the upload of logs; needs github.com and the Go module proxy"
 run = "bash device-app/scripts/tailscalekit.sh"
 
+[tasks."device-app:tailscalekit:device"]
+description = "macOS only: build TailscaleKit for iOS devices from the same commit, without a signature, an Apple account or a device; not in the CI"
+run = "bash device-app/scripts/tailscalekit.sh device"
+
 [tasks."device-app:test:node"]
 description = "macOS only: the UI tests over the own node of the app in a test tailnet on 127.0.0.1 (after device-app:tailscalekit); device-app:test:node -- iphone|ipad"
 run = "bash device-app/scripts/node-test.sh"

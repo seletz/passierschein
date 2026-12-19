@@ -42,7 +42,7 @@ Der Fingerabdruck des Geräts deckt beide Schlüssel ab.
 Ein Softwareschlüssel steht nur in `App/SoftwareKeys.swift`.
 Die ganze Datei steht unter `#if targetEnvironment(simulator)`.
 Der Task `device-app:check` prüft das und übersetzt den Code der Secure Enclave mit dem SDK des Simulators.
-Ein Bau für iOS fand nicht statt.
+Ein Bau der App für iOS fand nicht statt.
 
 ## Transport
 
@@ -61,14 +61,23 @@ Der Mac fragt bei der Aufnahme immer nach einem Auth-Key (Stand von Issue 223). 
 
 ### Build mit eigenem Knoten
 
-`device-app:tailscalekit` baut TailscaleKit aus einem festen Commit von libtailscale, nur für den Simulator.
-Das Framework enthält die Adresse des Log-Servers von Tailscale nicht. Der Task prüft das.
+TailscaleKit entsteht aus einem festen Commit von libtailscale:
+
+| Task | Plattform | Ordner unter `device-app/build/` |
+|---|---|---|
+| `device-app:tailscalekit` | Simulator | `tailscalekit` |
+| `device-app:tailscalekit:device` | iOS-Gerät | `tailscalekit-device` |
+
+Beide Frameworks sind 23 MB groß und nicht mit einer Identität signiert.
+Sie enthalten die Adresse des Log-Servers von Tailscale nicht. Der Task prüft Adresse, Plattform und Signatur.
+Der Bau für iOS dauert mit leerem Go-Cache 19 s, mit vollem 8 s (gemessen am 2026-12-19, ohne Herunterladen der Quellen).
+Das Framework für iOS lief noch auf keinem Gerät.
 `device-app:build -- node` baut die App damit. `device-app:test:node` führt die Tests in einem Test-Tailnet auf `127.0.0.1` aus.
 Die Schritte stehen in der Anleitung [Geräte-App bauen und ausprobieren](../how-to/42-geraete-app-bauen-und-ausprobieren.md#app-mit-eigenem-knoten-bauen-und-testen).
 
 Die Tests prüfen Aufnahme, Freigabe nach einem Neustart des Knotens, Ablehnung und einen Daemon ohne Antwort.
 Im Simulator lehnt die App jeden anderen Kontrollserver ab.
-Zwei Läufe von `device-app:tailscalekit` auf demselben Mac liefern dieselbe Prüfsumme der Programmdatei.
+Zwei Läufe desselben Tasks auf demselben Mac liefern dieselbe Prüfsumme der Programmdatei.
 Ein Vergleich zwischen zwei Rechnern fehlt.
 Kontrollserver und Gegenstelle stammen aus `spikes/geraete-app/tailnet`.
 

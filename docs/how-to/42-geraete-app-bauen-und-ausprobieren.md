@@ -172,14 +172,13 @@ Ein echtes Tailnet ist nicht beteiligt. Im Simulator lehnt die App jeden anderen
 !!! warning "Nicht getestet"
     Kein Schritt dieses Abschnitts lief mit dieser App auf einem echten Gerät.
     Die Schritte stammen aus dem [Bericht zum Prototyp](../explanation/spikes/83-prototyp-der-geraete-app.md), aus dem Design und aus dem Code.
-    Es gibt dafür noch keinen mise-Task.
+    Nur das Framework für iOS ist gebaut (Schritt 2, Punkt 1). Für Bau, Signatur und Installation der App gibt es keinen mise-Task.
 
 ### Was noch fehlt
 
 - Der Stub nimmt nur Verbindungen vom selben Mac an. Das Gerät braucht deshalb den echten Daemon.
 - Der Teil des Daemons kommt mit [Issue 223](https://github.com/seletz/passierschein/issues/223). Die Befehle `a38 device …` fehlen auf diesem Stand.
 - Der Mac fragt bei der Aufnahme immer nach einem Auth-Key. Die App braucht deshalb den eigenen Knoten. Ein Build ohne Knoten lehnt die Aufnahme ab.
-- `mise run device-app:tailscalekit` baut das Framework nur für den Simulator. Für das Gerät gibt es nur das Skript des Prototyps.
 - Die Bundle-ID ist offen. Der Eigentümer legt sie fest.
 
 ### Schritt 1: Gerät und Konto vorbereiten (nicht getestet)
@@ -201,11 +200,14 @@ Das Gerät braucht iOS oder iPadOS 18.1 oder neuer und eingerichtetes Face ID od
     Fehlt ein Zertifikat „Apple Development“, legt Xcode es mit einem neuen Schlüssel im Schlüsselbund an.
     Der Mac kann dabei nach dem Schlüsselbund fragen.
 
-1. Baue TailscaleKit für iOS. Das Skript nennt am Ende den Pfad des Frameworks:
+1. Baue TailscaleKit für iOS. Der Task braucht github.com und den Go-Modul-Proxy:
 
     ```sh
-    bash spikes/geraete-app/scripts/build-tailscalekit.sh device device-app/build/tailscalekit-device
+    mise run device-app:tailscalekit:device
     ```
+
+    Das Framework liegt danach in `device-app/build/tailscalekit-device`. Es ist nicht signiert.
+    Der Task braucht kein Apple-Konto, kein Zertifikat und kein Gerät. Das Framework lief noch auf keinem Gerät.
 
 2. Baue die App. Ersetze die Werte in spitzen Klammern:
 
@@ -213,11 +215,11 @@ Das Gerät braucht iOS oder iPadOS 18.1 oder neuer und eingerichtetes Face ID od
     xcodebuild build -project device-app/DeviceApp.xcodeproj -scheme DeviceApp \
       -destination "id=<Kennung des Geräts>" -derivedDataPath device-app/build/device \
       DEVELOPMENT_TEAM=<Team-ID> A38_BUNDLE_ID=<Bundle-ID> \
-      A38_TAILSCALEKIT_DIR=<Ordner, der TailscaleKit.framework enthält> \
+      A38_TAILSCALEKIT_DIR="$PWD/device-app/build/tailscalekit-device" \
       -allowProvisioningUpdates
     ```
 
-    Gib den Ordner als absoluten Pfad an.
+    Xcode signiert dabei auch das Framework.
     Schreibe Team-ID, Bundle-ID und Kennung nicht in das Projekt und nicht in einen Commit.
 
 ### Schritt 3: App installieren und starten (nicht getestet)
