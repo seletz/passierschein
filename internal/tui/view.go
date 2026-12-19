@@ -82,6 +82,8 @@ func (m *Model) View() tea.View {
 		pane = m.formLines(w)
 	case m.view == viewWorlds:
 		pane = m.worldLines(w, ph)
+	case m.view == viewDevices:
+		pane = m.deviceLines(w, ph)
 	case !m.loaded:
 		pane = []string{"", m.th.Muted.Render(" Reading the audit log …")}
 	case m.loadErr != nil:
@@ -170,12 +172,13 @@ func (m *Model) header(w int) string {
 // the accent colour, the active tab in brackets on the accent colour.
 func (m *Model) tabs() []string {
 	tabs := make([]string, len(m.views()))
-	for i, name := range m.views() {
-		if n := m.waitingVMs(); view(i) == viewWorlds && n > 0 {
+	for i, v := range m.views() {
+		name := viewNames[v]
+		if n := m.waitingVMs(); v == viewWorlds && n > 0 {
 			name += fmt.Sprintf(" (%d waiting)", n)
 		}
 		n := strconv.Itoa(i + 1)
-		if view(i) != m.view {
+		if v != m.view {
 			tabs[i] = " " + m.th.Mark.Render(n) + " " + name + " "
 			continue
 		}
@@ -188,7 +191,7 @@ func (m *Model) tabs() []string {
 			crumbs = append(crumbs, "session "+cut(dash(m.timeline.Name), 24))
 		}
 		if m.form != nil {
-			crumbs = append(crumbs, "VM")
+			crumbs = append(crumbs, m.form.kind())
 		}
 		if m.help {
 			crumbs = append(crumbs, "help")
@@ -278,15 +281,18 @@ func (m *Model) shortHelp() []key.Binding {
 	if m.view == viewWorlds {
 		return append([]key.Binding{k.OpenVM, k.SwitchWorld}, m.globalHints()...)
 	}
+	if m.view == viewDevices {
+		return append([]key.Binding{k.OpenDevice}, m.globalHints()...)
+	}
 	return append([]key.Binding{k.Timeline, k.Filter, k.Range}, m.globalHints()...)
 }
 
-// globalHints returns the global hints of the footer. The number of the view
-// "worlds" is only there if the view is.
+// globalHints returns the global hints of the footer, with the numbers of the
+// tabs that are there.
 func (m *Model) globalHints() []key.Binding {
 	out := m.keys.global()
-	if m.opts.Source.Worlds != nil {
-		out[0] = m.keys.WorldViews
+	if n := len(m.views()); n > 3 {
+		out[0] = tabKey("1/2/3/4/5"[:2*n-1], "view")
 	}
 	return out
 }
@@ -306,12 +312,14 @@ func (m *Model) fullHelp() [][]key.Binding {
 		view = [][]key.Binding{nav, {k.Detail, k.Search, k.Filter, k.Clear, k.Range}}
 	case m.view == viewWorlds:
 		view = [][]key.Binding{nav, {k.OpenVM, k.NextWorld, k.PrevWorld, k.Save, k.Remove, k.Discard}}
+	case m.view == viewDevices:
+		view = [][]key.Binding{nav, {k.OpenDevice, k.Save}}
 	default:
 		view = [][]key.Binding{nav, {k.Timeline, k.Filter, k.Clear, k.Range}}
 	}
 	global := k.fullGlobal()
-	if m.opts.Source.Worlds != nil {
-		global = slices.Insert(global, 3, k.Worlds)
+	for i, v := range m.views()[3:] {
+		global = slices.Insert(global, 3+i, tabKey(strconv.Itoa(4+i), viewNames[v]))
 	}
 	return append(view, global)
 }
@@ -366,8 +374,13 @@ func (m *Model) helpPanel(w, h int) string {
 		"Session name, agent, task and reason are claims of the agent and not verified.",
 		"The how-to \"Freigaben auswerten\" explains each figure.",
 	}
-	if m.opts.Source.Worlds != nil {
+	switch {
+	case m.view == viewDevices:
+		notes[0] = "The view only reads the audit log. In the view devices, the daemon removes a device after the human typed its name."
+	case m.opts.Source.Worlds != nil:
 		notes[0] = "The view only reads the audit log. In the view worlds, the daemon writes a confirmed change of a VM into the configuration."
+	case m.opts.Source.Devices != nil:
+		notes[0] = "The view only reads the audit log. It asks the daemon for the devices."
 	}
 	var noteLines []string
 	for _, n := range notes {

@@ -75,7 +75,7 @@ jobs:
     # 26.6 only. The label is a public preview of GitHub; see
     # docs/reference/55-ci.md for the risk.
     runs-on: xcode-27
-    # A normal run takes 5 to 10 minutes. The limit stops a hanging job. It
+    # A normal run takes 12 to 14 minutes. The limit stops a hanging job. It
     # counts from the start on a runner, not from the wait for one.
     timeout-minutes: 30
     env:
@@ -155,8 +155,10 @@ jobs:
       # Passierschein.app, signed inside out, checked, zipped, with SBOM
       # and checksums. The Developer ID and the notarization need the
       # secrets and run only in release.yml and signed-snapshot.yml.
+      # Only the darwin targets: the bundle needs no other. ci.yml builds and
+      # checks all four targets for each pull request and each push.
       - name: Snapshot for the release bundle
-        run: mise run release:snapshot
+        run: mise run release:snapshot:darwin
 
       - name: Assemble the release bundle
         run: mise run release:app

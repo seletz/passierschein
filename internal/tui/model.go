@@ -50,6 +50,11 @@ type Source struct {
 	// ChangeVM gives a confirmed change of a VM to the daemon. It returns
 	// the number of the sessions that the change ended.
 	ChangeVM func(ctx context.Context, c VMChange) (ended int, err error)
+	// Devices returns the confirmed devices from the daemon (F34). nil means:
+	// the approval on a device is off, and the view has no tab.
+	Devices func(ctx context.Context) (DeviceList, error)
+	// RemoveDevice removes a device (D120).
+	RemoveDevice func(ctx context.Context, name string) (DeviceRemoval, error)
 }
 
 // Environments is the content of the line ENV of the overview. The values
@@ -114,17 +119,30 @@ const (
 	viewEvents
 	viewSessions
 	viewWorlds
+	viewDevices
 )
 
-var viewNames = []string{"overview", "events", "sessions", "worlds"}
+var viewNames = []string{"overview", "events", "sessions", "worlds", "devices"}
 
-// views returns the names of the views. The view "worlds" is only there if
-// the configuration has a world.
-func (m *Model) views() []string {
-	if m.opts.Source.Worlds == nil {
-		return viewNames[:viewWorlds]
+// views returns the views in the order of the tabs. The view "worlds" is only
+// there if the configuration has a world, the view "devices" only if the
+// approval on a device is on.
+func (m *Model) views() []view {
+	out := []view{viewOverview, viewEvents, viewSessions}
+	if m.opts.Source.Worlds != nil {
+		out = append(out, viewWorlds)
 	}
-	return viewNames
+	if m.opts.Source.Devices != nil {
+		out = append(out, viewDevices)
+	}
+	return out
+}
+
+// switchView opens the view of the tab. It does nothing without this tab.
+func (m *Model) switchView(tab int) {
+	if v := m.views(); tab >= 0 && tab < len(v) {
+		m.view, m.overlay, m.paneTop = v[tab], overlayNone, 0
+	}
 }
 
 // overlay is a pane in place of the main view.
@@ -301,7 +319,13 @@ type Model struct {
 	worldsErr    error
 	worldCursor  int
 	vmCursor     int
-	form         *vmForm // open dialog of a VM, or nil
+	form         *vmForm // open dialog of a VM or a device, or nil
+
+	devicesLoaded bool
+	deviceList    DeviceList
+	devicesErr    error
+	deviceCursor  int
+	deviceFinding string // the finding of the last removal
 
 	view    view
 	overlay overlay
@@ -351,7 +375,7 @@ func New(o Options) *Model {
 // and asks the terminal for its background colour. The view uses the dark
 // theme until the answer comes.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.load(), m.check(), m.accounts(), m.worlds(), m.tick(), tea.RequestBackgroundColor)
+	return tea.Batch(m.load(), m.check(), m.accounts(), m.worlds(), m.devices(), m.tick(), tea.RequestBackgroundColor)
 }
 
 // accounts asks for the state of the 1Password accounts. It returns nil
@@ -417,8 +441,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clamp()
 	case vmChangedMsg:
 		return m, m.vmChanged(msg)
+	case devicesMsg:
+		m.devicesLoaded, m.deviceList, m.devicesErr = true, msg.list, msg.err
+		m.clamp()
+	case deviceRemovedMsg:
+		return m, m.deviceRemoved(msg)
 	case tickMsg:
-		return m, tea.Batch(m.load(), m.accounts(), m.worlds(), m.tick())
+		return m, tea.Batch(m.load(), m.accounts(), m.worlds(), m.devices(), m.tick())
 	case tea.BackgroundColorMsg:
 		m.th = newTheme(msg.IsDark())
 	case tea.KeyPressMsg:
@@ -451,6 +480,7 @@ func (m *Model) clamp() {
 	m.sesCursor = clampInt(m.sesCursor, 0, len(m.sessions)-1)
 	m.worldCursor = clampInt(m.worldCursor, 0, len(m.worldList)-1)
 	m.vmCursor = clampInt(m.vmCursor, 0, len(m.vmRows())-1)
+	m.deviceCursor = clampInt(m.deviceCursor, 0, len(m.deviceList.Devices)-1)
 }
 
 func clampInt(v, lo, hi int) int {
@@ -488,22 +518,18 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	case key.Matches(k, km.Help):
 		m.help = true
-	case key.Matches(k, km.Overview, km.Events, km.Sessions):
-		m.view = view(k.String()[0] - '1')
-		m.overlay, m.paneTop = overlayNone, 0
-	case key.Matches(k, km.Worlds):
-		if m.opts.Source.Worlds != nil {
-			m.view, m.overlay, m.paneTop = viewWorlds, overlayNone, 0
+	case key.Matches(k, km.Number):
+		m.switchView(int(k.String()[0] - '1'))
+	case key.Matches(k, km.NextView, km.PrevView):
+		n := len(m.views())
+		step := 1
+		if key.Matches(k, km.PrevView) {
+			step = n - 1
 		}
-	case key.Matches(k, km.NextView):
-		m.view = (m.view + 1) % view(len(m.views()))
-		m.overlay, m.paneTop = overlayNone, 0
-	case key.Matches(k, km.PrevView):
-		m.view = (m.view + view(len(m.views())) - 1) % view(len(m.views()))
-		m.overlay, m.paneTop = overlayNone, 0
+		m.switchView((slices.Index(m.views(), m.view) + step) % n)
 	case key.Matches(k, km.Reload):
 		m.message = "Reading the audit log again."
-		return m, tea.Batch(m.load(), m.check(), m.accounts(), m.worlds())
+		return m, tea.Batch(m.load(), m.check(), m.accounts(), m.worlds(), m.devices())
 	case m.overlay != overlayNone:
 		m.paneKey(k)
 	case key.Matches(k, km.Range):
@@ -530,6 +556,8 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		switch {
 		case m.view == viewWorlds:
 			m.openForm()
+		case m.view == viewDevices:
+			m.openDeviceForm()
 		case m.view == viewEvents && len(m.events) > 0:
 			m.overlay, m.paneTop, m.detail = overlayDetail, 0, m.events[m.evCursor]
 		case m.view == viewSessions && len(m.sessions) > 0:
@@ -593,6 +621,8 @@ func (m *Model) move(k tea.KeyPressMsg) {
 		m.sesCursor = clampInt(m.sesCursor+delta, 0, len(m.sessions)-1)
 	case viewWorlds:
 		m.vmCursor = clampInt(m.vmCursor+delta, 0, len(m.vmRows())-1)
+	case viewDevices:
+		m.deviceCursor = clampInt(m.deviceCursor+delta, 0, len(m.deviceList.Devices)-1)
 	}
 }
 
