@@ -77,7 +77,7 @@ Die App liegt danach unter `device-app/build/direct/Build/Products/Debug-iphones
 
 6. Die Karte erscheint. Wähle ein Zugangsdatum und halte „Hold to approve 1“ eine Sekunde lang. „Deny“ lehnt sofort ab.
 
-    Die Anfrage wartet zwei Minuten. Im Simulator erscheint kein Dialog für Face ID oder Touch ID.
+    Die Anfrage wartet beim Stub zehn Minuten, beim echten Daemon zwei. Im Simulator erscheint kein Dialog für Face ID oder Touch ID.
 
 7. Lies die Entscheidung beim Stub:
 

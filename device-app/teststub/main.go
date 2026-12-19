@@ -124,7 +124,9 @@ func writeJSON(w http.ResponseWriter, v any) {
 // start opens a scenario on the port (default: a free one). With control the
 // line also makes the app use its own node and the address url.
 func start(name, port, url, control string) (*scenario, string, error) {
-	s := &scenario{ttl: 2 * time.Minute}
+	// Longer than the two minutes of the daemon: on a slow runner a test of a
+	// long card needs more. Only "short" tests the deadline.
+	s := &scenario{ttl: 10 * time.Minute}
 	dev := stub.Samples()["credentials"]
 	switch name {
 	case "credentials":
