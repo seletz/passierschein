@@ -20,6 +20,7 @@ Eine Anleitung löst eine bestimmte Aufgabe.
 - [1Password-Backend einrichten](30-1password-backend-einrichten.md)
 - [Mehrere 1Password-Konten einrichten](31-mehrere-1password-konten.md)
 - [Freigabe-App lokal ausprobieren](40-freigabe-app-ausprobieren.md)
+- [Geräte-App bauen und ausprobieren](42-geraete-app-bauen-und-ausprobieren.md)
 - [Demo vorführen](50-demo-vorfuehren.md)
 - [Release signieren und prüfen](60-release-signieren-und-pruefen.md)
 - [Entwicklungsumgebung einrichten](90-entwickeln.md)

@@ -1,0 +1,9 @@
+id: UC24
+zustand: eingeloest
+titel: Der Mensch entfernt ein Gerät oder verliert es
+bezug: '#207'
+schluessel: '#207/geraet-entfernen'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

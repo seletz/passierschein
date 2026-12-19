@@ -1,0 +1,9 @@
+id: F38
+zustand: eingeloest
+titel: App für iPhone und iPad mit Schlüssel in der Secure Enclave und eigenem Knoten
+bezug: '#207'
+schluessel: '#207/app-ios'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
