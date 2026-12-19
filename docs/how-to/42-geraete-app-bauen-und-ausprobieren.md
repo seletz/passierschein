@@ -167,12 +167,26 @@ Einen Teil startest du mit `mise run device-app:test -- unit`, `iphone` oder `ip
 
 Ein echtes Tailnet ist nicht beteiligt. Im Simulator lehnt die App jeden anderen Kontrollserver ab.
 
+## App für iOS ohne Signatur bauen
+
+Dieser Bau findet Fehler im Code für das Gerät. Er braucht kein Apple-Konto, kein Zertifikat und kein Gerät.
+
+```sh
+mise run device-app:build:ios
+mise run device-app:tailscalekit:device
+mise run device-app:build:ios -- node
+```
+
+Der erste Befehl baut die App ohne Knoten, der dritte mit Knoten.
+Das Ergebnis ist nicht signiert und läuft auf keinem Gerät.
+Was der Bau belegt, steht in der [Referenz](../reference/86-geraete-app.md#bau-fur-ios-ohne-signatur).
+
 ## App auf ein echtes Gerät bringen
 
 !!! warning "Nicht getestet"
     Kein Schritt dieses Abschnitts lief mit dieser App auf einem echten Gerät.
     Die Schritte stammen aus dem [Bericht zum Prototyp](../explanation/spikes/83-prototyp-der-geraete-app.md), aus dem Design und aus dem Code.
-    Nur das Framework für iOS ist gebaut (Schritt 2, Punkt 1). Für Bau, Signatur und Installation der App gibt es keinen mise-Task.
+    Gebaut sind nur das Framework und die App ohne Signatur. Für Signatur und Installation gibt es keinen mise-Task.
 
 ### Was noch fehlt
 

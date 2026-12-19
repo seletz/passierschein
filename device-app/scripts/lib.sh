@@ -1,6 +1,7 @@
 # Common parts of the device-app scripts. Source it from bash.
 #
-# Every build here is for the simulator and has no signing identity. No
+# No build here has a signing identity. All are for the simulator, except
+# build-ios.sh and "tailscalekit.sh device", which sign nothing. No
 # script installs on a device, uses an Apple account or opens Xcode.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 APP_ID=invalid.example.passierschein.device

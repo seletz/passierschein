@@ -42,7 +42,18 @@ Der Fingerabdruck des Geräts deckt beide Schlüssel ab.
 Ein Softwareschlüssel steht nur in `App/SoftwareKeys.swift`.
 Die ganze Datei steht unter `#if targetEnvironment(simulator)`.
 Der Task `device-app:check` prüft das und übersetzt den Code der Secure Enclave mit dem SDK des Simulators.
-Ein Bau der App für iOS fand nicht statt.
+
+### Bau für iOS ohne Signatur
+
+`device-app:build:ios` baut die App in der Release-Konfiguration für iOS-Geräte, ohne Signatur.
+
+| Build | Größe der App | Dauer (2026-12-19) |
+|---|---|---|
+| ohne Knoten | 1,5 MB | 9 s |
+| mit Knoten | 24 MB | 7 s |
+
+- **Belegt:** Der Code für das Gerät übersetzt und bindet mit dem SDK für iOS. Die App enthält die Schlüssel der Secure Enclave, keinen Softwareschlüssel und keine Testschalter. TailscaleKit passt zur App.
+- **Nicht belegt:** Signatur, Profil, Installation und Start. Das Verhalten von Secure Enclave, Face ID, Touch ID, Kamera und Knoten auf einem Gerät ist offen. Die Größe nach der Signatur kann abweichen.
 
 ## Transport
 

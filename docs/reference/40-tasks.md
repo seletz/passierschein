@@ -44,6 +44,7 @@ Die Einzelheiten stehen in der [Referenz der Freigabe-App](85-freigabe-app.md).
 | `app:run:sample` | Zeigt ein Beispiel aus `app/Samples` im Debug-Build mit gefälschter Authentifizierung. |
 | `app:e2e` | Baut den Debug-Build und startet `a38 serve --ui app` mit der App über echte Prozesse. Es öffnen sich zwei Fenster für je etwa zwei Sekunden. Touch ID erscheint nie. |
 | `device-app:build` | Nur macOS. Baut die [Geräte-App](86-geraete-app.md) und ihre Tests für den Simulator, ohne Signaturidentität. `-- node` baut sie mit eigenem Knoten im Tailnet. |
+| `device-app:build:ios` | Nur macOS. Baut die App für iOS-Geräte ohne Signatur, Apple-Konto und Gerät und prüft das Ergebnis. Es läuft auf keinem Gerät. `-- node` baut sie mit eigenem Knoten und braucht `device-app:tailscalekit:device`. Läuft nicht in der CI. |
 | `device-app:check` | Nur macOS. Prüft, dass ein Softwareschlüssel nur im Zweig des Simulators steht, und übersetzt den Code der Secure Enclave und den Release-Build mit dem SDK des Simulators. |
 | `device-app:test` | Nur macOS. Führt Unit-Tests und UI-Tests in eigenen Simulatoren gegen einen Stub auf `127.0.0.1` aus. `-- unit`, `-- iphone` oder `-- ipad` wählt einen Teil. |
 | `device-app:tailscalekit` | Nur macOS. Baut TailscaleKit für den Simulator aus einem festen Commit, ohne Upload von Logs. Braucht Netz. |

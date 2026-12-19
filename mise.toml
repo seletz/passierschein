@@ -144,13 +144,19 @@ description = "macOS only: run a38 serve --ui app with the real debug app over r
 tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-e2e.sh"
 
-# The device app (device-app/, Swift, iPhone and iPad). macOS with Xcode only,
-# simulator only: no task signs, installs on a device or uses an Apple
-# account. Not part of `check` and not in the CI. The tasks use the Swift of
-# Xcode, so they have no swift pin (the pin is for the app on the Mac).
+# The device app (device-app/, Swift, iPhone and iPad). macOS with Xcode only.
+# All tasks are for the simulator, except device-app:build:ios and
+# device-app:tailscalekit:device. No task signs, installs on a device or uses
+# an Apple account. Not part of `check`; the CI runs only device-app:check and
+# device-app:test. The tasks use the Swift of Xcode, so they have no swift pin
+# (the pin is for the app on the Mac).
 [tasks."device-app:build"]
 description = "macOS only: build the device app and its tests for the simulator (no signing identity); device-app:build -- node adds the own tailnet node"
 run = "bash device-app/scripts/build.sh"
+
+[tasks."device-app:build:ios"]
+description = "macOS only: build the app for iOS devices without a signature, an Apple account or a device, and check the result; device-app:build:ios -- node adds the own tailnet node; not in the CI"
+run = "bash device-app/scripts/build-ios.sh"
 
 [tasks."device-app:check"]
 description = "macOS only: check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
