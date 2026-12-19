@@ -349,6 +349,7 @@ Ein Gerät ist ein iPhone oder iPad des Menschen, das Anfragen freigibt ({{ ref(
 Der Daemon hat dafür einen eigenen Knoten `a38-freigabe` in einem eigenen Tailnet ({{ ref("D105") }}).
 Dieses Tailnet ist keine Welt. Es hat keine VM.
 Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D131") }}).
+Die Schritte für Aufnahme, Entfernen und Verlust stehen in der Anleitung [Gerät aufnehmen und entfernen](../how-to/33-geraet-aufnehmen-und-entfernen.md).
 
 !!! warning "Im Aufbau"
     Der Daemon kann eine Anfrage an ein Gerät geben und dessen Entscheidung annehmen ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
@@ -655,7 +656,7 @@ Steht die Bestätigung nicht im Audit-Log, nennt der Reiter sie `NOT PROVEN`: De
 Das Entfernen wirkt sofort und braucht kein Touch ID ({{ ref("D120") }}).
 Die Ansicht nennt die Zahl der beendeten Grants.
 Kann der Daemon die Konfiguration nicht schreiben, bleibt der Befund im Reiter stehen.
-Ein Gerät nimmt nur `a38 device enrol` auf.
+Ein Gerät nimmt nur `a38 device enrol` auf ([Anleitung](../how-to/33-geraet-aufnehmen-und-entfernen.md#gerat-aufnehmen)).
 
 ### Reiter worlds
 
