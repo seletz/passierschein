@@ -28,7 +28,7 @@ laeufe:
     titel: Nachträge aus der Entwicklung des MVP
     issue: '#13'
     beginn: '2026-11-11'
-    status: offen
+    status: eingefroren
     teilstaende:
       - id: '2.0'
         bedeutung: Nachträge und Korrekturen aus der Entwicklung der Stufen 1 bis 3
@@ -42,3 +42,23 @@ laeufe:
         bedeutung: 'Weg über das Tailnet (O1), nicht Teil von 0.3.0 (ab UC17, D81, F27, T53, G53, RI15)'
         seit: '2026-12-18'
         quelle: ['#181', '#183']
+    freeze:
+      datum: '2026-12-22'
+      quelle: '#250'
+      bereiche:
+        UC: [15, 16]
+        D: [49, 80]
+        F: [21, 26]
+        T: [29, 52]
+        G: [21, 52]
+        RI: [13, 14]
+  - nummer: 3
+    titel: Nachträge nach 0.3.0
+    issue: '#250'
+    beginn: '2026-12-22'
+    status: offen
+    teilstaende:
+      - id: '3.0'
+        bedeutung: Nachträge und Korrekturen nach dem Praxistest 0.3.0
+        seit: '2026-12-22'
+        quelle: ['#250']

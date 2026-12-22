@@ -1,0 +1,9 @@
+id: G86
+zustand: eingeloest
+titel: D68 verlangt für eine Shell je Kommando eine Freigabe, in test gilt der Grant für dasselbe Kommando weiter
+bezug: '#250'
+schluessel: '#250/skill-shell-freigabe'
+lauf: '3.0'
+branch: docs/250-stand-0.3.0-einfrieren
+reserviert_am: '2026-12-22'
+eingeloest_am: '2026-12-22'
