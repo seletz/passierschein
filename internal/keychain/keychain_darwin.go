@@ -151,29 +151,9 @@ func (s Store) Describe() (token.StoreInfo, error) {
 		info.AccessListError = err.Error()
 	}
 	if sig, err := s.Signature(); err == nil {
-		info.ReadableWithoutDialog = readableBy(info, sig)
+		info.ReadableWithoutDialog = info.ReadableBy(sig)
 	}
 	return info, nil
-}
-
-// readableBy reports whether sig is sure to read the item without a
-// dialog: the access list trusts the path of the program and the
-// partition list names the hash of exactly this build. Fail closed: any
-// doubt gives false.
-func readableBy(info token.StoreInfo, sig token.Signature) bool {
-	if sig.Path == "" || sig.CDHash == "" || info.AccessListError != "" {
-		return false
-	}
-	if !slices.Contains(info.Trusted, sig.Path) {
-		return false
-	}
-	want := "cdhash:" + strings.ToLower(sig.CDHash)
-	for _, p := range info.Partitions {
-		if strings.ToLower(p) == want {
-			return true
-		}
-	}
-	return false
 }
 
 // readAccess reads the access list of the item: the trusted programs of
