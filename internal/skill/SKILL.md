@@ -23,6 +23,7 @@ You use three MCP tools of the server `a38`: `run_with_credentials`, `request_cr
 - Use `run_with_credentials` when a command needs a credential. You do not see the value.
 - For a test or prod vault, `run_with_credentials` is the only way. `request_credentials` returns `exec_required`.
 - For a dev vault, prefer `run_with_credentials`. Use `request_credentials` only if no single command can use the value.
+  `request_credentials` puts the value into the tool answer, thus into your context and your transcript. A command that needs the value then also has it in its command line.
 - Never put a value into the arguments of a command. Give it through `env` only.
 - Never try to print, encode or copy a value out of a command. The output is masked, but only the exact value.
 - Do not look for another way to get a credential. See "Errors".
@@ -44,14 +45,26 @@ Parameters:
 
 The human sees the full command. Use a short and clear command.
 If you need a shell, use `sh` with `-c` and refer to the variable, for example `"$PGPASSWORD"`.
-Then each command needs its own approval.
+Then a grant in test is valid only for the same command. See "Grants".
 
 The result has `exit_code`, `timed_out`, `stdout`, `stderr`, the flags `stdout_truncated` and `stderr_truncated` and `masked`.
 A non-zero exit code is a result, not an a38 error. Read the output and continue your work.
 `[masked:NAME]` in the output replaces the value of the variable NAME.
 
-stdin is empty. Interactive commands do not work.
 The output keeps the last 64 KiB of each stream.
+stdin is empty. Interactive commands do not work.
+To give a value to the stdin of a child process, the command itself writes it from the environment into a pipe:
+
+```sh
+sh -c 'printf %s "$DB_PASSWORD" | program --password-stdin'
+```
+
+This is a shell command. The grant rule for a shell applies.
+
+## Wait for the answer
+
+The human has 2 minutes to answer the approval window. A request can also wait behind other requests.
+Your MCP client can move the call to the background before the answer comes. Then wait for the result. Do not send the request again.
 
 ## Tool `request_credentials`
 
@@ -81,6 +94,9 @@ It never returns a value.
 
 A grant is a permission from the human.
 A grant lasts as long as the human allows. In dev it can last some hours. In test it is short and is valid only for the same program.
+For a shell, an interpreter or a starter, a grant in test is valid only for the same command: the same arguments and the same `cwd`.
+These are `sh`, `bash`, `zsh`, `dash`, `fish`, `env`, `sudo`, `xargs`, `nohup`, `time`, `timeout`, `nice`, `python`, `python3`, `node`, `deno`, `bun`, `ruby`, `perl` and `osascript`, also with a version number.
+To use one approval for more than one call, call the program directly: `kubectl ...`, not `sh -c 'kubectl ...'`.
 In prod there is no grant: each command needs a new approval.
 It belongs to your session and to the references that the human approved.
 While a grant is valid, a new request for the same references needs no new approval.
