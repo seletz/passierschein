@@ -100,10 +100,12 @@ Beispiele: Vault `beispiel.app.k8s-dev`, Item `datenbank-dev`, Projekt
 
 ## Design nach dem Freeze
 
-- Designlauf 1 ist seit dem 2026-11-11 eingefroren. Der Text seiner
-  Artefakte ändert sich nicht mehr.
+- Designlauf 1 ist seit dem 2026-11-11 eingefroren. Designlauf 2 ist seit dem
+  2026-12-22 mit dem Stand von `0.3.0` eingefroren. Der Text der
+  eingefrorenen Artefakte ändert sich nicht mehr. Die Bereiche und die
+  Ausnahmen stehen auf der Seite [Design](../design/index.md).
 - Findet die Entwicklung einen Fehler im Design, entsteht ein neues Artefakt
-  in Lauf 2. Eine ersetzte Entscheidung erhält den Status „ersetzt“.
+  in Lauf 3, Teilstand 3.0. Eine ersetzte Entscheidung erhält den Status „ersetzt“.
 - Der Status eines Gaps, eines Risikos und eines Testfalls ändert sich
   weiter mit `dg-register set`.
 - Eine Änderung an einer abgenommenen Entscheidung braucht die Freigabe des
