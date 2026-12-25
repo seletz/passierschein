@@ -538,6 +538,7 @@ func (b *Broker) deliverExec(ctx context.Context, c *call, x *execCall, canon []
 	}
 	if _, e := b.authorizeExec(ctx, c, x, canon, once, true); e != nil {
 		clear(values)
+		b.endOnce(c, canon, once, "the grant of one delivery ended without a delivery")
 		return nil, e
 	}
 	out := &protocol.ExecCredentials{
@@ -569,6 +570,12 @@ func (b *Broker) authorizeExec(ctx context.Context, c *call, x *execCall, canon 
 	var order []string
 	groups := map[string][]protocol.Reference{}
 	if once != nil {
+		// The store does not hold this grant, so EndDeviceGrants does not
+		// find it. Without this check, a value that the backend reads during
+		// the removal of the device would still reach the agent (D120).
+		if e := b.removedLocked(once.Device); e != nil {
+			return "", b.reject(c, audit.EventDenial, canon, e)
+		}
 		order, groups[once.ID] = []string{once.ID}, canon
 	} else {
 		now := b.clock.Now()
