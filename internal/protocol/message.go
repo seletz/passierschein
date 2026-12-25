@@ -272,6 +272,10 @@ type StatusResult struct {
 	// configuration (D81). The socket layer sets it. It is empty without a
 	// world.
 	Worlds []WorldStatus `json:"worlds,omitempty"`
+	// DeviceNode is the state of the node of the approval on a device
+	// (D105). The socket layer sets it. It is nil if the configuration has
+	// no section device_approval.
+	DeviceNode *WorldStatus `json:"device_node,omitempty"`
 }
 
 // The states of the node of a world in [WorldStatus].

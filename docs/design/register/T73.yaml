@@ -1,0 +1,9 @@
+id: T73
+zustand: eingeloest
+titel: Die Mitteilung trägt keinen Namen, keine Zahl und keine Kennung der Anfrage
+bezug: '#207'
+schluessel: '#207/mitteilung-ohne-namen'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

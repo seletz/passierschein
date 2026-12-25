@@ -15,7 +15,7 @@ Set.
 Design am 2026-11-11 im Review abgenommen. Der Lauf ist seit dem 2026-11-11
 eingefroren ([Issue 2](https://github.com/seletz/passierschein/issues/2)).
 Designlauf 2 „Nachträge aus der Entwicklung des MVP“ ist offen
-([Issue 13](https://github.com/seletz/passierschein/issues/13)). Er hat zwei
+([Issue 13](https://github.com/seletz/passierschein/issues/13)). Er hat vier
 Teilstände:
 
 - **Teilstand 2.0, Nachträge aus den Stufen 1 bis 3:** Entscheidungen
@@ -38,12 +38,20 @@ Teilstände:
   ([Issue 198](https://github.com/seletz/passierschein/issues/198)):
   Entscheidungen {{ ref("D94") }} und {{ ref("D95") }}, Testfälle
   {{ ref("T61") }} und {{ ref("T62") }}, Gap {{ ref("G62") }}.
+- **Teilstand 2.3, Freigabe auf einem eigenen Gerät, nicht Teil von `0.3.0`**
+  ([Issue 207](https://github.com/seletz/passierschein/issues/207)): Use
+  Cases {{ ref("UC21") }} bis {{ ref("UC25") }}, Entscheidungen
+  {{ ref("D98") }} bis {{ ref("D123") }},
+  {{ ref("D127") }}, {{ ref("D128") }} und {{ ref("D129") }}, Features {{ ref("F33") }} bis
+  {{ ref("F40") }}, Testfälle {{ ref("T67") }} bis {{ ref("T90") }}, Gaps
+  {{ ref("G63") }} bis {{ ref("G73") }}, Risiken {{ ref("RI20") }} bis
+  {{ ref("RI29") }}.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
 `lauf` eines bestehenden Artefakts nicht
 ([Issue 117](https://github.com/seletz/passierschein/issues/117)). Die
-Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.2. Nach dem
+Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.3. Nach dem
 Praxistest von `0.3.0` friert Lauf 2 ein.
 
 **Eingefroren heißt:** Der Text eines Artefakts eines eingefrorenen Laufs ändert sich
@@ -60,7 +68,9 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
    [Nachtrag Lauf 2](51-security-boundaries-nachtrag-lauf-2.md) nennt den
    exec-Weg und die Auslieferung außerhalb von dev. Der
    [Nachtrag Tailnet](52-security-boundaries-nachtrag-tailnet.md) nennt die
-   Grenze B4 für Anfragen aus VMs über das Tailnet.
+   Grenze B4 für Anfragen aus VMs über das Tailnet. Der
+   [Nachtrag Gerät](53-security-boundaries-nachtrag-geraet.md) nennt die
+   Grenzen B9 und B10 für die Freigabe auf einem eigenen Gerät.
 2. [Use Cases](use-cases/index.md): Ablauf je Akteur. Der Hauptablauf ist
    {{ ref("UC1") }}.
 3. [Entscheidungen](decisions/index.md)
@@ -73,12 +83,12 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 
 | Familie | Bereich |
 |---|---|
-| UC | {{ ref("UC1") }}–{{ ref("UC20") }} |
+| UC | {{ ref("UC1") }}–{{ ref("UC25") }} |
 | D | {{ ref("D1") }}–{{ ref("D139") }} |
-| F | {{ ref("F1") }}–{{ ref("F32") }} |
-| T | {{ ref("T1") }}–{{ ref("T62") }} |
+| F | {{ ref("F1") }}–{{ ref("F40") }} |
+| T | {{ ref("T1") }}–{{ ref("T90") }} |
 | G | {{ ref("G1") }}–{{ ref("G75") }} |
-| RI | {{ ref("RI1") }}–{{ ref("RI19") }} |
+| RI | {{ ref("RI1") }}–{{ ref("RI29") }} |
 
 ## Bestätigt und angenommen
 
@@ -128,6 +138,16 @@ Eine Entscheidung hat eine von zwei Herkünften:
   entschieden. {{ ref("D91") }} (der Daemon schreibt die Zuordnung einer VM)
   und {{ ref("D92") }} (Projekt aus der Zuordnung) sind Annahmen, bis Stefan
   sie bestätigt.
+- **Freigabe auf einem eigenen Gerät:** {{ ref("D98") }} bis {{ ref("D101") }} hat
+  Stefan am 2026-12-18 in
+  [Issue 184](https://github.com/seletz/passierschein/issues/184) und
+  [Issue 197](https://github.com/seletz/passierschein/issues/197)
+  entschieden. {{ ref("D102") }} bis {{ ref("D123") }}, {{ ref("D127") }},
+  {{ ref("D128") }} und {{ ref("D129") }} sind Annahmen, bis Stefan sie
+  bestätigt. Vier davon würden gültige Entscheidungen ersetzen:
+  {{ ref("D103") }} würde {{ ref("D53") }} ersetzen, {{ ref("D106") }} würde {{ ref("D7") }} und
+  {{ ref("D31") }} ersetzen, {{ ref("D109") }} würde {{ ref("D40") }} ersetzen, {{ ref("D113") }}
+  würde die Frist aus {{ ref("D30") }} ersetzen. Die alten Entscheidungen bleiben bis dahin gültig.
 
 Drei Entscheidungen ruhen auf Spikes: {{ ref("D39") }} (1Password-SDK),
 {{ ref("D31") }} und {{ ref("D45") }} (Freigabe-UI), {{ ref("D46") }}
@@ -147,6 +167,7 @@ Use Cases und Features nennt die Stufe des Stufenplans:
 | 3 | echtes 1Password-Backend | M3 |
 | 4 | Hook gegen den direkten Aufruf von `op` | M4 |
 | 5 | Agents in der VM | M5 |
+| 6 | Freigabe auf einem eigenen Gerät | M6 |
 
 Das MVP isoliert nicht ({{ ref("RI5") }}). Es macht Freigaben
 nachvollziehbar.

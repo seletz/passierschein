@@ -21,8 +21,20 @@ import (
 	"github.com/seletz/passierschein/internal/config"
 )
 
-// nodeHostname is the name of the node of the daemon in each tailnet.
+// nodeHostname is the name of the node of the daemon in each world.
 const nodeHostname = "a38"
+
+// ApprovalHostname is the name of the node of the approval in its own
+// tailnet (D105).
+const ApprovalHostname = "a38-freigabe"
+
+// hostname returns the name of the node of the approval or of a world.
+func hostname(approval bool) string {
+	if approval {
+		return ApprovalHostname
+	}
+	return nodeHostname
+}
 
 // environment lists the variables from which tsnet reads a credential or
 // the address of the control server. D86: a38 never takes a key from the

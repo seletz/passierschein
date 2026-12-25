@@ -24,6 +24,7 @@ import (
 	"github.com/seletz/passierschein/internal/clock"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/daemon"
+	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/fault"
 )
 
@@ -115,7 +116,11 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 		return exitFailure
 	}
 	defer closeAll()
-	srv, err := daemon.New(daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), ConfigPath: path, ConfigData: data, Logger: log})
+	opts := daemon.Options{Config: cfg, Agent: b, Admin: b, Worlds: newWorlds(cfg), ConfigPath: path, ConfigData: data, Logger: log}
+	if cfg.DeviceApproval != nil {
+		opts.DeviceNode, opts.Devices = newDeviceNode(cfg), device.New(device.Options{Devices: cfg.DeviceApproval.Devices})
+	}
+	srv, err := daemon.New(opts)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 		return exitFailure

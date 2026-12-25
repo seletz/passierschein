@@ -1,0 +1,9 @@
+id: F36
+zustand: eingeloest
+titel: Gleichzeitiges Angebot am Mac und auf dem Gerät mit Frist und Grenze der Umgebungen
+bezug: '#207'
+schluessel: '#207/mac-und-geraet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

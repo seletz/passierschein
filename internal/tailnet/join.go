@@ -32,15 +32,18 @@ const joinPrefix = ".join-"
 // directory. It is much longer than the timeout of a join.
 const oldJoin = time.Hour
 
-// ErrHasState means that the world has the state of a node already. A join
+// ErrHasState means that the directory has the state of a node already. A join
 // never overwrites it.
-var ErrHasState = errors.New("the world has a state already; a38 does not overwrite it")
+var ErrHasState = errors.New("the node has a state already; a38 does not overwrite it")
 
 // JoinOptions describes one join.
 type JoinOptions struct {
 	// Dir is the directory for the state of the node. It must not have a
 	// state.
 	Dir string
+	// Approval joins the node of the approval (D105), not the node of a
+	// world.
+	Approval bool
 	// Key is the join key: an auth key of the tailnet with tag:a38-host.
 	// Join gives it to tsnet and keeps no copy.
 	Key token.Token
@@ -163,7 +166,7 @@ func removeOldJoins(parent string, now time.Time) error {
 func joinIn(ctx context.Context, dir string, opts JoinOptions) (Info, error) {
 	s := &tsnet.Server{
 		Dir:           dir,
-		Hostname:      nodeHostname,
+		Hostname:      hostname(opts.Approval),
 		AdvertiseTags: hostTags(),
 		AuthKey:       opts.Key.Reveal(),
 		ControlURL:    opts.ControlURL,

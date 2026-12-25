@@ -1,0 +1,9 @@
+id: RI27
+zustand: eingeloest
+titel: Wer den Zustand des Knotens vom Gerät kopiert, tritt im Tailnet der Freigabe als das Gerät auf
+bezug: '#207'
+schluessel: '#207/knotenschluessel-im-klartext'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

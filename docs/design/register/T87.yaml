@@ -1,0 +1,9 @@
+id: T87
+zustand: eingeloest
+titel: Der Auth-Key für das Gerät bleibt nach der Aufnahme nirgends zurück
+bezug: '#207'
+schluessel: '#207/auth-key-der-app'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

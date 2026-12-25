@@ -21,6 +21,10 @@ func Template() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	deviceDir, err := DefaultDeviceDir()
+	if err != nil {
+		return nil, err
+	}
 	tokenFile, err := DefaultAccountTokenFile("firma")
 	if err != nil {
 		return nil, err
@@ -87,6 +91,8 @@ paths:
   audit_file: %s
   # The state of the node of each world. It holds the private key of the node.
   worlds_dir: %s
+  # The state of the approval on an own device. It holds private keys.
+  device_dir: %s
   # The approval app. Without it, "a38 serve" searches next to its own binary.
   # ui_app: /path/to/Passierschein.app/Contents/MacOS/Passierschein
 
@@ -102,6 +108,15 @@ paths:
 #       environments: [dev]
 #       projects: [beispielprojekt]
 worlds: []
+
+# The approval on an own device. Without this section, it is off. The daemon
+# has a node for it in a tailnet of its own, without a VM. Join it one time
+# with: a38 device join
+# The daemon writes the list "devices" itself.
+# Example:
+#   device_approval:
+#     port: %d
+#     environments: [dev]
 
 # The 1Password accounts. Each account has its own service account and
 # token. The daemon reads the token of an account from the macOS keychain
@@ -120,8 +135,8 @@ backend:
   onepassword:
     accounts: []
 `, FileVersion, DefaultBundleMaxEntries, DefaultSessionNameMaxLength,
-		strconv.Quote(DefaultSessionNameCharacters), TildePath(socketDir), TildePath(auditFile), TildePath(worldsDir),
-		DefaultWorldPort, DefaultVMTag,
+		strconv.Quote(DefaultSessionNameCharacters), TildePath(socketDir), TildePath(auditFile), TildePath(worldsDir), TildePath(deviceDir),
+		DefaultWorldPort, DefaultVMTag, DefaultDevicePort,
 		DefaultTokenSource, TildePath(tokenFile))
 	return []byte(text), nil
 }

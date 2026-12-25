@@ -1,0 +1,9 @@
+id: D131
+zustand: eingeloest
+titel: Der Abschnitt device_approval schaltet den Knoten der Freigabe ein
+bezug: '#223'
+schluessel: '#223/knoten-der-freigabe'
+lauf: '2.3'
+branch: feat/223-geraet-1-knoten
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

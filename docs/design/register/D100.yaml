@@ -1,0 +1,9 @@
+id: D100
+zustand: eingeloest
+titel: Das Gerät zeigt eine Mitteilung, wenn eine Anfrage auf die Freigabe wartet
+bezug: '#207'
+schluessel: '#207/mitteilung-pflicht'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
