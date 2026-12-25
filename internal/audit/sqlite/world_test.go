@@ -68,6 +68,8 @@ func TestVMRoundTrip(t *testing.T) {
 		"node ID":    `UPDATE entries SET tailnet = replace(tailnet, 'nBeispiel1', 'nBeispiel2') WHERE seq = 2`,
 		"VM name":    `UPDATE entries SET tailnet = replace(tailnet, 'vm-beispiel', 'vm-anders') WHERE seq = 2`,
 		"tags":       `UPDATE entries SET tailnet = replace(tailnet, 'tag:agent', 'tag:pa') WHERE seq = 2`,
+		"tag order":  `UPDATE entries SET tailnet = replace(tailnet, '"tag:agent","tag:beispiel"', '"tag:beispiel","tag:agent"') WHERE seq = 2`,
+		"origin":     `UPDATE entries SET origin = 'local' WHERE seq = 2`,
 		"way":        `UPDATE entries SET tailnet = replace(tailnet, '"tailnet"', '"unix"') WHERE seq = 2`,
 		"removed":    `UPDATE entries SET tailnet = '' WHERE seq = 2`,
 		"extra key":  `UPDATE entries SET tailnet = replace(tailnet, '{"way"', '{"note":"x","way"') WHERE seq = 2`,
@@ -150,6 +152,22 @@ func TestOpenFileWithoutTailnet(t *testing.T) {
 	}
 	if v, err := s2.Verify(ctx); err != nil || !v.OK || v.Entries != 4 {
 		t.Errorf("Verify after the upgrade = %+v, %v", v, err)
+	}
+}
+
+// T59 (step 4), D90: the fields of a VM on a local entry are a change of the
+// file.
+func TestVerifyFindsVMFieldsOnLocalEntry(t *testing.T) {
+	ctx := context.Background()
+	s, path, _ := openTemp(t)
+	for _, ev := range []audit.Event{event(audit.EventRequest, "beispielprojekt", refDB()), vmEvent(accountExecEvent())} {
+		if _, err := s.Append(ctx, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rawExec(t, path, `UPDATE entries SET tailnet = (SELECT tailnet FROM entries WHERE seq = 2) WHERE seq = 1`)
+	if v, err := s.Verify(ctx); err != nil || v.OK || v.FirstBadSeq != 1 {
+		t.Errorf("Verify = %+v, %v; want entry 1", v, err)
 	}
 }
 
