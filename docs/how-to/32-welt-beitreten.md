@@ -41,6 +41,30 @@ Der Knoten nimmt nur VMs an, die in der Konfiguration unter `vms` dieser Welt st
 
 Gib den Schlüssel nie als Argument an. Er steht sonst in der Prozessliste und im Verlauf der Shell.
 
+## VM aufnehmen
+
+1. Starte in der VM eine Anfrage. Der Daemon weist sie ab und merkt sich die VM.
+2. Zeige die wartenden VMs mit `a38 world vms`.
+3. Vergleiche die Knoten-ID mit der Verwaltung des Tailnets. Den Namen setzt der Knoten selbst.
+4. Nimm die VM auf:
+
+    ```sh
+    a38 world admit welt-a nBeispiel1CNTRL --name vm-beispiel --project beispielprojekt
+    ```
+
+5. Wiederhole die Anfrage in der VM.
+
+Kennst du die VM nicht, verwirf den Versuch:
+
+```sh
+a38 world discard welt-a nBeispiel1CNTRL
+```
+
+Die VM wartet dann 24 Stunden lang nicht neu ({{ ref("D139") }}).
+Ohne Antwort verlässt ein Versuch die Liste nach 24 Stunden.
+
+`a38 world remove` entfernt eine VM. Entferne den Knoten danach auch in der Verwaltung des Tailnets.
+
 ## Beitritt wiederholen
 
 `a38 world join` überschreibt keinen Zustand.

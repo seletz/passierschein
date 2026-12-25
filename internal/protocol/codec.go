@@ -48,6 +48,8 @@ var (
 		TypeGrantRevoke: func() Message { return new(GrantRevoke) },
 		TypeStatus:      func() Message { return new(Status) },
 		TypeFaultClear:  func() Message { return new(FaultClear) },
+		TypeVMsList:     func() Message { return new(VMsList) },
+		TypeVMChange:    func() Message { return new(VMChange) },
 	}}
 	// AdminResponses are the messages that the daemon sends on the admin
 	// socket.
@@ -56,6 +58,8 @@ var (
 		TypeGrantRevoked:     func() Message { return new(GrantRevoked) },
 		TypeStatusResult:     func() Message { return new(StatusResult) },
 		TypeFaultClearResult: func() Message { return new(FaultClearResult) },
+		TypeVMs:              func() Message { return new(VMs) },
+		TypeVMChanged:        func() Message { return new(VMChanged) },
 		TypeError:            func() Message { return new(ErrorResponse) },
 	}}
 )

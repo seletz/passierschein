@@ -77,15 +77,22 @@ type rawProject struct {
 // Load reads and checks the configuration file at path. An error names the
 // file and each finding.
 func Load(path string) (*Config, error) {
+	cfg, _, err := LoadData(path)
+	return cfg, err
+}
+
+// LoadData is [Load] and also returns the content of the file. The daemon
+// needs it to see if the file changed since the start (D91).
+func LoadData(path string) (*Config, []byte, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("config: cannot read the configuration file: %w", err)
+		return nil, nil, fmt.Errorf("config: cannot read the configuration file: %w", err)
 	}
 	cfg, err := Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("config: the configuration file %s is not valid:\n%w", path, err)
+		return nil, nil, fmt.Errorf("config: the configuration file %s is not valid:\n%w", path, err)
 	}
-	return cfg, nil
+	return cfg, data, nil
 }
 
 // Parse checks the content of a configuration file and returns the
