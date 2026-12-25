@@ -58,6 +58,9 @@ type Env interface {
 	WorldVMs(ctx context.Context, socket string) ([]protocol.WorldVMs, error)
 	// VerifyAudit checks the hash chain of the audit file, read-only.
 	VerifyAudit(ctx context.Context, path string) (audit.Verification, error)
+	// DeviceEvents returns the confirmations and removals of the devices from
+	// the audit file, read-only.
+	DeviceEvents(ctx context.Context, path string) ([]audit.Entry, error)
 	// Backend returns the state of the backend as far as the status of
 	// the daemon tells it.
 	Backend(st *protocol.StatusResult) Component
@@ -189,6 +192,16 @@ func (SystemEnv) VerifyAudit(ctx context.Context, path string) (audit.Verificati
 	}
 	defer func() { _ = s.Close() }()
 	return s.Verify(ctx)
+}
+
+// DeviceEvents implements [Env].
+func (SystemEnv) DeviceEvents(ctx context.Context, path string) ([]audit.Entry, error) {
+	s, err := sqlite.OpenReadOnly(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = s.Close() }()
+	return s.List(ctx, audit.Filter{Types: []audit.EventType{audit.EventDeviceConfirmed, audit.EventDeviceRemoved}})
 }
 
 // Backend implements [Env]. It reads the backend state from the status of

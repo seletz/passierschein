@@ -30,7 +30,9 @@ const tuiUsage = `Usage:
 
 The view only reads the audit log. With worlds in the configuration, the tab
 "worlds" shows their VMs; the human admits, changes or removes a VM there,
-and the daemon writes the change into the configuration. With 1Password
+and the daemon writes the change into the configuration. With device_approval
+in the configuration, the tab "devices" shows the devices that approve
+requests; the human removes a device there. With 1Password
 accounts in the configuration it asks the daemon for its status and shows
 the state of each account. R is today, 7d (default), 30d or all. --refresh reads the audit log
 again after the interval, for example 30s; 0 (default) reads it only on
@@ -88,8 +90,9 @@ func runTUI(args []string, stdout, stderr io.Writer) int {
 	}
 	r := auditReader{path: path}
 	worlds, changeVM := af.worldsSource()
+	devices, removeDevice := af.devicesSource()
 	m := tui.New(tui.Options{
-		Source: tui.Source{Worlds: worlds, ChangeVM: changeVM,
+		Source: tui.Source{Worlds: worlds, ChangeVM: changeVM, Devices: devices, RemoveDevice: removeDevice,
 			Name: displayPath(path), Load: r.Load, Verify: r.Verify, Accounts: af.accountsSource(), Environments: af.environments()},
 		Clock:    clock.System{},
 		Location: time.Local,

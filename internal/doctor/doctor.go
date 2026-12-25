@@ -86,7 +86,7 @@ func Checks(env Env) []Check {
 		serviceCheck{env},
 		daemonCheck{env},
 		worldCheck{env.WorldVMs},
-		deviceCheck{},
+		deviceCheck{env},
 		lockCheck{},
 		projectCheck{},
 		auditFileCheck{env},
