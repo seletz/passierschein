@@ -1,0 +1,9 @@
+id: T71
+zustand: eingeloest
+titel: Ein fremdes, unbestätigtes oder falsches Gerät entscheidet nichts und sieht keine Anfrage
+bezug: '#207'
+schluessel: '#207/fremdes-geraet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

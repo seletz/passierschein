@@ -1,0 +1,22 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "REQUEST_WAITS" : {
+      "comment" : "Notification for one waiting request. %1$@ is the number (not used), %2$@ the world or the project.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Anfrage wartet.\n%2$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A request waits.\n%2$@" } }
+      }
+    },
+    "REQUESTS_WAIT" : {
+      "comment" : "Notification for more waiting requests. %1$@ is the number, %2$@ the world or the project.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ Anfragen warten.\n%2$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ requests wait.\n%2$@" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

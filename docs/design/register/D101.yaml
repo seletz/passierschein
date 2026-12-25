@@ -1,0 +1,9 @@
+id: D101
+zustand: eingeloest
+titel: Der Personal Assistant ist auch bei der Freigabe auf dem Gerät nicht im Weg, hält nie einen Wert und gibt nie frei
+bezug: '#207'
+schluessel: '#207/pa-nicht-im-weg'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

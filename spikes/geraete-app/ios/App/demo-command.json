@@ -1,0 +1,48 @@
+{
+  "v": 1,
+  "device": "demo",
+  "request_id": "req-command",
+  "facts": {
+    "world": "welt-a",
+    "vm_name": "vm-beispiel-1",
+    "project": "beispielprojekt",
+    "environment": "test",
+    "session_id": "s-7f3a9c21",
+    "credentials": [
+      {
+        "id": "c1",
+        "vault": "beispiel.app.k8s-test",
+        "title": "datenbank-test",
+        "field": "password",
+        "variable": "PGPASSWORD"
+      }
+    ],
+    "command": {
+      "program": "/usr/bin/psql",
+      "args": [
+        "-h",
+        "datenbank-test.beispiel.internal",
+        "-U",
+        "beispiel",
+        "-c",
+        "select count(*) from auftrag where status = 'offen'"
+      ],
+      "directory": "/home/beispiel/develop/beispielprojekt",
+      "binding": "program"
+    },
+    "lifetimes": [
+      1800,
+      900,
+      300
+    ]
+  },
+  "claims": {
+    "session_name": "beispiel-koordinator",
+    "agent": "coding-agent",
+    "task": "Count the open orders in test",
+    "reason": "Check the result of migration 42."
+  },
+  "issued_at": 1797069600,
+  "expires_at": 1797069720,
+  "nonce": "demo"
+}

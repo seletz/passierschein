@@ -1,0 +1,9 @@
+id: T88
+zustand: eingeloest
+titel: Die App nutzt nach dem Hintergrund einen neuen Knoten und bricht ohne Verbindung ab
+bezug: '#207'
+schluessel: '#207/knoten-neustart'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
