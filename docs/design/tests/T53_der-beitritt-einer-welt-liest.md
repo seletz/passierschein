@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 5
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F27, D86]
 redaktion:
   - {datum: '2026-12-18', issue: '#183'}

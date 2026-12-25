@@ -296,6 +296,42 @@ Die Antwort an den Agent (`grant_status`) nennt kein Konto.
 Ein unbekannter Grant endet mit einer Meldung und dem Exit-Code 1.
 Der Widerruf steht als Ereignis `revocation` im Audit-Log.
 
+## a38 world
+
+Eine Welt ist ein Tailnet mit VMs, in denen Agents laufen ({{ ref("D81") }}).
+Der Daemon hat in jeder Welt der Konfiguration einen eigenen Knoten mit dem Tag `tag:a38-host`.
+Ohne Welt startet er keinen Knoten.
+
+| Aufruf | Wirkung |
+|---|---|
+| `a38 world join <name> [--config <datei>]` | Tritt der Welt einmal bei ({{ ref("D86") }}, {{ ref("D124") }}). Liest den Auth-Key von stdin: im Terminal ohne Echo, sonst eine Zeile aus einer Pipe. Überschreibt keinen Zustand. |
+| `a38 world status [--config <datei>] [--json]` | Zeigt je Welt Zustand, Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn eine Welt nicht beigetreten ist. |
+
+`a38` nimmt den Schlüssel nie als Argument und nie aus einer Umgebungsvariable an.
+Setzt eine Variable einen Schlüssel oder einen Koordinationsserver für `tsnet`, startet kein Knoten ({{ ref("D125") }}).
+Der Daemon startet den Knoten nach dem Beitritt aus dem Zustand, ohne Schlüssel.
+
+| Zustand | Bedeutung |
+|---|---|
+| `joined` | Der Knoten ist im Tailnet. |
+| `starting` | Der Knoten verbindet sich. |
+| `not_joined` | Die Welt hat noch keinen Zustand. |
+| `error` | Der Knoten arbeitet nicht. Die Zeile darunter nennt den Befund. |
+
+Der Knoten weist jede Verbindung mit `peer_rejected` ab, solange der Daemon die Identität einer VM nicht prüft.
+
+| Schlüssel | Standard | Regel |
+|---|---|---|
+| `paths.worlds_dir` | `$XDG_STATE_HOME/a38/worlds`, ohne die Variable `~/.local/state/a38/worlds` | Zustand der Knoten. Er enthält den privaten Schlüssel des Knotens. |
+| `worlds[].name` | – (Pflicht) | Kleinbuchstaben, Ziffern und Bindestrich, höchstens 32 Zeichen. |
+| `worlds[].port` | `8438` | Port des Knotens im Tailnet. |
+| `worlds[].vm_tag` | `tag:agent` | Tag der VMs. Nicht `tag:a38-host` und nicht `tag:pa`. |
+| `worlds[].environments` | `[dev]` | Umgebungen, die eine VM dieser Welt erreicht. Nicht leer. |
+| `worlds[].projects` | keine | Projekte für VMs dieser Welt. |
+| `worlds[].vms[]` | keine | Aufgenommene VMs: `node_id`, `name`, `project`. Das Projekt steht in `projects`. |
+
+Anleitung: [Einer Welt beitreten](../how-to/32-welt-beitreten.md).
+
 ## a38 fault
 
 Der Befehl bedient die globale Sperre der Auslieferung (siehe [Störung finden und beheben](../how-to/24-stoerung-finden-und-beheben.md)).

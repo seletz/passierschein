@@ -1,0 +1,9 @@
+id: G75
+zustand: eingeloest
+titel: Der Knoten einer Welt öffnet neben dem Port der Welt den Dienst PeerAPI von tsnet
+bezug: '#205'
+schluessel: '#205/peerapi'
+lauf: '2.2'
+branch: feat/205-tailnet-1-knoten
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin || linux
 
 package main
 
@@ -13,7 +13,7 @@ import (
 
 // isTerminal reports whether f is a terminal.
 func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TIOCGETA) //nolint:gosec // a file descriptor fits in an int
+	_, err := unix.IoctlGetTermios(int(f.Fd()), ioctlGetTermios) //nolint:gosec // a file descriptor fits in an int
 	return err == nil
 }
 
@@ -25,11 +25,11 @@ func isTerminal(f *os.File) bool {
 // the terminal and returns an error; the terminal never stays without
 // echo. Backspace removes the last byte. The line has at most maxLen
 // bytes; a longer line is read to its end and discarded, and the input
-// that waits after the line is flushed, so that no part of a token
+// that waits after the line is flushed, so that no part of a secret
 // reaches the shell.
 func readSecretLine(f *os.File, w io.Writer, prompt string, maxLen int) ([]byte, error) {
 	fd := int(f.Fd()) //nolint:gosec // a file descriptor fits in an int
-	old, err := unix.IoctlGetTermios(fd, unix.TIOCGETA)
+	old, err := unix.IoctlGetTermios(fd, ioctlGetTermios)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the terminal settings: %w", err)
 	}
@@ -38,13 +38,13 @@ func readSecretLine(f *os.File, w io.Writer, prompt string, maxLen int) ([]byte,
 	raw.Iflag |= unix.ICRNL
 	raw.Cc[unix.VMIN] = 1
 	raw.Cc[unix.VTIME] = 0
-	if err := unix.IoctlSetTermios(fd, unix.TIOCSETA, &raw); err != nil {
+	if err := unix.IoctlSetTermios(fd, ioctlSetTermios, &raw); err != nil {
 		return nil, fmt.Errorf("cannot switch off the echo of the terminal: %w", err)
 	}
 	defer func() {
-		// Flush the input that waits (FREAD), then restore the settings.
-		_ = unix.IoctlSetPointerInt(fd, unix.TIOCFLUSH, 1)
-		_ = unix.IoctlSetTermios(fd, unix.TIOCSETA, old)
+		// Flush the input that waits, then restore the settings.
+		_ = flushInput(fd)
+		_ = unix.IoctlSetTermios(fd, ioctlSetTermios, old)
 	}()
 
 	_, _ = fmt.Fprint(w, prompt)
@@ -64,7 +64,7 @@ func readSecretLine(f *os.File, w io.Writer, prompt string, maxLen int) ([]byte,
 		switch c := b[0]; c {
 		case '\n', '\r':
 			if tooLong {
-				return nil, fmt.Errorf("the token is longer than %d bytes", maxLen)
+				return nil, fmt.Errorf("the input is longer than %d bytes", maxLen)
 			}
 			return line, nil
 		case 0x03: // Ctrl-C

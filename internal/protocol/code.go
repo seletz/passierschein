@@ -55,15 +55,18 @@ const (
 	// Only "a38 mcp" creates this code for the agent; it reports it to the
 	// daemon in exec_result (D61).
 	CodeExecFailed Code = "exec_failed"
+	// CodePeerRejected: the daemon does not accept the node that connects
+	// over the tailnet of a world (D84, UC20). The connection then ends.
+	CodePeerRejected Code = "peer_rejected"
 )
 
-// codes lists all codes in the sequence of the design: D35, then D61.
+// codes lists all codes in the sequence of the design: D35, D61, then D84.
 var codes = [...]Code{
 	CodeDenied, CodeTimeout, CodeNotAllowed, CodeBundleTooLarge,
 	CodeDaemonUnavailable, CodeBackendLocked, CodeBackendUnavailable,
 	CodeUIFailed, CodeAuditFailed, CodeDaemonFaulted, CodeConfigInvalid,
 	CodeSessionNameConflict, CodeNotFound, CodeInvalidRequest,
-	CodeExecRequired, CodeExecFailed,
+	CodeExecRequired, CodeExecFailed, CodePeerRejected,
 }
 
 // Codes returns all stable error codes. The caller owns the slice.

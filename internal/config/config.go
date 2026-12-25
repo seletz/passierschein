@@ -45,6 +45,17 @@
 //	paths:
 //	  socket_dir: ~/.local/state/a38/run
 //	  audit_file: ~/.local/state/a38/audit.db
+//	  worlds_dir: ~/.local/state/a38/worlds
+//	worlds:
+//	  - name: welt-a
+//	    port: 8438
+//	    vm_tag: tag:agent
+//	    environments: [dev]
+//	    projects: [beispielprojekt]
+//	    vms:
+//	      - node_id: nBeispiel1CNTRL
+//	        name: vm-beispiel
+//	        project: beispielprojekt
 //	backend:
 //	  onepassword:
 //	    accounts:
@@ -146,6 +157,9 @@ type Config struct {
 	Vaults []Vault
 	// Projects lists the projects and the vaults that each project can use.
 	Projects []Project
+	// Worlds lists the tailnets in which the daemon has a node (D81). It is
+	// empty if the daemon has no way over a tailnet.
+	Worlds []World
 	// Grant holds the settings for grants. Grant.Lifetime is the grant
 	// lifetime of dev: the deprecated key grant.lifetime or
 	// environments.dev.grant_lifetime sets it.
@@ -276,6 +290,9 @@ type Paths struct {
 	SocketDir string
 	// AuditFile is the SQLite file of the audit log.
 	AuditFile string
+	// WorldsDir is the directory of the states of the nodes, with one
+	// directory for each world (G57). See [Config.WorldDir].
+	WorldsDir string
 	// UIApp is the path of the approval app. It is empty if the
 	// configuration does not name one; the daemon then searches next to
 	// its own binary. The flag --ui-app of "a38 serve" has priority.

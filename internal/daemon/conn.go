@@ -335,6 +335,7 @@ func (s *Server) adminRequest(ctx context.Context, msg protocol.Message) protoco
 			r.ID = id
 			r.Sessions = s.reg.count()
 			r.DaemonVersion = version.Version
+			r.Worlds = s.worldStatus(ctx)
 		}
 		return result(id, r, r != nil, perr)
 	case *protocol.FaultClear:

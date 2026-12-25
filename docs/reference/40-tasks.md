@@ -26,6 +26,7 @@ Aufruf: `mise run <task>`.
 | `secrets` | Durchsucht die Git-Historie mit gitleaks nach Secrets. |
 | `secrets:staged` | Durchsucht die vorgemerkten Änderungen nach Secrets. |
 | `deps:linux:check` | Prüft, dass der linux-Build kein Paket für 1Password enthält. Der Selbsttest zeigt mit dem darwin-Build, dass die Prüfung das Backend und das SDK findet. |
+| `deps:tsnet:check` | Prüft, dass der darwin-Build und der linux-Build `tsnet` enthalten und keine Logs an Tailscale senden ({{ ref("T60") }}). Ein Build ohne den Build-Tag `ts_omit_logtail` dient als Gegenprobe. |
 | `tools:check` | Prüft die Werkzeugversionen und die Form der Workflows. |
 | `check` | Führt alle Checks der CI aus. |
 | `hooks:install` | Richtet den Git-Hook `pre-commit` ein. |

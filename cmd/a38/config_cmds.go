@@ -218,6 +218,25 @@ type showDoc struct {
 	Problems   []string          `json:"problems"`
 	Deprecated []string          `json:"deprecated"`
 	Accounts   []showAccount     `json:"accounts"`
+	Worlds     []showWorld       `json:"worlds"`
+}
+
+// showWorld is one world in the output of "a38 config show" (D81).
+type showWorld struct {
+	Name         string   `json:"name"`
+	Port         int      `json:"port"`
+	VMTag        string   `json:"vm_tag"`
+	Environments []string `json:"environments"`
+	Projects     []string `json:"projects"`
+	VMs          []showVM `json:"vms"`
+	State        string   `json:"state"`
+}
+
+// showVM is one admitted VM of a world (D83).
+type showVM struct {
+	NodeID  string `json:"node_id"`
+	Name    string `json:"name"`
+	Project string `json:"project"`
 }
 
 func runConfigShow(args []string, stdout, stderr io.Writer) int {
@@ -294,6 +313,7 @@ func buildShow(loc config.Location, cfg *config.Config, in config.Inspection) sh
 			val("session_name.allowed_characters", cfg.SessionName.AllowedCharacters),
 			val("paths.socket_dir", cfg.Paths.SocketDir),
 			val("paths.audit_file", cfg.Paths.AuditFile),
+			val("paths.worlds_dir", cfg.Paths.WorldsDir),
 			val("paths.ui_app", uiApp),
 		},
 		Resolved: map[string]string{
@@ -307,6 +327,7 @@ func buildShow(loc config.Location, cfg *config.Config, in config.Inspection) sh
 		Problems:   []string{},
 		Deprecated: []string{},
 		Accounts:   []showAccount{},
+		Worlds:     showWorlds(cfg),
 	}
 	for _, a := range cfg.Backend.OnePassword.Accounts {
 		vaults := cfg.VaultsOf(a.Name)
@@ -367,6 +388,24 @@ func buildShow(loc config.Location, cfg *config.Config, in config.Inspection) sh
 	return doc
 }
 
+// showWorlds returns the worlds of the configuration. State is the directory
+// of the state of the node; the command does not read it.
+func showWorlds(cfg *config.Config) []showWorld {
+	worlds := []showWorld{}
+	for _, w := range cfg.Worlds {
+		sw := showWorld{Name: w.Name, Port: w.Port, VMTag: w.VMTag, Environments: []string{}, Projects: []string{}, VMs: []showVM{}, State: cfg.WorldDir(w.Name)}
+		for _, e := range w.Environments {
+			sw.Environments = append(sw.Environments, string(e))
+		}
+		sw.Projects = append(sw.Projects, w.Projects...)
+		for _, vm := range w.VMs {
+			sw.VMs = append(sw.VMs, showVM{NodeID: vm.NodeID, Name: vm.Name, Project: vm.Project})
+		}
+		worlds = append(worlds, sw)
+	}
+	return worlds
+}
+
 func renderShow(w io.Writer, d showDoc, loc config.Location) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Configuration file: %s\n  (%s)\n\nValues\n", d.Path, d.Why)
@@ -408,6 +447,16 @@ func renderShow(w io.Writer, d showDoc, loc config.Location) {
 		p("    vaults   %s\n", strings.Join(pr.Vaults, ", "))
 		if pr.Invalid != "" {
 			p("    problem  %s\n", pr.Invalid)
+		}
+	}
+	if len(d.Worlds) > 0 {
+		p("\nWorlds (%d)\n", len(d.Worlds))
+	}
+	for _, sw := range d.Worlds {
+		p("  %s\n    port     %d\n    vm tag   %s\n    environments %s\n    projects %s\n    state    %s\n", sw.Name, sw.Port, sw.VMTag,
+			strings.Join(sw.Environments, ", "), dash(strings.Join(sw.Projects, ", ")), sw.State)
+		for _, vm := range sw.VMs {
+			p("    vm       %s (%s), project %s\n", vm.Name, vm.NodeID, vm.Project)
 		}
 	}
 	for _, text := range d.Deprecated {

@@ -35,6 +35,9 @@ type Options struct {
 	Agent AgentHandler
 	// Admin handles the requests of the admin socket.
 	Admin AdminHandler
+	// Worlds lists the nodes of the daemon in the worlds (D81). It can be
+	// empty.
+	Worlds []World
 	// Logger receives the log of the socket layer. Nil discards the log.
 	Logger *slog.Logger
 	// Clock is the clock of the server. Nil is the system clock.
@@ -48,9 +51,11 @@ type Server struct {
 	cfg   *config.Config
 	agent AgentHandler
 	admin AdminHandler
-	log   *slog.Logger
-	clock clock.Clock
-	reg   *registry
+	// worlds are the nodes of the daemon. The server closes them at its end.
+	worlds []World
+	log    *slog.Logger
+	clock  clock.Clock
+	reg    *registry
 	// readPeer reads the peer data of a connection. A test can replace it.
 	readPeer func(*net.UnixConn) (Peer, error)
 
@@ -73,6 +78,7 @@ func New(opts Options) (*Server, error) {
 		cfg:      opts.Config,
 		agent:    opts.Agent,
 		admin:    opts.Admin,
+		worlds:   opts.Worlds,
 		log:      opts.Logger,
 		clock:    opts.Clock,
 		reg:      newRegistry(),
@@ -139,9 +145,11 @@ func (s *Server) Listen() (err error) {
 	return nil
 }
 
-// Serve accepts connections on both sockets until ctx ends. Then it closes
-// both sockets and removes them, closes each connection, ends each open
-// request and waits for the goroutines of the server. Call Listen before.
+// Serve accepts connections on both sockets and on the node of each world
+// until ctx ends. Then it closes both sockets and removes them, closes each
+// connection, ends each open request, stops the nodes and waits for the
+// goroutines of the server. Call Listen before. A world that does not start
+// does not stop the server.
 func (s *Server) Serve(ctx context.Context) error {
 	if s.agentL == nil {
 		return errors.New("daemon: call Listen before Serve")
@@ -149,9 +157,15 @@ func (s *Server) Serve(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var accepts sync.WaitGroup
-	accepts.Add(2)
-	go func() { defer accepts.Done(); s.acceptLoop(ctx, s.agentL, false) }()
-	go func() { defer accepts.Done(); s.acceptLoop(ctx, s.adminL, true) }()
+	accepts.Go(func() {
+		s.acceptLoop(ctx, s.agentL, func(ctx context.Context, c net.Conn) { s.handleLocal(ctx, c, false) })
+	})
+	accepts.Go(func() {
+		s.acceptLoop(ctx, s.adminL, func(ctx context.Context, c net.Conn) { s.handleLocal(ctx, c, true) })
+	})
+	for _, w := range s.worlds {
+		accepts.Go(func() { s.serveWorld(ctx, w) })
+	}
 
 	<-ctx.Done()
 	s.mu.Lock()
@@ -162,6 +176,7 @@ func (s *Server) Serve(ctx context.Context) error {
 		_ = c.Close()
 	}
 	s.mu.Unlock()
+	s.closeWorlds()
 	accepts.Wait()
 	s.wg.Wait()
 	if err := s.lock.Close(); err != nil {
@@ -170,10 +185,11 @@ func (s *Server) Serve(ctx context.Context) error {
 	return nil
 }
 
-// acceptLoop accepts connections until the listener closes.
-func (s *Server) acceptLoop(ctx context.Context, l *net.UnixListener, admin bool) {
+// acceptLoop accepts connections until the listener closes and calls handle
+// for each connection in its own goroutine.
+func (s *Server) acceptLoop(ctx context.Context, l net.Listener, handle func(context.Context, net.Conn)) {
 	for {
-		c, err := l.AcceptUnix()
+		c, err := l.Accept()
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) || ctx.Err() != nil {
 				return
@@ -195,7 +211,7 @@ func (s *Server) acceptLoop(ctx context.Context, l *net.UnixListener, admin bool
 		go func() {
 			defer s.wg.Done()
 			defer s.untrack(c)
-			s.handleConn(ctx, c, admin)
+			handle(ctx, c)
 		}()
 	}
 }
@@ -222,12 +238,17 @@ func (s *Server) track(c net.Conn) bool {
 // to drainLimit bytes or drainTimeout, and closes after that. The limits
 // make sure that a peer cannot keep the connection open. At the shutdown of
 // the server, closeConn closes at once.
-func (s *Server) closeConn(ctx context.Context, c *net.UnixConn) {
+func (s *Server) closeConn(ctx context.Context, c net.Conn) {
 	defer func() { _ = c.Close() }()
 	if ctx.Err() != nil {
 		return
 	}
-	if err := c.CloseWrite(); err != nil {
+	// A Unix socket and a connection of a tsnet node both have CloseWrite.
+	half, ok := c.(interface{ CloseWrite() error })
+	if !ok {
+		return
+	}
+	if err := half.CloseWrite(); err != nil {
 		return
 	}
 	if err := c.SetReadDeadline(s.clock.Now().Add(drainTimeout)); err != nil {
@@ -244,11 +265,16 @@ func (s *Server) untrack(c net.Conn) {
 	s.mu.Unlock()
 }
 
-// handleConn reads the peer data and serves one connection. It serves only
-// a peer of the same user as the daemon.
-func (s *Server) handleConn(ctx context.Context, c *net.UnixConn, admin bool) {
+// handleLocal reads the peer data and serves one connection of a Unix
+// socket. It serves only a peer of the same user as the daemon.
+func (s *Server) handleLocal(ctx context.Context, c net.Conn, admin bool) {
 	defer s.closeConn(ctx, c)
-	peer, err := s.readPeer(c)
+	uc, ok := c.(*net.UnixConn)
+	if !ok {
+		s.log.Error("connection closed: it is not a connection of a Unix socket")
+		return
+	}
+	peer, err := s.readPeer(uc)
 	if err != nil {
 		s.log.Warn("connection closed: cannot read the peer data", "error", err)
 		return
