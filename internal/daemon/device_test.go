@@ -99,7 +99,7 @@ func TestDeviceNodeRejectsPeer(t *testing.T) {
 		status int
 		reason string
 	}{
-		{"device", PeerNode{NodeID: deviceNodeID}, nil, 503, "not available"},
+		{"device", PeerNode{NodeID: deviceNodeID}, nil, 200, ""},
 		{"foreign node", PeerNode{NodeID: "nFremd1CNTRL"}, nil, 403, "not a device"},
 		{"assistant", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:pa"}}, nil, 403, "tag"},
 		{"VM", PeerNode{NodeID: deviceNodeID, Tags: []string{"tag:agent"}}, nil, 403, "tag"},
@@ -336,7 +336,7 @@ func TestDeviceNodeLimits(t *testing.T) {
 				return false
 			}
 			_, _ = io.Copy(io.Discard, res.Body)
-			return res.StatusCode == http.StatusServiceUnavailable
+			return res.StatusCode != http.StatusForbidden
 		}
 		var open []net.Conn
 		for range maxDeviceConns {

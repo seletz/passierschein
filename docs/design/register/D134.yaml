@@ -1,0 +1,9 @@
+id: D134
+zustand: eingeloest
+titel: Gerät und Daemon tauschen signierte JSON-Nachrichten mit festem Format
+bezug: '#223'
+schluessel: '#223/nachrichten-geraet'
+lauf: '2.3'
+branch: feat/223-geraet-3-entscheidung
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

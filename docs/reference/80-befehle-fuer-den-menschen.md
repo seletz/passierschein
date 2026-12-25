@@ -351,7 +351,8 @@ Dieses Tailnet ist keine Welt. Es hat keine VM.
 Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D131") }}).
 
 !!! warning "Im Aufbau"
-    Aufnahme und Entfernen arbeiten im Daemon. Abholen und Entscheidung folgen.
+    Aufnahme, Entfernen, Abholen und die Prüfung einer Entscheidung arbeiten im Daemon ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
+    Der Daemon gibt noch keine Anfrage eines Agents an ein Gerät. Das folgt.
     Die Freigabe-App am Mac hat noch keine Ansicht für die Aufnahme. Mit `--ui app` lehnt der Daemon die Aufnahme deshalb ab und nennt diesen Grund.
 
 | Aufruf | Wirkung |

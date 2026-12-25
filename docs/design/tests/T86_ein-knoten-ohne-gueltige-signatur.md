@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 12
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F35, D123]
 ---
 # T86 — Ein Knoten ohne gültige Signatur des Geräts erhält keine Anzeige

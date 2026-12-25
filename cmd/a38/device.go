@@ -84,7 +84,7 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 		return nil, err
 	}
 	o := device.Options{
-		Key: key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, Logger: log,
+		Key: key, Devices: cfg.DeviceApproval.Devices, Environments: cfg.DeviceApproval.Environments, Store: file, Record: b.RecordDevice, Logger: log,
 		URL: func(ctx context.Context) string {
 			st := node.Status(ctx)
 			if st.Address == "" {

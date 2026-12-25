@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 10
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F36, F35, D113, D106]
 ---
 # T72 — Eine Entscheidung nach der Frist oder vor der Mindestzeit scheitert
