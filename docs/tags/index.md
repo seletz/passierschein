@@ -11,7 +11,7 @@ Jede Seite trägt wenige, stabile Tags. Die Tags sind hierarchisch:
 
 | Zweig | Bedeutung | Gesetzt in |
 |---|---|---|
-| `Art/…` | Art der Seite: Tutorial, How-To, Referenz, Erklärung, Spike | `docs/<abschnitt>/.meta.yml` |
+| `Art/…` | Art der Seite: Tutorial, How-To, Referenz, Erklärung, Spike, Review | `docs/<abschnitt>/.meta.yml` |
 | `Design-Set/…` | Familie des Artefakts: Use-Case, Entscheidung, Feature, Testfall, Gap, Risiko | `docs/design/<familie>/.meta.yml` |
 | `Thema/…` | Thema der Seite, zum Beispiel Release oder Betrieb | Front Matter der Seite |
 
