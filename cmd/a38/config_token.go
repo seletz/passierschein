@@ -432,7 +432,7 @@ func (k *keychainStatus) trust(sig token.Signature) {
 			k.OtherPrograms = append(k.OtherPrograms, p)
 		}
 	}
-	if k.Exists && k.AccessListError == "" && len(k.OtherPrograms) == 0 && !k.ReadableWithoutDialog {
+	if k.DialogExpected(sig) {
 		k.DialogNote = "this build of a38 did not store the item; the next start of the daemon shows a macOS dialog. Store the token again with --replace instead of confirming the dialog"
 	}
 }
