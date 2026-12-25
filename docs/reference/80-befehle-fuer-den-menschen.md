@@ -391,7 +391,7 @@ Der Code für die Mitteilung ist fertig und getestet. `a38 serve` schaltet ihn n
 
 - Der Daemon sendet höchstens eine Mitteilung je Anfrage und Gerät ({{ ref("D112") }}): sofort bei gesperrtem Mac, sonst nach 20 Sekunden ohne Entscheidung.
 - Der Daemon erkennt die Sperre noch nicht ({{ ref("G69") }}). Er behandelt den Mac deshalb als entsperrt.
-- Die Mitteilung hat einen festen Inhalt ohne Namen, Zahl und Kennung ({{ ref("D111") }}).
+- Die Mitteilung nennt die Zahl der wartenden Anfragen und die Welt oder das Projekt, sonst nichts ({{ ref("D111") }}, {{ ref("D135") }}). Apple und der Sperrbildschirm zeigen beides ({{ ref("RI30") }}).
 - Ein Fehler beim Senden ändert die Anfrage nicht.
 - Das Gerätetoken liegt in `push-tokens.json` unter `paths.device_dir`, mit den Rechten `0600`. `a38 device remove` löscht es.
 

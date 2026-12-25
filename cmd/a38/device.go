@@ -84,7 +84,7 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 		return nil, err
 	}
 	o := device.Options{
-		Key: key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Logger: log,
+		Key: key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Waiting: b.Waiting, Logger: log,
 		PushTokens: filepath.Join(cfg.Paths.DeviceDir, "push-tokens.json"),
 		URL: func(ctx context.Context) string {
 			st := node.Status(ctx)

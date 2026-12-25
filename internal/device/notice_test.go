@@ -7,11 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/session"
 	"github.com/seletz/passierschein/internal/token"
 )
 
@@ -25,11 +27,23 @@ const (
 type notices struct {
 	sent chan string
 	err  error
+
+	mu   sync.Mutex
+	last Notice
 }
 
-func (n *notices) Notify(_ context.Context, to token.Token, _ time.Time) error {
+func (n *notices) Notify(_ context.Context, to token.Token, notice Notice) error {
+	n.mu.Lock()
+	n.last = notice
+	n.mu.Unlock()
 	n.sent <- to.Reveal()
 	return n.err
+}
+
+func (n *notices) content() Notice {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.last
 }
 
 // settled waits until no timer of a notice runs.
@@ -255,6 +269,53 @@ func TestPushTokensBroken(t *testing.T) {
 	})
 	if h.open(request("r1")); !strings.Contains(log.String(), "no device gets a notice") || strings.Contains(log.String(), tokenA) {
 		t.Errorf("log = %s", log.String())
+	}
+}
+
+// T73 (steps 1, 2 and 4), D111, D135: the notice names the world of a request
+// from a VM, else the project, and the number of the waiting requests at the
+// time of sending. The name has no control character and at most 64 characters.
+func TestNoticeContent(t *testing.T) {
+	local := session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt", Cwd: "/srv/beispiel"}
+	vm := session.Facts{SessionID: "s-1", Origin: session.OriginVM, Project: "beispielprojekt", World: "welt-a", VMName: "vm-beispiel"}
+	named := func(name string) session.Facts { f := local; f.Project = name; return f }
+	noWorld := vm
+	noWorld.World = ""
+	for name, tt := range map[string]struct {
+		facts   session.Facts
+		waiting func() int
+		want    string
+		count   int
+	}{
+		"from a world":            {vm, func() int { return 1 }, "welt-a", 1},
+		"local, two more wait":    {local, func() int { return 3 }, "beispielprojekt", 3},
+		"no count":                {local, nil, "beispielprojekt", 1},
+		"the own request counts":  {local, func() int { return 0 }, "beispielprojekt", 1},
+		"control characters":      {named("bei\x00spiel\n\u202eprojekt\u2028"), nil, "beispielprojekt", 1},
+		"64 characters":           {named(strings.Repeat("ä", 64)), nil, strings.Repeat("ä", 64), 1},
+		"more than 64 characters": {named("\n" + strings.Repeat("ä", 80)), nil, strings.Repeat("ä", 64), 1},
+		"a VM without its world":  {noWorld, nil, "", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n := &notices{sent: make(chan string, 10)}
+			a := newDevice(t, "nA")
+			h := newHarness(t, func(o *Options) {
+				o.Notifier, o.Waiting, o.Devices = n, tt.waiting, []config.Device{a.entry("geraet-a")}
+				o.PushTokens = filepath.Join(t.TempDir(), "push-tokens.json")
+				if err := SavePushTokens(o.PushTokens, map[string]string{DeviceFingerprint(a.pub, a.ppub): tokenA}); err != nil {
+					t.Fatal(err)
+				}
+			})
+			r := request("r1")
+			r.Verified = tt.facts
+			ticket := h.open(r)
+			h.waitTimer()
+			h.clk.Advance(NoticeDelay)
+			n.want(t, 1)
+			if got := n.content(); got.Name != tt.want || got.Waiting != tt.count || !got.Expires.Equal(ticket.deadline) {
+				t.Errorf("notice = %+v, want %q and %d", got, tt.want, tt.count)
+			}
+		})
 	}
 }
 

@@ -157,13 +157,23 @@ func (b *Broker) uncovered(pb *pendingBundle, refs []protocol.Reference) ([]prot
 // acquireSlot waits for the turn at the UI: only one approval request is
 // open at a time (D30). The caller calls release when the UI answered.
 func (b *Broker) acquireSlot(ctx context.Context) (release func(), err error) {
+	b.waiting.Add(1)
 	select {
 	case b.slot <- struct{}{}:
-		return func() { <-b.slot }, nil
+		return func() {
+			b.waiting.Add(-1)
+			<-b.slot
+		}, nil
 	case <-ctx.Done():
+		b.waiting.Add(-1)
 		return nil, ctx.Err()
 	}
 }
+
+// Waiting returns the number of the bundles and commands that wait for the
+// human: the open one and each one in the queue (D30, D135). A bundle whose
+// window is still open does not count.
+func (b *Broker) Waiting() int { return int(b.waiting.Load()) }
 
 // apply validates the decision and acts on it.
 func (b *Broker) apply(st *sessionState, pb *pendingBundle, req approval.Request, open []protocol.Reference, d approval.Decision) bundleResult {

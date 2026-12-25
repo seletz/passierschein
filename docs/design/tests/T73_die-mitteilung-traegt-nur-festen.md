@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 11
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F37, D111, D135, D110, D100]
 ---
 # T73 — Die Mitteilung trägt nur festen Text, Zahl und Welt oder Projekt, sonst keine Angabe der Anfrage
