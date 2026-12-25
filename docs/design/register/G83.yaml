@@ -1,0 +1,9 @@
+id: G83
+zustand: eingeloest
+titel: Ob die App nach dem Ende einer Anfrage den Ausgang nennt, ist offen
+bezug: '#223'
+schluessel: '#223/grund-nach-204'
+lauf: '2.3'
+branch: feat/223-geraet-6-antworten
+reserviert_am: '2026-12-19'
+eingeloest_am: '2026-12-19'

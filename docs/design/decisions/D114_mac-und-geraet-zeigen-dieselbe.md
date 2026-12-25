@@ -17,7 +17,7 @@ beleg:
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):** Der Daemon bietet eine Freigabeanfrage am Mac und auf jedem erlaubten Gerät an. Die erste gültige Entscheidung gilt, ob Freigabe oder Ablehnung.
+**Entscheidung (Annahme):** Der Daemon bietet eine Freigabeanfrage am Mac und auf jedem aufgenommenen Gerät an. Die erste gültige Entscheidung gilt, ob Freigabe oder Ablehnung.
 
 - Der Daemon nimmt die Entscheidung in einem Schritt an. Zwei Entscheidungen zur gleichen Zeit ergeben nie zwei Grants.
 - Danach schließt der Daemon das Popup am Mac, auch wenn Touch ID gerade wartet.

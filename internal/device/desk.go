@@ -25,8 +25,6 @@ type Options struct {
 	Key *ecdsa.PrivateKey
 	// Devices lists the confirmed devices of the configuration.
 	Devices []config.Device
-	// Environments lists the environments that a device may approve (D115).
-	Environments []config.Environment
 	// Store keeps the list of the devices.
 	Store Store
 	// UI shows the enrolment on the Mac. Without it, no device enrols.
@@ -68,10 +66,8 @@ type Desk struct {
 	url       func(context.Context) string
 	record    func(audit.Event) error
 	endGrants func(string) int
-	// environments never changes.
-	environments []config.Environment
-	clock        clock.Clock
-	log          *slog.Logger
+	clock     clock.Clock
+	log       *slog.Logger
 
 	notifier      Notifier
 	locked        func() bool
@@ -102,8 +98,8 @@ func New(opts Options) (*Desk, error) {
 	}
 	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, url: opts.URL,
 		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices),
-		environments: slices.Clone(opts.Environments), rejections: map[string]rejection{},
-		notifier: opts.Notifier, locked: opts.Locked, pushTokenPath: opts.PushTokens}
+		rejections: map[string]rejection{},
+		notifier:   opts.Notifier, locked: opts.Locked, pushTokenPath: opts.PushTokens}
 	if d.clock == nil {
 		d.clock = clock.System{}
 	}

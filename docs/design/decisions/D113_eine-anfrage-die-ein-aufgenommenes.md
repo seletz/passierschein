@@ -10,31 +10,30 @@ headless: true
 status: gueltig
 use_cases: [UC22, UC23]
 beleg:
-  notiz: zu bestätigen durch Stefan
-  annahme: true
+  wer: Stefan
+  datum: '2026-12-18'
 ---
 # D113 — Eine Anfrage, die ein aufgenommenes Gerät freigeben darf, läuft nach fünf Minuten ab
 
 {{ design_kopf(page) }}
 
-**Entscheidung (Annahme):** Die Frist einer Freigabeanfrage hängt davon ab, ob ein Gerät sie freigeben darf (Frage A5).
+**Entscheidung:** Ist ein Gerät aufgenommen, wartet eine Freigabeanfrage fünf Minuten.
 
 | Fall | Frist |
 |---|---|
-| Kein Gerät ist aufgenommen. | zwei Minuten |
-| Kein Gerät darf das Bündel freigeben ({{ ref("D115") }}). | zwei Minuten |
-| Mindestens ein Gerät darf das Bündel freigeben. | fünf Minuten |
+| Kein Gerät ist aufgenommen. | zwei Minuten ({{ ref("D30") }}) |
+| Mindestens ein bestätigtes Gerät ist aufgenommen. | fünf Minuten |
 
-- Die Frist gilt für Mac und Gerät gleich. Sie beginnt mit dem Popup.
+- Die Frist gilt in jeder Umgebung ({{ ref("D115") }}) und für Mac und Gerät gleich. Sie beginnt mit dem Popup.
 - Der Ablauf gilt als Ablehnung mit dem Code `timeout`.
 - Es gibt weiter höchstens eine Freigabeanfrage zur gleichen Zeit. Ein wartendes Bündel wartet dadurch länger.
 
-**Diese Entscheidung würde die Frist aus {{ ref("D30") }} ersetzen.** Der Rest von {{ ref("D30") }} gilt weiter. {{ ref("D30") }} bleibt gültig, bis Stefan entscheidet.
+**Verhältnis zu {{ ref("D30") }}:** Die Entscheidung ändert nur die Frist, und nur mit einem aufgenommenen Gerät. Der Rest von {{ ref("D30") }} gilt weiter.
 
-**Optionen:** zwei Minuten wie heute; **fünf Minuten (Vorschlag)**; zehn Minuten.
-
-**Bedingung:** Die fünf Minuten gelten erst, wenn die Zeitgrenze der MCP-Clients geklärt ist ({{ ref("G63") }}, {{ ref("G36") }}). Bis dahin bleibt es bei zwei Minuten.
+**Beginn (Annahme, zu bestätigen durch Stefan):** Die fünf Minuten gelten erst, wenn die Zeitgrenze der MCP-Clients geklärt ist ({{ ref("G63") }}, {{ ref("G36") }}). Bis dahin bleibt es in jedem Fall bei zwei Minuten. Die Antwort nennt den Wert, nicht den Beginn. Die andere Option ist: Die fünf Minuten gelten sofort; ein MCP-Client bricht den Aufruf dann vielleicht vorher ab.
 
 **Begründung:** Der Mensch muss unterwegs die Mitteilung sehen, die App öffnen, lesen und bestätigen.
 
-**Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Ergebnis“ und Entscheidungen für den Eigentümer.
+**Verworfen:** Zwei Minuten wie heute. Zehn Minuten.
+
+**Quelle:** Bericht „App für die Freigabe auf dem Gerät“ ([Pull Request 199](https://github.com/seletz/passierschein/pull/199)), Abschnitt „Ergebnis“ und Entscheidungen für den Eigentümer. Antwort von Stefan am 2026-12-18 auf der Entscheidungsseite, Frage A5.

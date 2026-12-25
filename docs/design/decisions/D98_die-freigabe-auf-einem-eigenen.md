@@ -29,6 +29,6 @@ beleg:
 
 **Verworfen:** Eine Seite des Daemons mit Passkey im Browser (W1). Ein Hinweis mit längerer Wartezeit ohne Freigabe auf dem Gerät (W3).
 
-**Offen:** Die Form der App. {{ ref("D102") }} hält die Tendenz als Annahme fest.
+**Form der App:** {{ ref("D102") }}.
 
 **Quelle:** Stefan am 2026-12-18 in [Issue 184](https://github.com/seletz/passierschein/issues/184): Weg W2. Bericht [Freigabe auf einem eigenen Gerät](../../explanation/spikes/80-freigabe-auf-einem-geraet.md), Abschnitt W2.

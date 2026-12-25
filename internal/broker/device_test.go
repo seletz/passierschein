@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func withDevices(t *testing.T, devices []*devicetest.Device, opts ...harnessOpti
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := device.Options{Key: key, Store: config.NewFile("", nil), Environments: []config.Environment{config.EnvDev}, Clock: h.clk,
+	o := device.Options{Key: key, Store: config.NewFile("", nil), Clock: h.clk,
 		URL: func(context.Context) string { return "" }, Record: h.b.RecordDevice, EndGrants: h.b.EndDeviceGrants}
 	for i, d := range devices {
 		o.Devices = append(o.Devices, d.Entry("geraet-"+string(rune('a'+i))))
@@ -276,30 +277,6 @@ func TestDeviceDeadline(t *testing.T) {
 	}
 }
 
-// T76 (steps 1 to 4), D115: a bundle with an entry of test appears on the
-// Mac only.
-func TestDeviceEnvironment(t *testing.T) {
-	phone := devicetest.New(t, "nA")
-	h := withDevices(t, []*devicetest.Device{phone})
-	h.rec.Enqueue(fakeui.ReplyBlock())
-	s := sess("s-1", "beispielprojekt")
-	done := make(chan execResult, 1)
-	go func() { done <- h.exec(s, execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refTest)) }()
-	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
-	if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) {
-		t.Errorf("the device gets a request of test: %v", err)
-	}
-	h.clk.Advance(approval.DefaultTimeout)
-	select {
-	case r := <-done:
-		if r.code() != protocol.CodeTimeout {
-			t.Errorf("answer = %s", r.code())
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the request did not end")
-	}
-}
-
 // UC22, D65: a device approves a command of dev. The grant belongs to the
 // device.
 func TestDeviceApprovesCommand(t *testing.T) {
@@ -399,6 +376,151 @@ func TestDeviceDecidesTwoWorlds(t *testing.T) {
 		if e.Device == nil || e.Device.Name != "geraet-a" {
 			t.Errorf("device = %+v", e.Device)
 		}
+	}
+}
+
+// start runs a command and waits until the Mac and the device show it.
+func (h *deviceHarness) start(s session.Session, req *protocol.RequestExec) <-chan execResult {
+	h.t.Helper()
+	n := len(h.rec.Requests())
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() { done <- h.exec(s, req) }()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) > n })
+	return done
+}
+
+func (h *deviceHarness) end(done <-chan execResult) execResult {
+	h.t.Helper()
+	select {
+	case r := <-done:
+		return r
+	case <-time.After(10 * time.Second):
+		h.t.Fatal("the request did not end")
+		return execResult{}
+	}
+}
+
+// T76 (steps 2, 3, 4 and 6), T90 (the facts for the card), D115, D136: a
+// device approves a command of test and prod with the rules of the Mac. The
+// offer names the environment and the complete command.
+func TestDeviceKeepsRulesOfEnvironment(t *testing.T) {
+	long := []string{"-h", "datenbank", "-c", strings.Repeat("select 1; ", 300)}
+	for name, tt := range map[string]struct {
+		env      []string
+		want     config.Environment
+		binding  approval.Binding
+		lifetime int64
+	}{
+		"test":         {[]string{"PGPASSWORD", refTest}, config.EnvTest, approval.BindingProgram, 1800},
+		"prod":         {[]string{"PGPASSWORD", refProd}, config.EnvProd, approval.BindingCommand, 0},
+		"dev and prod": {[]string{"PGUSER", refPass, "PGPASSWORD", refProd}, config.EnvProd, approval.BindingCommand, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			phone := devicetest.New(t, "nA")
+			h := withDevices(t, []*devicetest.Device{phone}, withConfig(prodOn))
+			s := sess("s-1", "beispielprojekt")
+			done := h.start(s, execReq(t, "/usr/bin/psql", long, tt.env...))
+			view := h.view(phone)
+			f := phone.Offer(view).Facts
+			var ids []string
+			for _, c := range f.Credentials {
+				ids = append(ids, c.ID)
+			}
+			if c := f.Command; f.Environment != tt.want || c.Program != "/usr/bin/psql" || !slices.Equal(c.Args, long) || c.Directory != projectDir || c.Binding != tt.binding {
+				t.Errorf("offer = %s, %+v", f.Environment, c)
+			}
+			if (len(f.Lifetimes) == 0) != (tt.lifetime == 0) || len(ids) != len(tt.env)/2 {
+				t.Errorf("lifetimes %v, %d entries", f.Lifetimes, len(ids))
+			}
+			// The device cannot get a longer or another lifetime.
+			h.clk.Advance(device.MinDelay)
+			if err := h.decide(phone, view, phone.Approve(view, 4*3600, ids...)); err == nil {
+				t.Error("a device gives a lifetime that was not offered")
+			}
+			if len(h.grants()) != 0 || h.be.Reads() != 0 {
+				t.Error("the rejected approval has an effect")
+			}
+			view = h.view(phone)
+			h.clk.Advance(device.MinDelay)
+			if err := h.decide(phone, view, phone.Approve(view, tt.lifetime, ids...)); err != nil {
+				t.Fatal(err)
+			}
+			if r := h.end(done); r.err != nil {
+				t.Fatal(r.err)
+			}
+			gs := h.grants()
+			if tt.lifetime > 0 {
+				if len(gs) != 1 {
+					t.Errorf("%d grants, want 1", len(gs))
+				}
+				return
+			}
+			if len(gs) != 0 {
+				t.Error("a grant for prod stays")
+			}
+			// Step 3: the same command needs a new approval.
+			again := h.start(s, execReq(t, "/usr/bin/psql", long, tt.env...))
+			if err := h.decide(phone, h.view(phone), phone.Deny(h.view(phone))); err != nil {
+				t.Fatal(err)
+			}
+			if r := h.end(again); r.code() != protocol.CodeDenied {
+				t.Errorf("second command: %s", r.code())
+			}
+		})
+	}
+}
+
+// T76 (steps 5, 7 and 8), D115, D136: what the daemon refuses before the
+// approval reaches neither the Mac nor a device. So each request on a device
+// has a project (D28).
+func TestDeviceSeesNoRefusedRequest(t *testing.T) {
+	prod := func(h *deviceHarness) protocol.Code {
+		return h.exec(sess("s-1", "beispielprojekt"), execReq(h.t, "/usr/bin/psql", nil, "PGPASSWORD", refProd)).code()
+	}
+	for name, tt := range map[string]struct {
+		config string
+		run    func(h *deviceHarness) protocol.Code
+		want   protocol.Code
+	}{
+		"prod is off": {"", prod, protocol.CodeNotAllowed},
+		"a world without test": {worldsYAML(""), func(h *deviceHarness) protocol.Code {
+			return h.exec(vmSess("s-1"), execReq(h.t, "/usr/bin/psql", nil, "PGPASSWORD", refTest)).code()
+		}, protocol.CodeNotAllowed},
+		"request_credentials for test": {"", func(h *deviceHarness) protocol.Code {
+			return h.do(sess("s-1", "beispielprojekt"), refTest).code()
+		}, protocol.CodeExecRequired},
+		"a directory without a project": {"", func(h *deviceHarness) protocol.Code {
+			return h.do(sess("s-1", ""), refPass).code()
+		}, protocol.CodeNotAllowed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			phone := devicetest.New(t, "nA")
+			h := withDevices(t, []*devicetest.Device{phone}, withConfig(tt.config))
+			if got := tt.run(h); got != tt.want {
+				t.Errorf("answer = %s, want %s", got, tt.want)
+			}
+			if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) || h.approvals() != 0 {
+				t.Errorf("the device gets a request: %v; %d popups", err, h.approvals())
+			}
+		})
+	}
+}
+
+// T72 (step 5), T80, D113: until G63 and G36 have an answer, a request has two
+// minutes with and without a device. After that, the answer A5 applies: five
+// minutes with a device; then only [approval.DeviceTimeout] changes.
+func TestDeadlineNeedsDevice(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone})
+	h.rec.Enqueue(fakeui.ReplyDeny(), fakeui.ReplyDeny())
+	h.wait(h.ask(sess("s-1", "beispielprojekt"), refPass))
+	if _, err := h.desk.Remove("geraet-a"); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(h.ask(sess("s-2", "beispielprojekt"), refPass))
+	if r := h.rec.Requests(); r[0].TimeoutSeconds != 120 || r[1].TimeoutSeconds != 120 {
+		t.Errorf("deadlines = %d, %d", r[0].TimeoutSeconds, r[1].TimeoutSeconds)
 	}
 }
 
@@ -565,5 +687,63 @@ func TestUIFailureEndsDeviceRequest(t *testing.T) {
 	}
 	if _, err := h.fetch(phone); !errors.Is(err, device.ErrNothing) {
 		t.Errorf("Pending() = %v", err)
+	}
+}
+
+// T80, D120, D136: the device approves a command of test or prod, and the
+// human removes it before the grant or while the backend reads the value. The
+// agent gets no value, and the audit log names no delivery. Each grant of the
+// audit log has an end.
+func TestRemovedDeviceGetsNoCommand(t *testing.T) {
+	for name, tt := range map[string]struct {
+		ref      string
+		lifetime int64
+		during   bool // remove the device while the backend reads
+	}{
+		"prod before the grant":    {refProd, 0, false},
+		"prod during the delivery": {refProd, 0, true},
+		"test before the grant":    {refTest, 1800, false},
+		"test during the delivery": {refTest, 1800, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			phone := devicetest.New(t, "nA")
+			h := withDevices(t, []*devicetest.Device{phone}, withConfig(prodOn))
+			slow := newSlow(h.be)
+			slow.onRead = true
+			h.b.be = slow
+			if !tt.during {
+				h.b.SetDevices(func(string) bool { return false })
+			}
+			done := h.start(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", []string{"-l"}, "PGPASSWORD", tt.ref))
+			view := h.view(phone)
+			h.clk.Advance(device.MinDelay)
+			if err := h.decide(phone, view, phone.Approve(view, tt.lifetime, "c1")); err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if tt.during {
+				want = 1
+				select {
+				case <-slow.entered:
+				case <-time.After(10 * time.Second):
+					t.Fatal("the backend reads no value")
+				}
+				if _, err := h.desk.Remove("geraet-a"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			close(slow.release)
+			if r := h.end(done); r.code() != protocol.CodeDenied {
+				t.Errorf("answer = %s, want %s", r.code(), protocol.CodeDenied)
+			}
+			if n := len(h.eventsOf(audit.EventDelivery)); n != 0 || len(h.grants()) != 0 {
+				t.Errorf("%d deliveries and %d grants after the removal", n, len(h.grants()))
+			}
+			grants := len(h.eventsOf(audit.EventGrant))
+			ends := len(h.eventsOf(audit.EventExpiry)) + len(h.eventsOf(audit.EventRevocation))
+			if grants != want || ends != want {
+				t.Errorf("%d grants and %d ends in the audit log, want %d", grants, ends, want)
+			}
+		})
 	}
 }

@@ -21,16 +21,16 @@ var (
 	// ErrExpired: the deadline of the request passed.
 	ErrExpired = errors.New("the request expired")
 
-	errNonce       = errors.New("the nonce is unknown or used")
-	errBinding     = errors.New("the binding is not valid")
-	errRequest     = errors.New("the binding names another request or device")
-	errViewHash    = errors.New("the hash of the view is not the hash of the offer")
-	errExpiry      = errors.New("the binding names another expiry")
-	errTooEarly    = errors.New("the approval came before the minimum time")
-	errScope       = errors.New("the scope is not valid for the request")
-	errLifetime    = errors.New("the lifetime was not offered")
-	errEnvironment = errors.New("a device does not approve this environment")
-	errChallenge   = errors.New("the challenge is unknown, used or too old")
+	errNonce     = errors.New("the nonce is unknown or used")
+	errBinding   = errors.New("the binding is not valid")
+	errRequest   = errors.New("the binding names another request or device")
+	errViewHash  = errors.New("the hash of the view is not the hash of the offer")
+	errExpiry    = errors.New("the binding names another expiry")
+	errTooEarly  = errors.New("the approval came before the minimum time")
+	errScope     = errors.New("the scope is not valid for the request")
+	errLifetime  = errors.New("the lifetime was not offered")
+	errRules     = errors.New("the request breaks a rule of its environment")
+	errChallenge = errors.New("the challenge is unknown, used or too old")
 )
 
 // Decided is the valid decision of a device.
@@ -88,7 +88,7 @@ type challenge struct {
 func (d *Desk) Open(req approval.Request, deadline time.Time) *Ticket {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(d.devices) == 0 || !d.Allowed(req) {
+	if len(d.devices) == 0 || !keepsRules(req) {
 		return nil
 	}
 	if d.ticket != nil {
@@ -301,8 +301,8 @@ func (d *Desk) checkBinding(t *Ticket, o openOffer, b Binding, requestID string,
 	switch {
 	case now.Sub(o.issued) < MinDelay:
 		return errTooEarly
-	case !d.Allowed(t.req):
-		return errEnvironment
+	case !keepsRules(t.req):
+		return errRules
 	case !validScope(b.Scope, o.Facts):
 		return errScope
 	case !validLifetime(b.Lifetime, o.Facts):

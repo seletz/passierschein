@@ -372,15 +372,16 @@ Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 | `paths.device_dir` | `$XDG_STATE_HOME/a38/device-approval`, ohne die Variable `~/.local/state/a38/device-approval` | Zustand der Freigabe auf dem Gerät. Er enthält den privaten Schlüssel des Knotens. |
 | `device_approval` | fehlt | Schaltet den Knoten ein. `{}` nimmt die Standardwerte. |
 | `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
-| `device_approval.environments` | `[dev]` | Umgebungen, die ein Gerät freigibt. Nur `dev` ist möglich ({{ ref("D115") }}). |
 | `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
 
 ### Freigabe am Mac und auf dem Gerät
 
 Der Daemon zeigt eine Anfrage am Mac und auf jedem aufgenommenen Gerät ({{ ref("D114") }}).
 Die erste gültige Entscheidung gilt. Danach schließt der Daemon das Popup, und ein spätes Gerät erhält `decided`.
-Ein Gerät sieht nur Anfragen, deren Zugangsdaten alle in `dev` liegen ({{ ref("D115") }}). Jede andere Anfrage erscheint nur am Mac.
-Die Frist beträgt in jedem Fall zwei Minuten ({{ ref("G76") }}).
+Ein Gerät gibt Anfragen aus allen Umgebungen frei ({{ ref("D115") }}). Eine Grenze je Gerät gibt es nicht.
+Der Daemon erzwingt auf dem Gerät dieselben Regeln wie am Mac ({{ ref("D136") }}): test und prod nur als Kommando, prod ohne Laufzeit und für genau ein Kommando.
+Was der Daemon vor der Freigabe ablehnt, erscheint auf keinem Gerät.
+Die Frist beträgt zwei Minuten, mit und ohne Gerät. Fünf Minuten mit einem Gerät gelten erst, wenn die Zeitgrenze der MCP-Clients geklärt ist ({{ ref("D113") }}, {{ ref("G63") }}, {{ ref("G36") }}).
 Scheitert das Popup am Mac, endet die Anfrage mit `ui_failed`, auch wenn ein Gerät sie zeigt ({{ ref("G77") }}).
 `a38 device remove` beendet die Grants, die das Gerät freigegeben hat. Grants vom Mac bleiben.
 

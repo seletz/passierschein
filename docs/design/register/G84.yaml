@@ -1,0 +1,9 @@
+id: G84
+zustand: eingeloest
+titel: Ob der Daemon auch 204, Fehler und die Antwort auf eine Entscheidung signiert, ist offen
+bezug: '#223'
+schluessel: '#223/antworten-unsigniert'
+lauf: '2.3'
+branch: feat/223-geraet-6-antworten
+reserviert_am: '2026-12-19'
+eingeloest_am: '2026-12-19'

@@ -24,7 +24,7 @@ register:
 
 **Auslöser:** Ein abgelaufenes Profil ({{ ref("G67") }}), eine neue Version von iOS oder eine Sicherheitskorrektur in Tailscale.
 
-**Maßnahme:** Eine kleine App ohne eigene Policy. Gemeinsamer Swift-Code mit der Freigabe-App. Bau und Tests in der CI ({{ ref("D117") }}). Keine App für watchOS ({{ ref("D118") }}).
+**Maßnahme:** Eine kleine App ohne eigene Policy. Gemeinsamer Swift-Code mit der Freigabe-App. Bau, Tests und Signatur in der CI ({{ ref("D117") }}). Keine App für watchOS ({{ ref("D118") }}).
 
 **Revisit:** nach dem ersten Wechsel des Profils.
 

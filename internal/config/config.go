@@ -59,7 +59,6 @@
 //	        project: beispielprojekt
 //	device_approval:
 //	  port: 8439
-//	  environments: [dev]
 //	  devices:
 //	    - name: geraet-beispiel
 //	      node_id: nGeraet1CNTRL

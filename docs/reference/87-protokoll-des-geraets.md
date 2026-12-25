@@ -66,10 +66,29 @@ Die App vergleicht den Fingerabdruck von `daemon_key` mit dem QR-Code. Danach pr
 | `issued_at`, `expires_at` | Zeit des Abrufs und Frist, in ganzen Sekunden seit 1970, beide abgerundet |
 | `nonce` | gilt für eine Entscheidung |
 
-Ein Eintrag in `credentials` hat `id`, `account`, `vault`, `title`, `field`, `variables` und `deviation`.
+Ein Eintrag in `credentials` hat `id`, `account`, `vault`, `title`, `field`, `environment`, `variables` und `deviation`.
 `command` hat `program`, `args`, `directory` und `binding`.
-`lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando.
-Ein leeres Feld fehlt in der Nachricht, außer `world`, `vm_name` und den Feldern von `claims`.
+`lifetimes` nennt die angebotenen Laufzeiten in Sekunden. Eine leere Liste heißt: nur für dieses Kommando. Bei prod ist sie immer leer. Der Daemon lehnt dann jede andere Laufzeit als `0` ab.
+
+### Felder, die fehlen dürfen
+
+| Ort | Darf fehlen | Immer da |
+|---|---|---|
+| `facts` | `node_id`, `tags`, `process`, `cwd`, `command`, `existing_grant` | `project`, `environment`, `session_id`, `credentials`, `lifetimes`, `world`, `vm_name` |
+| Eintrag in `credentials` | `account`, `variables`, `deviation` | `id`, `vault`, `title`, `field`, `environment` |
+| `command` | – | `program`, `args`, `directory`, `binding` |
+| `claims` | – | `session_name`, `agent`, `task`, `reason` |
+
+- `project`, `environment` und `session_id` sind nie leer. Eine Anfrage ohne Projekt lehnt der Daemon vor der Freigabe ab ({{ ref("D28") }}).
+- `world`, `vm_name` und die Felder von `claims` können ein leerer Text sein.
+- `lifetimes` und `args` sind immer eine Liste, nie `null`. Beide können leer sein. `credentials` hat mindestens einen Eintrag.
+
+### Umgebung eines gemischten Bündels
+
+- Jeder Eintrag in `credentials` nennt die Umgebung seines Vaults.
+- `facts.environment` ist die strengste davon: prod vor test vor dev ({{ ref("D136") }}).
+- Die Regeln der strengsten Umgebung gelten für die ganze Anfrage. `lifetimes` und `binding` gelten deshalb für jeden Eintrag.
+- Ein Bündel ohne `command` enthält nur dev ({{ ref("D62") }}).
 
 ### Frist
 
@@ -93,7 +112,7 @@ Das Gerät signiert diese Bindung:
 | `lifetime_seconds` | eine angebotene Laufzeit; `0` bei `deny` und ohne Angebot |
 | `expires_at`, `nonce`, `device` | wie in der Anfrage |
 
-Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, Frist, Mindestzeit von 1,5 Sekunden, Umgebung, Umfang, Laufzeit ({{ ref("D107") }}, {{ ref("D106") }}).
+Der Daemon prüft in dieser Reihenfolge: Gerät, Signatur, `nonce`, jedes Feld, Frist, Mindestzeit von 1,5 Sekunden, Regeln der Umgebung, Umfang, Laufzeit ({{ ref("D107") }}, {{ ref("D106") }}, {{ ref("D136") }}).
 Eine ungültige Signatur verbraucht `nonce` nicht. Eine gültige verbraucht ihn immer.
 Eine abgelehnte Nachricht beendet die Anfrage nicht. Das Gerät holt die Anfrage dann neu ab.
 Je Gerät sind höchstens 16 Einmalwerte offen. Der älteste entfällt zuerst.
@@ -122,6 +141,45 @@ Der Grund steht im Log und bei einer Entscheidung im Audit-Log.
 | `decided` | 409 | Schon entschieden ({{ ref("D114") }}). |
 | `expired` | 409 | Die Frist ist abgelaufen. |
 | `unavailable` | 503 | Der Daemon kann gerade nicht antworten. |
+
+Ein nicht bestätigtes und ein entferntes Gerät erhalten beide `rejected`. Der Daemon verrät einem fremden Knoten den Unterschied nicht.
+
+Ein bestätigtes Gerät erhält `rejected` auch für eine falsche Signatur oder Bindung. `POST /v1/challenge` trennt die Fälle, denn der Aufruf hat keine Signatur:
+
+| Antwort auf `POST /v1/challenge` nach `rejected` | Bedeutung |
+|---|---|
+| `200` | Der Daemon kennt das Gerät noch. Er hat Signatur, Zufallszahl oder Bindung abgelehnt. |
+| `rejected` | Der Daemon nimmt den Knoten nicht als bestätigtes Gerät an. Meist ist das Gerät entfernt. |
+
+Der Aufruf braucht eine neue Verbindung. Den genauen Grund nennt nur das Log ({{ ref("D134") }}).
+Die Antwort ist nicht signiert und beweist die Entfernung nicht ({{ ref("G84") }}).
+
+Nur `expired` und `decided` sagen etwas über eine Anfrage. Beide kommen nur als Antwort auf eine Entscheidung.
+
+## Antworten auf die Annahmen der Geräte-App
+
+Die Geräte-App nennt neun Annahmen zum Format (Pull Request 228). Diese Tabelle sagt, was der Daemon tut. Sie gilt vor der App und vor dem Stub.
+
+| Nr. | Thema | Verhalten des Daemons |
+|---|---|---|
+| 1 | Abruf | Der Daemon verlangt eine Zufallszahl aus `POST /v1/challenge`. Sie gilt eine Minute und einmal. Die Zeit des Geräts zählt nie. |
+| 2 | Fingerabdruck | Er deckt beide Schlüssel ab: SHA-256 über `key` und danach `plain_key`, davon die ersten 16 Bytes als Hex-Text. |
+| 3 | Fehler | Jeder Fehler hat einen festen Code in `error`. Ein Satz steht nicht in der Antwort. |
+| 4 | Signierte Antworten | Nur Quittung und Anfrage sind signiert. Die Antwort auf eine Entscheidung, `204` und ein Fehler sind nicht signiert. Die Anfrage nennt die Zufallszahl nicht. Ob das so bleibt, ist offen ({{ ref("G84") }}). |
+| 5 | Nachfragen | Ein Abruf alle 2 s ist erlaubt. Jeder Abruf braucht eine neue Zufallszahl und liefert einen neuen `nonce`. Die letzten 16 bleiben gültig. `204` heißt nur: Keine Anfrage wartet. |
+| 6 | Freiwillige Felder | `account` fehlt ohne Konto, `auth_key` fehlt ohne Schlüssel. `control_url` sendet der Daemon nie. Ein leeres `vm_name` heißt: lokaler Prozess; dann stehen `process` und `cwd` in `facts`. |
+| 7 | Ablehnung | Sie braucht keine Wartezeit. Nur eine Freigabe braucht 1,5 s Abstand zum Abruf ihres `nonce`. |
+| 8 | Unbekannte Felder | Der Daemon lehnt ein unbekanntes Feld mit `invalid_request` oder `rejected` ab. Die App tut das Gleiche. Ein neues Feld erhöht nach der ersten Ausgabe `v`. |
+| 9 | Abweichung und Mitteilung | `deviation` je Eintrag und `existing_grant` in `facts` gibt es. `push_token` steht in der Nachricht der Aufnahme. |
+
+Folgen für die App:
+
+- **Nachfragen und Freigabe:** Bei einem Abruf alle 2 s verliert ein `nonce` nach etwa 32 s seine Gültigkeit. Die App signiert deshalb nicht die erste Antwort. Sie nimmt die neueste Antwort, deren Abruf mindestens 1,5 s her ist. `view_hash` und `nonce` kommen aus derselben Antwort.
+- **Gleiche Anzeige:** Zwei Antworten zur selben `request_id` unterscheiden sich nur in `issued_at` und `nonce`. Weicht `facts` oder `claims` ab, baut die App die Karte neu und verlangt ein neues Halten.
+- **Ende ohne Entscheidung:** Nach `204` nennt die App keinen Grund. Ein eigener Aufruf für den Status fehlt. {{ ref("UC22") }} verlangt einen Grund; die Wahl ist offen ({{ ref("G83") }}).
+
+`deviation` hat die Werte `new_item`, `new_vault` oder fehlt.
+`existing_grant` hat `item_count`, `vaults` und `expires_at`. Der Grant kann ablaufen, während die Anfrage wartet. `expires_at` kann deshalb vor `issued_at` liegen.
 
 ## Unterschiede zum Prototyp
 
