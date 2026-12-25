@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -143,24 +144,33 @@ func TestOpenFileWithoutDevice(t *testing.T) {
 func TestVerifyDeviceColumn(t *testing.T) {
 	ctx := context.Background()
 	for name, tt := range map[string]struct {
+		seq uint64
 		set string
 		ok  bool
 	}{
-		"no change": {`device`, true},
-		"extra key": {`'{"note":"x",' || substr(device, 2)`, false},
-		"a space":   {`device || ' '`, false},
-		"empty":     {`''`, false},
-		"no JSON":   {`'x'`, false},
+		"no change": {3, `device`, true},
+		"extra key": {3, `'{"note":"x",' || substr(device, 2)`, false},
+		"a space":   {3, `device || ' '`, false},
+		"empty":     {3, `''`, false},
+		"no JSON":   {3, `'x'`, false},
+		// An entry with an empty device differs from an entry without one.
+		"empty device added":   {1, `'{}'`, false},
+		"empty device removed": {2, `''`, false},
+		"field added":          {2, `'{"notice_sent_at":5}'`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, path, _ := openTemp(t)
-			for _, ev := range []audit.Event{event(audit.EventRequest, "beispielprojekt", refDB()), deviceEvent(event(audit.EventDecision, "beispielprojekt", refDB()))} {
+			for _, ev := range []audit.Event{
+				event(audit.EventRequest, "beispielprojekt", refDB()),
+				{Type: audit.EventEnrolmentOpened, Device: &audit.Device{}},
+				deviceEvent(event(audit.EventDecision, "beispielprojekt", refDB())),
+			} {
 				if _, err := s.Append(ctx, ev); err != nil {
 					t.Fatal(err)
 				}
 			}
-			rawExec(t, path, `UPDATE entries SET device = `+tt.set+` WHERE seq = 2`)
-			if v, err := s.Verify(ctx); err != nil || v.OK != tt.ok || (!tt.ok && v.FirstBadSeq != 2) {
+			rawExec(t, path, fmt.Sprintf(`UPDATE entries SET device = %s WHERE seq = %d`, tt.set, tt.seq))
+			if v, err := s.Verify(ctx); err != nil || v.OK != tt.ok || (!tt.ok && v.FirstBadSeq != tt.seq) {
 				t.Errorf("Verify() = %+v, %v", v, err)
 			}
 		})
