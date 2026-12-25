@@ -618,6 +618,62 @@ func TestWorldSessionLog(t *testing.T) {
 	}
 }
 
+// T57 (step 5), D33, D91: the human removes a VM while its request waits for
+// the approval. The request ends, and the VM gets no value, also if the
+// approval comes at the same time.
+func TestRemoveVMEndsWaitingRequest(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	started := make(chan struct{})
+	broker.creds = func(ctx context.Context, _ session.Session, req *protocol.RequestCredentials) (*protocol.Credentials, *protocol.Error) {
+		close(started)
+		<-ctx.Done()
+		return credentialsFor(req), nil
+	}
+	r, _ := fileWorld(t, broker, w)
+	vm, err := client.DialAgent(testCtx(t), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = vm.Close() })
+	welcome, err := vm.Hello(testCtx(t), "beispiel", "coding-agent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		_, err := request(t, vm, "datenbank-dev")
+		result <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(testTimeout):
+		t.Fatal("the request did not reach the broker")
+	}
+
+	admin, err := client.DialAdmin(testCtx(t), r.srv.AdminSocket())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = admin.Close() })
+	changed, err := admin.VMChange(testCtx(t), &protocol.VMChange{Action: protocol.VMRemove, World: "welt-a", NodeID: "nBeispiel1CNTRL"})
+	if err != nil || changed.EndedSessions != 1 {
+		t.Fatalf("remove = %+v, %v; want 1 ended session", changed, err)
+	}
+	if n := broker.endedCount(session.ID(welcome.SessionID)); n != 1 {
+		t.Errorf("SessionEnded ran %d times before the answer to the human, want 1", n)
+	}
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Error("the removed VM got a value")
+		}
+	case <-time.After(testTimeout):
+		t.Error("the request of the removed VM still waits")
+	}
+}
+
 // nodeOf returns a waiting node of the test.
 func nodeOf(i int) PeerNode {
 	return PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm-neu", Tags: []string{"tag:agent"}}
