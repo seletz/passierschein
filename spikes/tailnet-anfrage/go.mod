@@ -2,7 +2,7 @@ module example.invalid/tailnetspike
 
 go 1.27.5
 
-require tailscale.com v1.106.7
+require tailscale.com v1.106.8
 
 require (
 	9fans.net/go v0.0.8-0.20250307142834-96bdba94b63f // indirect
