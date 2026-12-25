@@ -159,6 +159,19 @@ struct ApprovalViewModelTests {
         #expect(m.claimRows[0].value == "beispiel-koordinator")
     }
 
+    @Test("D90: the window shows the world and the VM as facts, and no process of the Mac")
+    func vmRows() throws {
+        guard case .request(let r) = try decodeMessage(Fixtures.json(Fixtures.vmRequestTree())) else {
+            Issue.record("not a request")
+            return
+        }
+        let (m, _) = model(r)
+        #expect(m.verifiedRows.map(\.label) == [UIText.factProject, UIText.factSession, UIText.factOrigin,
+                                                UIText.factWorld, UIText.factVM])
+        #expect(m.verifiedRows[3].value == "welt-a")
+        #expect(m.verifiedRows[4].value == "vm-beispiel (nBeispiel1CNTRL)")
+    }
+
     @Test("D25: the session name is never cut; the other claims are cut by the view")
     func sessionNameUnabridged() throws {
         let (m, _) = model(try Fixtures.sampleRequest("long-claims"))

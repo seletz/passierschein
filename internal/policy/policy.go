@@ -11,6 +11,7 @@ import (
 
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
 )
 
 // notAllowedMessage is the one text of each not_allowed answer. An agent
@@ -71,6 +72,24 @@ func CheckWay(cfg *config.Config, project string, refs []protocol.Reference, way
 	}
 	if way == config.DeliveryMCP && allowsAll(cfg, envs, config.DeliveryExec) {
 		return protocol.Errorf(protocol.CodeExecRequired, execRequiredMessage)
+	}
+	return protocol.Errorf(protocol.CodeNotAllowed, notAllowedMessage)
+}
+
+// CheckOrigin checks the references against the limit of the origin of the
+// session (D88). A local session has no limit here. A session from a VM
+// reaches only vaults of dev. The answer is not_allowed with the text of
+// [CheckWay].
+func CheckOrigin(cfg *config.Config, facts session.Facts, refs []protocol.Reference) *protocol.Error {
+	if facts.Origin == session.OriginLocal {
+		return nil
+	}
+	if cfg != nil && facts.Origin == session.OriginVM && facts.World != "" && len(refs) > 0 &&
+		!slices.ContainsFunc(refs, func(ref protocol.Reference) bool {
+			v, ok := cfg.Vault(ref.Vault)
+			return !ok || v.Environment != config.EnvDev
+		}) {
+		return nil
 	}
 	return protocol.Errorf(protocol.CodeNotAllowed, notAllowedMessage)
 }

@@ -1,8 +1,10 @@
 package tailnet_test
 
 import (
+	"errors"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -103,5 +105,71 @@ func TestNodeNotJoined(t *testing.T) {
 	}
 	if err := n.Close(); err != nil {
 		t.Errorf("Close() error = %v", err)
+	}
+}
+
+// D33, G55: a VM that vanishes sends no end of its connection. The node
+// finds this out, so that the session and its grants end.
+func TestNodeFindsVanishedPeer(t *testing.T) {
+	tailnet.SetKeepalive(t, time.Second, 200*time.Millisecond)
+	tn := tailnettest.Start(t, "")
+	n := joined(t, tn, 8438)
+	ln, err := n.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, n, protocol.WorldJoined)
+	vm := tn.Node(t, "vm-beispiel", "tag:agent")
+	tailnettest.Dial(t, vm, st.Address, 8438)
+	c, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if err := vm.Close(); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	_ = c.SetReadDeadline(start.Add(20 * time.Second))
+	_, err = c.Read(make([]byte, 1))
+	var timeout net.Error
+	if err == nil || errors.Is(err, os.ErrDeadlineExceeded) || (errors.As(err, &timeout) && time.Since(start) > 19*time.Second) {
+		t.Errorf("after %s the node still holds the connection of the vanished VM: %v", time.Since(start), err)
+	}
+}
+
+// D138: the daemon can end the connection of a vanished VM at once. The end
+// does not wait for the peer.
+func TestNodeEndsConnectionOfVanishedPeer(t *testing.T) {
+	tn := tailnettest.Start(t, "")
+	n := joined(t, tn, 8438)
+	ln, err := n.Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := waitState(t, n, protocol.WorldJoined)
+	vm := tn.Node(t, "vm-beispiel", "tag:agent")
+	tailnettest.Dial(t, vm, st.Address, 8438)
+	c, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := vm.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() {
+		_, err := c.Read(make([]byte, 1))
+		ended <- err
+	}()
+	time.Sleep(100 * time.Millisecond) // the read waits now
+	_ = c.Close()
+	select {
+	case err := <-ended:
+		if err == nil {
+			t.Error("the read got data")
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("the read still waits after the close")
 	}
 }

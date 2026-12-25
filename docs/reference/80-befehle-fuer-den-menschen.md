@@ -318,7 +318,10 @@ Der Daemon startet den Knoten nach dem Beitritt aus dem Zustand, ohne Schlüssel
 | `not_joined` | Die Welt hat noch keinen Zustand. |
 | `error` | Der Knoten arbeitet nicht. Die Zeile darunter nennt den Befund. |
 
-Der Knoten weist jede Verbindung mit `peer_rejected` ab, solange der Daemon die Identität einer VM nicht prüft.
+Der Daemon prüft jede Verbindung, bevor er eine Nachricht liest ({{ ref("D84") }}).
+Er nimmt nur einen Knoten an, der das Tag der VMs trägt und unter `worlds[].vms` dieser Welt steht.
+Jeder andere Knoten erhält `peer_rejected`. Den Grund nennt nur das Log des Daemons.
+Eine VM erreicht nur Vaults der Umgebung dev, auch wenn die Welt test oder prod nennt. Die Grenze je Welt ({{ ref("D88") }}) folgt.
 
 | Schlüssel | Standard | Regel |
 |---|---|---|

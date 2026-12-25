@@ -34,7 +34,10 @@ Wähle denselben Namen, den du in deinem Agent-Werkzeug siehst, zum Beispiel `be
 Ohne beide Quellen hat die Sitzung keinen Namen.
 Der Daemon prüft den Namen gegen die Regeln der Konfiguration.
 Ein ungültiger Name endet mit dem Code `invalid_request`.
-Zwei verbundene Sitzungen mit demselben Namen enden mit `session_name_conflict`.
+Zwei verbundene lokale Sitzungen mit demselben Namen enden mit `session_name_conflict`.
+Jede VM zählt für sich ({{ ref("D132") }}).
+In einer VM ersetzt eine neue Sitzung die alte mit demselben Namen ({{ ref("D138") }}).
+Gib deshalb jedem Agent in einer VM einen eigenen Namen.
 
 ## Anmelden in Claude Code
 

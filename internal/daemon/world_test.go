@@ -1,15 +1,24 @@
 package daemon
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"net"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/seletz/passierschein/internal/client"
+	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
+	"github.com/seletz/passierschein/internal/session"
 )
 
 // fakeWorld is the node of a world with a listener of the test.
@@ -18,7 +27,11 @@ type fakeWorld struct {
 	ln     net.Listener
 	err    error
 	closed chan struct{}
+	node   PeerNode
+	whois  error
 }
+
+func (w *fakeWorld) WhoIs(context.Context, string) (PeerNode, error) { return w.node, w.whois }
 
 func (w *fakeWorld) World() string { return w.name }
 
@@ -45,27 +58,148 @@ func newFakeWorld(t *testing.T, name string) (*fakeWorld, string) {
 	return &fakeWorld{name: name, ln: ln, closed: make(chan struct{})}, path
 }
 
-// D84, D85: the daemon closes a connection from a world with peer_rejected
-// before it reads a message, as long as it cannot identify the peer. No
-// handler is called.
+// worldConfig is a configuration with two worlds. Only welt-a has an
+// admitted VM.
+func worldConfig(t *testing.T) *config.Config {
+	cfg := testConfig(t, nil)
+	vm := config.VM{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Project: "beispielprojekt"}
+	cfg.Worlds = []config.World{
+		{Name: "welt-a", Port: 8438, VMTag: "tag:agent", Environments: []config.Environment{config.EnvDev}, Projects: []string{"beispielprojekt"}, VMs: []config.VM{vm}},
+		{Name: "welt-b", Port: 8438, VMTag: "tag:agent", Environments: []config.Environment{config.EnvDev}},
+	}
+	return cfg
+}
+
+// T54 (steps 1 to 4), T55 (step 2): the daemon rejects each node that is
+// not an admitted VM of the world before it reads a message. No handler is
+// called. The answer does not say which node IDs are admitted.
 func TestWorldRejectsPeer(t *testing.T) {
+	vm := PeerNode{NodeID: "nBeispiel1CNTRL", Name: "vm-beispiel", Tags: []string{"tag:agent"}}
+	with := func(f func(*PeerNode)) PeerNode { n := vm; f(&n); return n }
+	for _, tt := range []struct {
+		name, world string
+		node        PeerNode
+		whois       error
+		reason      string
+	}{
+		{name: "WhoIs fails", world: "welt-a", node: vm, whois: errors.New("no match"), reason: "unknown"},
+		{name: "no node ID", world: "welt-a", node: with(func(n *PeerNode) { n.NodeID = "" }), reason: "unknown"},
+		{name: "no tag", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = nil }), reason: "no tag"},
+		{name: "node of the assistant", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:pa"} }), reason: "tag"},
+		{name: "assistant with the tag of a VM", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:agent", "tag:pa"} }), reason: "tag"},
+		{name: "node of a daemon with the tag of a VM", world: "welt-a", node: with(func(n *PeerNode) { n.Tags = []string{"tag:agent", "tag:a38-host"} }), reason: "tag"},
+		{name: "shared node", world: "welt-a", node: with(func(n *PeerNode) { n.Shared = true }), reason: "shared"},
+		{name: "not admitted", world: "welt-a", node: with(func(n *PeerNode) { n.NodeID = "nBeispiel2CNTRL" }), reason: "not admitted"},
+		{name: "admitted in another world", world: "welt-b", node: vm, reason: "not admitted"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, path := newFakeWorld(t, tt.world)
+			w.node, w.whois = tt.node, tt.whois
+			broker := newFakeBroker()
+			var buf bytes.Buffer
+			r := startServer(t, worldConfig(t), broker, func(s *Server) {
+				s.worlds = []World{w}
+				s.log = slog.New(slog.NewTextHandler(&buf, nil))
+			})
+			c, err := client.DialAgent(testCtx(t), path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = c.Close() })
+			_, err = c.Hello(testCtx(t), "beispiel", "coding-agent")
+			wantCode(t, err, protocol.CodePeerRejected)
+			if strings.Contains(err.Error(), "nBeispiel") {
+				t.Errorf("the answer names a node ID: %v", err)
+			}
+			select {
+			case <-c.Done():
+			case <-time.After(testTimeout):
+				t.Error("the daemon did not close the connection")
+			}
+			if n := broker.callCount(); n != 0 {
+				t.Errorf("the handler was called %d times", n)
+			}
+			r.stop(t)
+			if log := buf.String(); !strings.Contains(log, tt.reason) || !strings.Contains(log, "world="+tt.world) {
+				t.Errorf("the log does not hold the reason %q and the world", tt.reason)
+			}
+		})
+	}
+}
+
+// T54 (step 5), T55 (step 4), D83, D92: the facts of a session come from
+// the world, WhoIs and the configuration. A text of the agent changes none.
+func TestWorldSessionFacts(t *testing.T) {
 	w, path := newFakeWorld(t, "welt-a")
+	// The name of the node is a statement of the node, not a fact.
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Name: "anderer-name", Tags: []string{"tag:agent"}}
 	broker := newFakeBroker()
-	startServer(t, testConfig(t, nil), broker, func(s *Server) { s.worlds = []World{w} })
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
 	c, err := client.DialAgent(testCtx(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = c.Close() })
-	_, err = c.Hello(testCtx(t), "beispiel", "coding-agent")
-	wantCode(t, err, protocol.CodePeerRejected)
-	select {
-	case <-c.Done():
-	case <-time.After(testTimeout):
-		t.Error("the daemon did not close the connection")
+	welcome, err := c.Hello(testCtx(t), "welt-b", "welt-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if welcome.Project != "beispielprojekt" {
+		t.Errorf("project = %q", welcome.Project)
+	}
+	if _, err := c.GrantStatus(testCtx(t)); err != nil {
+		t.Fatal(err)
+	}
+	got := broker.lastSession().Facts
+	want := session.Facts{SessionID: session.ID(welcome.SessionID), Origin: session.OriginVM, Project: "beispielprojekt",
+		World: "welt-a", NodeID: "nBeispiel1CNTRL", VMName: "vm-beispiel", Tags: []string{"tag:agent"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("facts = %+v\nwant    %+v", got, want)
+	}
+}
+
+// T56 (step 1): no admin command works over the node of a world.
+func TestWorldRejectsAdmin(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
+	for _, m := range []protocol.Message{
+		&protocol.GrantsList{ID: "a1"}, &protocol.GrantRevoke{ID: "a2", GrantID: "g1"}, &protocol.Status{ID: "a3"}, &protocol.FaultClear{ID: "a4"},
+	} {
+		for _, hello := range []bool{false, true} {
+			nc, err := net.Dial("unix", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = nc.SetDeadline(time.Now().Add(testTimeout))
+			r := bufio.NewReader(nc)
+			if hello {
+				writeMessage(t, nc, &protocol.Hello{Agent: "coding-agent"})
+				if line, err := r.ReadString('\n'); err != nil || !strings.Contains(line, "welcome") {
+					t.Fatalf("hello: %q, %v", line, err)
+				}
+			}
+			writeMessage(t, nc, m)
+			if line, err := r.ReadString('\n'); err != nil || !strings.Contains(line, string(protocol.CodeInvalidRequest)) {
+				t.Errorf("%s (after hello: %v) = %q, %v; want invalid_request", m.MessageType(), hello, line, err)
+			}
+			_ = nc.Close()
+		}
 	}
 	if n := broker.callCount(); n != 0 {
-		t.Errorf("the handler was called %d times", n)
+		t.Errorf("a handler was called %d times", n)
+	}
+}
+
+func writeMessage(t *testing.T, c net.Conn, m protocol.Message) {
+	t.Helper()
+	line, err := protocol.Encode(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write(append(line, '\n')); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -94,6 +228,252 @@ func TestWorldStatusAndStop(t *testing.T) {
 		case <-w.closed:
 		default:
 			t.Errorf("the stop did not close the node of %s", w.name)
+		}
+	}
+}
+
+// D84: the daemon does not keep a connection of a VM without hello.
+func TestWorldHelloTimeout(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) {
+		s.worlds = []World{w}
+		s.helloTimeout = 200 * time.Millisecond
+	})
+	dial := func() net.Conn {
+		t.Helper()
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		_ = c.SetDeadline(time.Now().Add(testTimeout))
+		return c
+	}
+	// Single bytes do not extend the time.
+	for _, text := range []string{"", "{"} {
+		c := dial()
+		if _, err := c.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.ReadAll(c); err != nil {
+			t.Errorf("after %q the daemon keeps the connection without hello: %v", text, err)
+		}
+	}
+	// A session has no such limit.
+	c := client.NewAgent(dial())
+	t.Cleanup(func() { _ = c.Close() })
+	if _, err := c.Hello(testCtx(t), "beispiel", "coding-agent"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if _, err := c.GrantStatus(testCtx(t)); err != nil {
+		t.Errorf("the session ended after the time for hello: %v", err)
+	}
+}
+
+// G60: a rejected node that connects again and again does not fill the log.
+func TestWorldRejectedLog(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel9CNTRL", Tags: []string{"tag:agent"}}
+	var buf bytes.Buffer
+	r := startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) {
+		s.worlds = []World{w}
+		s.log = slog.New(slog.NewTextHandler(&buf, nil))
+	})
+	for range 20 {
+		c, err := net.Dial("unix", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.ReadAll(c)
+		_ = c.Close()
+	}
+	r.stop(t)
+	if n := strings.Count(buf.String(), "connection of a world rejected"); n != 1 {
+		t.Errorf("20 attempts of one node wrote %d log lines, want 1", n)
+	}
+}
+
+func TestLogLimit(t *testing.T) {
+	l := newLogLimit(1)
+	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	key := logKey{"welt-a", "nBeispiel1CNTRL", "no tag"}
+	for i, tt := range []struct {
+		key     logKey
+		after   time.Duration
+		write   bool
+		skipped int
+	}{
+		{key, 0, true, 0},
+		{key, time.Second, false, 0},
+		{key, 59 * time.Second, false, 0},
+		{logKey{"welt-b", "nBeispiel1CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{logKey{"welt-a", "nBeispiel2CNTRL", "no tag"}, 59 * time.Second, true, 0},
+		{logKey{"welt-a", "nBeispiel1CNTRL", "shared"}, 59 * time.Second, true, 0},
+		{key, time.Minute, true, 2},
+		{key, time.Minute + time.Second, false, 0},
+	} {
+		if write, skipped := l.note(tt.key, now.Add(tt.after)); write != tt.write || skipped != tt.skipped {
+			t.Errorf("step %d: note() = %v, %d, want %v, %d", i, write, skipped, tt.write, tt.skipped)
+		}
+	}
+
+	// Many nodes at the same time share one line, and the memory has a limit.
+	l = newLogLimit(1)
+	lines := 0
+	for i := range 3 * maxLogKeys {
+		if write, _ := l.note(logKey{"welt-a", fmt.Sprintf("nBeispiel%dCNTRL", i), "no tag"}, now); write {
+			lines++
+		}
+	}
+	if lines != maxLogKeys+1 || len(l.entries) > maxLogKeys+1 {
+		t.Errorf("%d lines and %d entries, want %d", lines, len(l.entries), maxLogKeys+1)
+	}
+	if write, _ := l.note(logKey{"welt-a", "nNeuCNTRL", "no tag"}, now.Add(time.Hour)); !write || len(l.entries) != 1 {
+		t.Errorf("old entries stay: %d", len(l.entries))
+	}
+
+	// With more lines in each interval, the next interval gives the count.
+	l = newLogLimit(3)
+	for i, want := range []bool{true, true, true, false, false} {
+		if write, skipped := l.note(key, now); write != want || skipped != 0 {
+			t.Errorf("line %d: note() = %v, %d, want %v, 0", i, write, skipped, want)
+		}
+	}
+	if write, skipped := l.note(key, now.Add(time.Minute)); !write || skipped != 2 {
+		t.Errorf("next interval: note() = %v, %d, want true, 2", write, skipped)
+	}
+}
+
+// D25, D132: a session name conflicts only with a session of the same origin. A
+// VM cannot stop a local session or another VM with a guessed name.
+func TestWorldSessionNameOfOtherOrigin(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	r := startServer(t, worldConfig(t), newFakeBroker(), func(s *Server) { s.worlds = []World{w} })
+	local, _ := r.agent(t, "beispiel-koordinator")
+	vm := func() *client.Conn {
+		t.Helper()
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		if _, err := c.Hello(testCtx(t), "beispiel-koordinator", "coding-agent"); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	first := vm()
+	for name, c := range map[string]*client.Conn{"local session": local, "VM": first} {
+		if _, err := request(t, c, "datenbank-dev"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// A new session of the VM does not touch the local one.
+	_ = vm()
+	if _, err := request(t, local, "datenbank-dev"); err != nil {
+		t.Errorf("local session: %v", err)
+	}
+}
+
+// D138: a VM that returns with the name of its old session replaces it. The
+// old session ends with its grants before the new one starts, and an open
+// request of it gives nothing.
+func TestWorldSessionReplacesOwnOldSession(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	open := make(chan struct{}, 1)
+	broker.creds = func(ctx context.Context, s session.Session, req *protocol.RequestCredentials) (*protocol.Credentials, *protocol.Error) {
+		if req.References[0].Item == "wartet" {
+			open <- struct{}{}
+			<-ctx.Done()
+		}
+		return credentialsFor(req), nil
+	}
+	startServer(t, worldConfig(t), broker, func(s *Server) { s.worlds = []World{w} })
+	vm := func(name string) (*client.Conn, session.ID) {
+		t.Helper()
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		welcome, err := c.Hello(testCtx(t), name, "coding-agent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c, session.ID(welcome.SessionID)
+	}
+	unnamed, _ := vm("")
+	other, _ := vm("beispiel-pruefer")
+	old, oldID := vm("beispiel-koordinator")
+	result := make(chan error, 1)
+	go func() {
+		_, err := request(t, old, "wartet")
+		result <- err
+	}()
+	<-open
+
+	next, nextID := vm("beispiel-koordinator")
+	if n := broker.endedCount(oldID); n != 1 {
+		t.Errorf("SessionEnded ran %d times for the old session before the new one started, want 1", n)
+	}
+	if err := <-result; err == nil {
+		t.Error("the open request of the old session got a value")
+	}
+	select {
+	case <-old.Done():
+	case <-time.After(testTimeout):
+		t.Error("the old connection stays")
+	}
+	_, _ = vm("")
+	for name, c := range map[string]*client.Conn{"new session": next, "session without a name": unnamed, "session with another name": other} {
+		if _, err := request(t, c, "datenbank-dev"); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if n := broker.endedCount(nextID); n != 0 {
+		t.Error("the new session ended")
+	}
+}
+
+// G60: an admitted VM that connects again and again does not fill the log.
+// Each session still ends in the broker, which writes the audit entries.
+func TestWorldSessionLog(t *testing.T) {
+	w, path := newFakeWorld(t, "welt-a")
+	w.node = PeerNode{NodeID: "nBeispiel1CNTRL", Tags: []string{"tag:agent"}}
+	broker := newFakeBroker()
+	var buf bytes.Buffer
+	r := startServer(t, worldConfig(t), broker, func(s *Server) {
+		s.worlds = []World{w}
+		s.log = slog.New(slog.NewTextHandler(&buf, nil))
+	})
+	const sessions = sessionLogLines + 15
+	for range sessions {
+		c, err := client.DialAgent(testCtx(t), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		welcome, err := c.Hello(testCtx(t), "", "coding-agent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = c.Close()
+		broker.waitEnded(t, session.ID(welcome.SessionID))
+	}
+	// The local sessions have no limit.
+	for range sessions {
+		c, welcome := r.agent(t, "")
+		_ = c.Close()
+		broker.waitEnded(t, session.ID(welcome.SessionID))
+	}
+	r.stop(t)
+	for _, text := range []string{"session started", "session ended"} {
+		if n := strings.Count(buf.String(), text); n != sessionLogLines+sessions {
+			t.Errorf("%d lines %q, want %d of the VM and %d local ones", n, text, sessionLogLines, sessions)
 		}
 	}
 }

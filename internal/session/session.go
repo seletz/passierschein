@@ -22,7 +22,7 @@ type Origin string
 const (
 	// OriginLocal is a process on the Mac of the daemon.
 	OriginLocal Origin = "local"
-	// OriginVM is a process in a VM. No stage before stage 5 uses it.
+	// OriginVM is a process in an admitted VM of a world (D81).
 	OriginVM Origin = "vm"
 )
 
@@ -48,6 +48,19 @@ type Facts struct {
 	// Cwd is the working directory of the peer, absolute and with symbolic
 	// links resolved.
 	Cwd string `json:"cwd,omitempty"`
+	// World is the name of the world whose node accepted the connection
+	// (D83). World, NodeID, VMName and Tags are set only for OriginVM. The
+	// peer fields, Process and Cwd are then empty: the daemon does not
+	// verify them in a VM (D92).
+	World string `json:"world,omitempty"`
+	// NodeID is the stable ID of the node of the VM from WhoIs. It is valid
+	// only together with World.
+	NodeID string `json:"node_id,omitempty"`
+	// VMName is the name that the human gave to the VM in the
+	// configuration. It is never the name that the node gives itself.
+	VMName string `json:"vm_name,omitempty"`
+	// Tags lists the tags of the node from WhoIs.
+	Tags []string `json:"tags,omitempty"`
 }
 
 // Claims holds what the agent said about itself. Each field is unverified
