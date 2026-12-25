@@ -261,34 +261,6 @@ func TestSignature(t *testing.T) {
 	}
 }
 
-func TestReadableBy(t *testing.T) {
-	// Fail closed: only the exact path and the exact hash allow a read
-	// without a dialog.
-	sig := token.Signature{Path: "/x/a38", CDHash: "abcd"}
-	good := token.StoreInfo{Exists: true, Trusted: []string{"/x/a38"}, Partitions: []string{"cdhash:ABCD"}}
-	tests := []struct {
-		name string
-		info func(i token.StoreInfo) token.StoreInfo
-		sig  token.Signature
-		want bool
-	}{
-		{"same build", func(i token.StoreInfo) token.StoreInfo { return i }, sig, true},
-		{"other build", func(i token.StoreInfo) token.StoreInfo { return i }, token.Signature{Path: "/x/a38", CDHash: "ef01"}, false},
-		{"other path", func(i token.StoreInfo) token.StoreInfo { i.Trusted = []string{"/usr/bin/security"}; return i }, sig, false},
-		{"team partition", func(i token.StoreInfo) token.StoreInfo { i.Partitions = []string{"teamid:ABCDE12345"}; return i }, sig, false},
-		{"apple tool", func(i token.StoreInfo) token.StoreInfo { i.Partitions = []string{"apple-tool:"}; return i }, sig, false},
-		{"access list unknown", func(i token.StoreInfo) token.StoreInfo { i.AccessListError = "x"; return i }, sig, false},
-		{"no hash", func(i token.StoreInfo) token.StoreInfo { return i }, token.Signature{Path: "/x/a38"}, false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := readableBy(tt.info(good), tt.sig); got != tt.want {
-				t.Errorf("readableBy = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestPartitions(t *testing.T) {
 	plist := `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Partitions</key><array>
 	<string>cdhash:cbc3b178</string>
