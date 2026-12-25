@@ -3,6 +3,7 @@ package token
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -64,13 +65,46 @@ type StoreInfo struct {
 	// example "cdhash:…" or "teamid:…".
 	Partitions []string `json:"partitions,omitempty"`
 	// ReadableWithoutDialog is true only if the access list shows that
-	// the running program reads the token without a dialog: the item trusts
-	// the path of this program and its partition list names the hash of
-	// exactly this build.
+	// the running program reads the token without a dialog; see
+	// [StoreInfo.ReadableBy].
 	ReadableWithoutDialog bool `json:"readable_without_dialog"`
 	// AccessListError says why the access list cannot be read; empty if
 	// it was read.
 	AccessListError string `json:"access_list_error,omitempty"`
+}
+
+// ReadableBy reports whether the program with the signature sig is sure to
+// read the item without a dialog: the access list trusts the path of the
+// program and the partition list names the program. macOS names a program
+// with a Developer ID by its team ("teamid:…", each build of the team), and
+// a program without certificate by the hash of exactly this build
+// ("cdhash:…"). Fail closed: any doubt gives false.
+func (i StoreInfo) ReadableBy(sig Signature) bool {
+	if sig.Path == "" || i.AccessListError != "" || !slices.Contains(i.Trusted, sig.Path) {
+		return false
+	}
+	if sig.Stable() && sig.TeamID != "" && slices.Contains(i.Partitions, "teamid:"+sig.TeamID) {
+		return true
+	}
+	return sig.CDHash != "" && slices.ContainsFunc(i.Partitions, func(p string) bool {
+		return strings.EqualFold(p, "cdhash:"+sig.CDHash)
+	})
+}
+
+// DialogExpected reports whether macOS shows a dialog when the program
+// with the signature sig reads the item, because another build stored it.
+// It is false if there is no item, if the access list is unknown, and if
+// the item trusts another program: that is a finding of its own.
+func (i StoreInfo) DialogExpected(sig Signature) bool {
+	if !i.Exists || i.AccessListError != "" {
+		return false
+	}
+	for _, p := range i.Trusted {
+		if p != sig.Path {
+			return false
+		}
+	}
+	return !i.ReadableBy(sig)
 }
 
 // AnyProgram in [StoreInfo.Trusted] means: each program can read the token.
