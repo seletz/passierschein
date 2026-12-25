@@ -99,6 +99,40 @@ func TestEditVMs(t *testing.T) {
 	}
 }
 
+// T57 (steps 3 and 5), D91: a name that looks like other YAML stays the same
+// text, and a38 can edit it again.
+func TestEditVMsKeepsName(t *testing.T) {
+	for _, name := range []string{strings.Repeat("vm beispiel ", 15) + "x", "yes", "0x1F", "1e5", "a: b", "a #b", "- x", "*a", "ä ö", "'q'", `"q"`} {
+		t.Run(name, func(t *testing.T) {
+			vm := VM{NodeID: "12345", Name: name, Project: "beispielprojekt"}
+			check := func(step string, e Edit, err error, want VM) []byte {
+				t.Helper()
+				if err != nil {
+					t.Fatalf("%s: %v", step, err)
+				}
+				cfg, err := Parse(e.Data)
+				if err != nil {
+					t.Fatalf("%s: %v", step, err)
+				}
+				if w, _ := cfg.World("welt-a"); len(w.VMs) != 1 || w.VMs[0] != want {
+					t.Fatalf("%s: VMs = %+v, want %+v", step, w.VMs, want)
+				}
+				if w, _ := cfg.World("welt-b"); len(w.VMs) != 1 || w.VMs[0].Name != "vm-beispiel" {
+					t.Fatalf("%s: the VMs of the other world changed: %+v", step, w.VMs)
+				}
+				return e.Data
+			}
+			e, err := AddVM([]byte(worldsFile), "welt-a", vm)
+			data := check("add", e, err, vm)
+			other := VM{NodeID: vm.NodeID, Name: "vm-neu", Project: vm.Project}
+			e, err = UpdateVM(data, "welt-a", other)
+			data = check("rename", e, err, other)
+			e, err = UpdateVM(data, "welt-a", vm)
+			check("rename back", e, err, vm)
+		})
+	}
+}
+
 // T57, D92: a change that breaks a rule writes nothing.
 func TestEditVMsRejects(t *testing.T) {
 	vm := func(id, name, project string) VM { return VM{NodeID: id, Name: name, Project: project} }
