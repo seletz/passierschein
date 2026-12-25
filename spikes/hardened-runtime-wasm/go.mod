@@ -3,7 +3,7 @@ module example.invalid/hrspike
 go 1.27.4
 
 require (
-	github.com/1password/onepassword-sdk-go v0.4.1
+	github.com/1password/onepassword-sdk-go v0.5.0
 	github.com/tetratelabs/wazero v1.12.0
 )
 
