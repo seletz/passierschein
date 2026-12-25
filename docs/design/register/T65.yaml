@@ -1,0 +1,9 @@
+id: T65
+zustand: eingeloest
+titel: Endet eine Sitzung, schreibt der Daemon je wartender Auslieferung ein Ereignis Ausführung ohne Ergebnis und ein Eintrag nennt die Zahl der unterdrückten Fehler
+bezug: '#158'
+schluessel: '#158/sitzungsende'
+lauf: '2.2'
+branch: feat/158-grenzen-exec-result
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

@@ -203,3 +203,32 @@ func TestAuditListHidesValueInCommand(t *testing.T) {
 		t.Errorf("the grant does not show the program and the notice:\n%s", out)
 	}
 }
+
+func TestAuditListNoResult(t *testing.T) {
+	// T65 (D97): a38 audit list shows the execution of a delivery whose
+	// session ended before the result as "no result".
+	path := filepath.Join(t.TempDir(), "audit.db")
+	s, err := sqlite.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	ref := protocol.Reference{Vault: "beispiel.app.k8s-test", Item: "datenbank-test", Field: "password"}
+	cmd := &audit.Command{Way: audit.WayExec, Program: "/usr/bin/true", Cwd: "/tmp/beispielprojekt", TimeoutSeconds: 120, Binding: "program"}
+	facts := session.Facts{SessionID: "s-1", Origin: session.OriginLocal, Project: "beispielprojekt"}
+	ev := audit.Event{Type: audit.EventExecution, Verified: facts, References: []protocol.Reference{ref}, Command: cmd,
+		Result: audit.Result{GrantID: "g-1", Detail: audit.DetailNoResult}}
+	if _, err := s.Append(context.Background(), ev); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runCLI("audit", "list", "--file", path)
+	if code != 0 {
+		t.Fatalf("code = %d (stderr %q)", code, errOut)
+	}
+	if !strings.Contains(out, "no result") || !strings.Contains(out, "execution") {
+		t.Errorf("list lacks the outcome:\n%s", out)
+	}
+	if code, _, errOut := runCLI("audit", "verify", "--file", path); code != 0 {
+		t.Errorf("verify code = %d (stderr %q)", code, errOut)
+	}
+}

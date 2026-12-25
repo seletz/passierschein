@@ -148,6 +148,9 @@ type Broker struct {
 	// execs holds the deliveries of the exec way that wait for their
 	// exec_result, for each session (G39).
 	execs map[session.ID][]*execRecord
+	// orphans counts the exec_result without a delivery of each session
+	// (D96).
+	orphans map[session.ID]int
 
 	// realPath resolves the symbolic links of a working directory (D64).
 	// Tests replace it.
@@ -201,6 +204,7 @@ func New(cfg *config.Config, be backend.Backend, ui approval.UI, store audit.Sto
 		ended:        map[session.ID]time.Time{},
 		notified:     map[string]bool{},
 		execs:        map[session.ID][]*execRecord{},
+		orphans:      map[session.ID]int{},
 		realPath:     filepath.EvalSymlinks,
 	}
 	for _, o := range opts {

@@ -426,6 +426,8 @@ Die Definitionen der Kennzahlen stehen in der Anleitung [Freigaben auswerten](..
 Ein Eintrag des exec-Wegs trägt das Kommando: Weg `exec`, Programm, Argumente (höchstens 4 KiB, mit Kürzungsvermerk), Arbeitsverzeichnis und Namen der Variablen ({{ ref("D65") }}).
 Ein Eintrag ohne Kommando gehört zum Weg `mcp` ({{ ref("D77") }}).
 Das Ereignis `execution` nennt Exit-Code, Dauer, Zeitüberschreitung und Zahl der Maskierungen. Diese Angaben stammen von `a38 mcp` und sind nicht geprüft.
+Endet eine Sitzung, bevor `exec_result` kommt, schreibt der Daemon für die Auslieferung ein Ereignis `execution` ohne Ergebnis. Es nennt das Kommando und den Grant und trägt den Vermerk `no_result`. `a38 audit list` zeigt den Ausgang `no result` ({{ ref("D97") }}).
+Je Sitzung schreibt der Daemon höchstens 10 Fehler für ein `exec_result` ohne Auslieferung. Das 11. schreibt einen Eintrag `error` mit dem Vermerk `exec_result_limit_reached`. Danach schreibt der Daemon nichts mehr dafür. Beim Ende der Sitzung schreibt er einen Eintrag `error` mit dem Vermerk `exec_result_suppressed: N`; `N` ist die Zahl der Ergebnisse nach der Grenze ({{ ref("D96") }}).
 
 Die Auswertung zeigt diese Felder ({{ ref("D65") }}).
 Nach einer Ablehnung „Wert im Kommando“ verbirgt sie die Argumente der Einträge dieses Aufrufs ({{ ref("G51") }}).
