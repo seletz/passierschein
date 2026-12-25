@@ -327,7 +327,7 @@ Der Daemon prüft jede Verbindung, bevor er eine Nachricht liest ({{ ref("D84") 
 Er nimmt nur einen Knoten an, der das Tag der VMs trägt und unter `worlds[].vms` dieser Welt steht.
 Der Daemon schreibt eine Aufnahme selbst in die Konfiguration und wendet sie ohne Neustart an ({{ ref("D91") }}).
 Hat sich die Datei seit dem Start geändert, schreibt er nicht. Starte ihn dann neu.
-Je Welt warten höchstens 16 VMs. Ein Neustart verwirft die wartenden VMs.
+Je Welt warten höchstens 16 VMs. Ein Neustart vergisst die wartenden und die abgelehnten VMs.
 Jeder andere Knoten erhält `peer_rejected`. Den Grund nennt nur das Log des Daemons.
 Eine VM erreicht nur Vaults der Umgebung dev, auch wenn die Welt test oder prod nennt. Die Grenze je Welt ({{ ref("D88") }}) folgt.
 
@@ -453,6 +453,9 @@ Mit `--json` gibt der Befehl ein Objekt mit `ok` und der Liste `results` aus.
 Jedes Ergebnis hat `check`, `ok`, `detail` oder `finding`, `cause` und `next_step`.
 Eine Zeile `NOTE` hat zusätzlich `note: true`.
 
+Nennt die Konfiguration eine Welt, gibt es je Welt eine Zeile `world <name>` mit dem Zustand des Knotens, der Zahl der VMs und den Umgebungen.
+Eine wartende VM ist ein Hinweis (`NOTE`). Eine Welt ohne Beitritt oder mit einem Fehler ist ein Befund mit dem nächsten Schritt.
+
 ## a38 audit
 
 | Aufruf | Wirkung |
@@ -534,13 +537,35 @@ Unter Linux endet er mit 1 und nennt `a38 audit list` und `a38 audit stats`.
 | `--refresh <dauer>` | liest das Audit-Log nach der Dauer erneut, zum Beispiel `30s`. Standard `0`: nur mit der Taste `r`. Der kleinste Wert ist `1s`. |
 
 Die Ansicht öffnet die Audit-Datei nur lesend und schließt sie nach jedem Lesen.
-Sie schreibt nie und spricht mit keinem Socket des Daemons.
-Der Daemon muss nicht laufen.
+In das Audit-Log schreibt sie nie.
+Für das Audit-Log muss der Daemon nicht laufen. Den Stand der Konten und der Welten erfragt die Ansicht über den Admin-Socket.
 Ohne Terminal endet der Befehl mit 1.
 Eine fehlende oder unlesbare Datei endet vor dem Start der Ansicht mit 1.
 Ein falscher Schalter endet mit 2.
 `NO_COLOR` schaltet die Farben ab; Fettdruck, Klammern und Marken bleiben.
 Die Tasten stehen in der Anleitung [Freigaben auswerten](../how-to/29-freigaben-auswerten.md#tasten).
+
+### Reiter worlds
+
+Nennt die Konfiguration eine Welt, hat die Ansicht den Reiter `worlds` ({{ ref("F29") }}).
+Oben stehen die Welten mit Zustand, Adresse und Umgebungen. Unten stehen die VMs der gewählten Welt.
+Der Reiter nennt die Zahl der wartenden VMs, auch wenn ein anderer Reiter offen ist.
+
+| Taste | Wirkung |
+|---|---|
+| `4` | öffnet den Reiter |
+| `←` `→` | wechselt die Welt |
+| `↑` `↓` | wechselt die VM |
+| `enter` | öffnet die Aufnahme einer wartenden oder abgelehnten VM oder das Formular einer aufgenommenen VM |
+| `↑` `↓` im Dialog | wählt das Projekt |
+| `ctrl+s` im Dialog | bestätigt. Die Taste ist gesperrt, bis Name und Projekt feststehen. |
+| `ctrl+d` in der Aufnahme | öffnet das Verwerfen einer wartenden VM. `ctrl+s` bestätigt es ({{ ref("D139") }}). |
+| `ctrl+d` im Formular | öffnet das Entfernen. Der Mensch tippt dazu den Namen der VM. |
+| `esc` im Dialog | schließt ohne Änderung |
+
+Die Eingabetaste bestätigt im Dialog nie.
+Der Dialog trennt die geprüften Fakten vom Namen, den der Knoten selbst angibt.
+Die Ansicht schreibt die Konfiguration nicht selbst. Der Daemon schreibt die Änderung ({{ ref("D91") }}). Lehnt er sie ab, bleibt der Dialog mit der Meldung offen.
 
 ## a38 selftest
 

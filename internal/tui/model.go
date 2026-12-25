@@ -3,10 +3,11 @@
 // of the entries with filters and a detail pane, and the sessions with
 // their grants.
 //
-// The view only reads. It gets the entries, the check of the hash chain
-// and the state of the 1Password accounts (D78) from a [Source]. It never
-// writes into the audit log and never talks to a socket of the daemon
-// itself; the caller gives the status of the daemon through the source.
+// The view only reads the audit log. It gets the entries, the check of the
+// hash chain, the state of the 1Password accounts (D78) and the worlds
+// (F29) from a [Source]. It never talks to a socket of the daemon itself.
+// The view "worlds" gives a change of a VM to the source after the human
+// confirmed it; the daemon writes the change into the configuration (D91).
 //
 // Each string from the audit log is untrusted: the session name and the
 // claims come from the agent. The view cleans each string with
@@ -43,6 +44,12 @@ type Source struct {
 	// binding of each environment from the configuration file (D66). The
 	// zero value means: the view shows no line for the environments.
 	Environments Environments
+	// Worlds returns the worlds with their VMs from the daemon (F29). nil
+	// means: the configuration has no world, and the view has no tab.
+	Worlds func(ctx context.Context) ([]World, error)
+	// ChangeVM gives a confirmed change of a VM to the daemon. It returns
+	// the number of the sessions that the change ended.
+	ChangeVM func(ctx context.Context, c VMChange) (ended int, err error)
 }
 
 // Environments is the content of the line ENV of the overview. The values
@@ -99,16 +106,26 @@ type Options struct {
 	Refresh time.Duration
 }
 
-// view is one of the three main views.
+// view is one of the main views.
 type view int
 
 const (
 	viewOverview view = iota
 	viewEvents
 	viewSessions
+	viewWorlds
 )
 
-var viewNames = []string{"overview", "events", "sessions"}
+var viewNames = []string{"overview", "events", "sessions", "worlds"}
+
+// views returns the names of the views. The view "worlds" is only there if
+// the configuration has a world.
+func (m *Model) views() []string {
+	if m.opts.Source.Worlds == nil {
+		return viewNames[:viewWorlds]
+	}
+	return viewNames
+}
 
 // overlay is a pane in place of the main view.
 type overlay int
@@ -276,6 +293,13 @@ type Model struct {
 	accStates []AccountState
 	accErr    error
 
+	worldsLoaded bool
+	worldList    []World
+	worldsErr    error
+	worldCursor  int
+	vmCursor     int
+	form         *vmForm // open dialog of a VM, or nil
+
 	view    view
 	overlay overlay
 	help    bool
@@ -324,7 +348,7 @@ func New(o Options) *Model {
 // and asks the terminal for its background colour. The view uses the dark
 // theme until the answer comes.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.load(), m.check(), m.accounts(), m.tick(), tea.RequestBackgroundColor)
+	return tea.Batch(m.load(), m.check(), m.accounts(), m.worlds(), m.tick(), tea.RequestBackgroundColor)
 }
 
 // accounts asks for the state of the 1Password accounts. It returns nil
@@ -385,8 +409,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.verified, m.verify, m.verErr = true, msg.v, msg.err
 	case accountsMsg:
 		m.accLoaded, m.accStates, m.accErr = true, msg.states, msg.err
+	case worldsMsg:
+		m.worldsLoaded, m.worldList, m.worldsErr = true, msg.worlds, msg.err
+		m.clamp()
+	case vmChangedMsg:
+		return m, m.vmChanged(msg)
 	case tickMsg:
-		return m, tea.Batch(m.load(), m.accounts(), m.tick())
+		return m, tea.Batch(m.load(), m.accounts(), m.worlds(), m.tick())
 	case tea.BackgroundColorMsg:
 		m.th = newTheme(msg.IsDark())
 	case tea.KeyPressMsg:
@@ -417,6 +446,8 @@ func (m *Model) recompute() {
 func (m *Model) clamp() {
 	m.evCursor = clampInt(m.evCursor, 0, len(m.events)-1)
 	m.sesCursor = clampInt(m.sesCursor, 0, len(m.sessions)-1)
+	m.worldCursor = clampInt(m.worldCursor, 0, len(m.worldList)-1)
+	m.vmCursor = clampInt(m.vmCursor, 0, len(m.vmRows())-1)
 }
 
 func clampInt(v, lo, hi int) int {
@@ -436,6 +467,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.editInput(k)
 		return m, nil
 	}
+	if m.form != nil {
+		return m, m.formKey(k)
+	}
 	m.message, m.msgErr = "", false
 	if m.help {
 		switch {
@@ -454,15 +488,19 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(k, km.Overview, km.Events, km.Sessions):
 		m.view = view(k.String()[0] - '1')
 		m.overlay, m.paneTop = overlayNone, 0
+	case key.Matches(k, km.Worlds):
+		if m.opts.Source.Worlds != nil {
+			m.view, m.overlay, m.paneTop = viewWorlds, overlayNone, 0
+		}
 	case key.Matches(k, km.NextView):
-		m.view = (m.view + 1) % view(len(viewNames))
+		m.view = (m.view + 1) % view(len(m.views()))
 		m.overlay, m.paneTop = overlayNone, 0
 	case key.Matches(k, km.PrevView):
-		m.view = (m.view + view(len(viewNames)) - 1) % view(len(viewNames))
+		m.view = (m.view + view(len(m.views())) - 1) % view(len(m.views()))
 		m.overlay, m.paneTop = overlayNone, 0
 	case key.Matches(k, km.Reload):
 		m.message = "Reading the audit log again."
-		return m, tea.Batch(m.load(), m.check(), m.accounts())
+		return m, tea.Batch(m.load(), m.check(), m.accounts(), m.worlds())
 	case m.overlay != overlayNone:
 		m.paneKey(k)
 	case key.Matches(k, km.Range):
@@ -479,8 +517,16 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.filter, m.search = filter{}, ""
 		m.recompute()
 		m.message = "Filter and search are cleared."
+	case m.view == viewWorlds && key.Matches(k, km.NextWorld):
+		m.worldCursor, m.vmCursor = m.worldCursor+1, 0
+		m.clamp()
+	case m.view == viewWorlds && key.Matches(k, km.PrevWorld):
+		m.worldCursor, m.vmCursor = m.worldCursor-1, 0
+		m.clamp()
 	case key.Matches(k, km.Open):
 		switch {
+		case m.view == viewWorlds:
+			m.openForm()
 		case m.view == viewEvents && len(m.events) > 0:
 			m.overlay, m.paneTop, m.detail = overlayDetail, 0, m.events[m.evCursor]
 		case m.view == viewSessions && len(m.sessions) > 0:
@@ -542,6 +588,8 @@ func (m *Model) move(k tea.KeyPressMsg) {
 		m.evCursor = clampInt(m.evCursor+delta, 0, len(m.events)-1)
 	case viewSessions:
 		m.sesCursor = clampInt(m.sesCursor+delta, 0, len(m.sessions)-1)
+	case viewWorlds:
+		m.vmCursor = clampInt(m.vmCursor+delta, 0, len(m.vmRows())-1)
 	}
 }
 

@@ -9,7 +9,7 @@ tags:
 
 Diese Anleitung zeigt, wie du mit `a38 tui` auswertest, welche Agents welche Zugangsdaten erhalten haben ({{ ref("UC6") }}).
 Die Ansicht liest das Audit-Log nur lesend.
-Sie schreibt nie.
+In das Audit-Log schreibt sie nie.
 Der Daemon muss nicht laufen.
 Nennt die Konfiguration 1Password-Konten, fragt die Ansicht den Daemon nur lesend nach seinem Status.
 Die Übersicht zeigt dann in der Zeile `1PASSWORD` den Zustand jedes Kontos ({{ ref("D78") }}).

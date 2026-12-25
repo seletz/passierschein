@@ -53,6 +53,9 @@ type Env interface {
 	FreeBytes(dir string) (uint64, error)
 	// Status asks the daemon on the admin socket.
 	Status(ctx context.Context, socket string) (*protocol.StatusResult, error)
+	// WorldVMs asks the daemon on the admin socket for the VMs of each
+	// world.
+	WorldVMs(ctx context.Context, socket string) ([]protocol.WorldVMs, error)
 	// VerifyAudit checks the hash chain of the audit file, read-only.
 	VerifyAudit(ctx context.Context, path string) (audit.Verification, error)
 	// Backend returns the state of the backend as far as the status of
@@ -160,6 +163,22 @@ func (SystemEnv) Status(ctx context.Context, socket string) (*protocol.StatusRes
 	}
 	defer func() { _ = c.Close() }()
 	return c.Status(ctx)
+}
+
+// WorldVMs implements [Env].
+func (SystemEnv) WorldVMs(ctx context.Context, socket string) ([]protocol.WorldVMs, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	c, err := client.DialAdmin(ctx, socket)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = c.Close() }()
+	res, err := c.VMsList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return res.Worlds, nil
 }
 
 // VerifyAudit implements [Env].
