@@ -18,6 +18,7 @@ im Ordner `docs/`.
     | Referenz | `docs/reference/` |
     | Erklärung | `docs/explanation/` |
     | Spike | `docs/explanation/spikes/` |
+    | Review | `docs/explanation/reviews/` |
 
 2. Lege eine Markdown-Datei an. Ein Zahlenpräfix im Dateinamen legt die
    Reihenfolge fest, zum Beispiel `40-tasks.md`.

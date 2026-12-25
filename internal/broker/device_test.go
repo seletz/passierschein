@@ -717,6 +717,51 @@ func TestNoCommandForRemovedDevice(t *testing.T) {
 	}
 }
 
+// T80, D120: the human removes the device while the backend reads the value of
+// a grant for one delivery. The store does not hold this grant, so the removal
+// does not end it. The agent gets no value all the same.
+func TestRemovedDuringSingleDelivery(t *testing.T) {
+	phone := devicetest.New(t, "nA")
+	h := withDevices(t, []*devicetest.Device{phone}, withLifetime(""), withConfig("environments:\n  dev:\n    grant_lifetime: 0s\n"))
+	slow := newSlow(h.be)
+	slow.onRead = true
+	h.b.be = slow
+	h.rec.Enqueue(fakeui.ReplyBlock())
+	done := make(chan execResult, 1)
+	go func() {
+		done <- h.exec(sess("s-1", "beispielprojekt"), execReq(t, "/usr/bin/psql", nil, "PGPASSWORD", refPass))
+	}()
+	h.waitFor("the popup on the Mac", func() bool { return len(h.rec.Requests()) == 1 })
+	view := h.view(phone)
+	h.clk.Advance(device.MinDelay)
+	if err := h.decide(phone, view, phone.Approve(view, 0, phone.Offer(view).Facts.Credentials[0].ID)); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-slow.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the backend reads no value")
+	}
+	if _, err := h.desk.Remove("geraet-a"); err != nil {
+		t.Fatal(err)
+	}
+	close(slow.release)
+	select {
+	case r := <-done:
+		if r.code() != protocol.CodeDenied {
+			t.Errorf("answer = %q, want %s", r.code(), protocol.CodeDenied)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request did not end")
+	}
+	if n := len(h.eventsOf(audit.EventDelivery)); n != 0 {
+		t.Errorf("%d deliveries after the removal", n)
+	}
+	if n := len(h.eventsOf(audit.EventExpiry)); n != 1 {
+		t.Errorf("%d ends of the grant in the audit log, want 1", n)
+	}
+}
+
 // D109: a UI cannot claim the decision of a device.
 func TestUICannotClaimDevice(t *testing.T) {
 	phone := devicetest.New(t, "nA")
