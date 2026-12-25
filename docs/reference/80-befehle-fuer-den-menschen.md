@@ -413,7 +413,7 @@ Kein Unterbefehl zeigt das Token oder einen Wert, der daraus abgeleitet ist (Lä
 
 - Der Befehl liest kein Token. Er zeigt deshalb nie einen Dialog von macOS.
 - Je Konto: die Zeile `Account` mit den Vaults, die Zeile `Source`, die Zeile `Keychain` mit Eintrag, Datum der Anlage und der letzten Änderung, vertrauten Programmen und Partitionsliste, und die Zeile `Token file`.
-- Nennt die Partitionsliste nicht den Hash dieses Builds (`cdhash:`), folgt ein Hinweis: Der nächste Start des Daemons zeigt einen Dialog.
+- Nennt die Partitionsliste weder den Hash dieses Builds (`cdhash:`) noch bei einer Signatur mit Developer ID das Team dieses Builds (`teamid:`), folgt ein Hinweis: Der nächste Start des Daemons zeigt einen Dialog. `a38 doctor` nutzt dieselbe Regel.
 - Die Zeile `Token file` nennt die Token-Datei des Kontos. Der Befehl prüft nur Besitzer und Rechte und liest den Inhalt nicht. Ist die Quelle der Schlüsselbund, ist eine übrige Datei ein Befund.
 - Die Zeilen `Old item` und `Old file` nennen den Eintrag und die Token-Datei der Konfiguration mit einem Token, wenn es sie noch gibt, mit dem nächsten Schritt.
 - Die Zeile `Signature` nennt die Art der Signatur von `a38`: `unsigned`, `ad-hoc`, `developer-id` oder `other-certificate`. Ohne Developer ID folgt eine Warnung ({{ ref("G5") }}).

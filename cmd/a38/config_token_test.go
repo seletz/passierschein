@@ -32,16 +32,18 @@ func TestMain(m *testing.M) {
 
 // fakeStore is a token store in memory for one account.
 type fakeStore struct {
-	account  string
-	mu       sync.Mutex
-	value    *string
-	readable bool
-	trusted  []string
-	sig      token.Signature
-	getErr   error
-	putErr   error
-	block    chan struct{} // if set, Token waits for it
-	reads    int
+	account string
+	mu      sync.Mutex
+	value   *string
+	trusted []string
+	// partitions is the partition list; nil means the hash of sig.
+	partitions []string
+	accessErr  string
+	sig        token.Signature
+	getErr     error
+	putErr     error
+	block      chan struct{} // if set, Token waits for it
+	reads      int
 }
 
 // newFakeStore returns an empty store of the account privat.
@@ -49,7 +51,7 @@ func newFakeStore() *fakeStore { return newFakeStoreFor("privat") }
 
 // newFakeStoreFor returns an empty store of the account.
 func newFakeStoreFor(account string) *fakeStore {
-	return &fakeStore{account: account, readable: true, sig: token.Signature{Path: "/x/a38", Kind: token.SignatureAdhoc, CDHash: "abcd"}}
+	return &fakeStore{account: account, sig: token.Signature{Path: "/x/a38", Kind: token.SignatureAdhoc, CDHash: "abcd"}}
 }
 
 func (f *fakeStore) Name() string { return "a38-test-fake/" + f.account }
@@ -101,8 +103,14 @@ func (f *fakeStore) Describe() (token.StoreInfo, error) {
 		if info.Trusted == nil {
 			info.Trusted = []string{f.sig.Path}
 		}
-		info.Partitions = []string{"cdhash:" + f.sig.CDHash}
-		info.ReadableWithoutDialog = f.readable
+		info.Partitions = f.partitions
+		if info.Partitions == nil {
+			info.Partitions = []string{"cdhash:" + f.sig.CDHash}
+		}
+		if info.AccessListError = f.accessErr; f.accessErr != "" {
+			info.Trusted, info.Partitions = nil, nil
+		}
+		info.ReadableWithoutDialog = info.ReadableBy(f.sig)
 	}
 	return info, nil
 }
@@ -302,11 +310,11 @@ func TestTokenStatus(t *testing.T) {
 			[]string{"item a38-test-fake/privat exists (value not read)", "2026-11-12T08:00:00Z", "Trusted:   /x/a38", "cdhash:abcd"}},
 		{"item of another build", config.TokenSourceKeychain, func(_ *testing.T, e *tokenEnv) {
 			v := tokenMarker
-			e.store.value, e.store.readable = &v, false
+			e.store.value, e.store.partitions = &v, []string{"cdhash:ef01"}
 		}, 0, []string{"exists", "this build of a38 did not store the item", "set --account privat --replace"}},
 		{"item trusts another program", config.TokenSourceKeychain, func(_ *testing.T, e *tokenEnv) {
 			v := tokenMarker
-			e.store.value, e.store.readable, e.store.trusted = &v, false, []string{"/usr/bin/security"}
+			e.store.value, e.store.trusted = &v, []string{"/usr/bin/security"}
 		}, 0, []string{"trusts a program other than this a38: /usr/bin/security"}},
 		{"developer id", config.TokenSourceKeychain, func(_ *testing.T, e *tokenEnv) {
 			e.store.sig = token.Signature{Path: "/x/a38", Kind: token.SignatureDeveloperID, TeamID: "ABCDE12345"}
@@ -364,6 +372,47 @@ func TestTokenStatus(t *testing.T) {
 			}
 			noToken(t, js)
 			noDerived(t, js)
+		})
+	}
+}
+
+func TestTokenStatusDialogNote(t *testing.T) {
+	// Issue 245: the note about a dialog appears only if the daemon causes
+	// one, in the text and in --json.
+	adhoc := token.Signature{Path: "/x/a38", Kind: token.SignatureAdhoc, CDHash: "abcd"}
+	devID := token.Signature{Path: "/x/a38", Kind: token.SignatureDeveloperID, TeamID: "ABCDE12345", CDHash: "abcd"}
+	tests := []struct {
+		name       string
+		sig        token.Signature
+		partitions []string
+		accessErr  string
+		wantNote   bool
+	}{
+		{"developer id, own team", devID, []string{"teamid:ABCDE12345"}, "", false},
+		{"developer id, other team", devID, []string{"teamid:ZYXWV98765"}, "", true},
+		{"ad-hoc, same hash", adhoc, []string{"cdhash:abcd"}, "", false},
+		{"ad-hoc, other hash", adhoc, []string{"cdhash:ef01"}, "", true},
+		{"access list error", devID, nil, "status -25308", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newTokenEnv(t, config.TokenSourceKeychain)
+			v := tokenMarker
+			e.store.value, e.store.sig, e.store.partitions, e.store.accessErr = &v, tt.sig, tt.partitions, tt.accessErr
+			code, out, errOut := e.run("status")
+			if code != 0 {
+				t.Fatalf("exit code = %d, stderr %q", code, errOut)
+			}
+			if got := strings.Contains(out, "did not store the item"); got != tt.wantNote {
+				t.Errorf("note = %v, want %v:\n%s", got, tt.wantNote, out)
+			}
+			if tt.accessErr != "" && !strings.Contains(out, "cannot read the access list: "+tt.accessErr) {
+				t.Errorf("no access list error:\n%s", out)
+			}
+			_, js, _ := e.run("status", "--json")
+			if got := strings.Contains(js, "did not store the item"); got != tt.wantNote {
+				t.Errorf("--json: note = %v, want %v:\n%s", got, tt.wantNote, js)
+			}
 		})
 	}
 }

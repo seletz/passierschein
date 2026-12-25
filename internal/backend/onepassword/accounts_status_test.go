@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/seletz/passierschein/internal/backend"
@@ -60,6 +61,11 @@ func TestAccountsCheckEachAccount(t *testing.T) {
 	// T49: the check asks each account side by side, each with its own
 	// time limit. A hanging or locked account does not change the state
 	// of a healthy account (D78).
+	//
+	// Each case runs in the fake time of synctest. That time moves only
+	// while all goroutines wait, so the speed of the computer does not
+	// count and the expected duration is exact: side by side, two hanging
+	// accounts take one time limit; one after the other, they take two.
 	const limit = 300 * time.Millisecond
 	tests := []struct {
 		name  string
@@ -74,37 +80,44 @@ func TestAccountsCheckEachAccount(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			b := statusWorld(t, tt.specs...)
-			start := time.Now()
-			states := b.Check(context.Background(), limit)
-			// Side by side: two hanging accounts take one time limit, not two.
-			if d := time.Since(start); d > limit+limit/2 {
-				t.Errorf("Check took %s, want less than %s", d, limit+limit/2)
-			}
-			var names []string
-			for _, st := range states {
-				names = append(names, st.Name)
-				if st.Configured != 1 {
-					t.Errorf("%s: configured = %d, want 1", st.Name, st.Configured)
+			synctest.Test(t, func(t *testing.T) {
+				b := statusWorld(t, tt.specs...)
+				start := time.Now()
+				states := b.Check(context.Background(), limit)
+				var want time.Duration
+				for _, s := range tt.specs {
+					if s.hang {
+						want = limit
+					}
 				}
-				want := tt.want[st.Name]
-				if got := backend.Code(st.Err); got != want {
-					t.Errorf("%s: code = %q (%v), want %q", st.Name, got, st.Err, want)
+				if d := time.Since(start); d != want {
+					t.Errorf("Check took %s of fake time, want %s", d, want)
 				}
-				if want == "" && st.Visible != 1 {
-					t.Errorf("%s: visible = %d, want 1", st.Name, st.Visible)
+				var names []string
+				for _, st := range states {
+					names = append(names, st.Name)
+					if st.Configured != 1 {
+						t.Errorf("%s: configured = %d, want 1", st.Name, st.Configured)
+					}
+					want := tt.want[st.Name]
+					if got := backend.Code(st.Err); got != want {
+						t.Errorf("%s: code = %q (%v), want %q", st.Name, got, st.Err, want)
+					}
+					if want == "" && st.Visible != 1 {
+						t.Errorf("%s: visible = %d, want 1", st.Name, st.Visible)
+					}
+					if st.Err != nil && strings.Contains(st.Err.Error(), "ops_") {
+						t.Errorf("%s: the error shows a token: %v", st.Name, st.Err)
+					}
 				}
-				if st.Err != nil && strings.Contains(st.Err.Error(), "ops_") {
-					t.Errorf("%s: the error shows a token: %v", st.Name, st.Err)
+				var order []string
+				for _, s := range tt.specs {
+					order = append(order, s.name)
 				}
-			}
-			var order []string
-			for _, s := range tt.specs {
-				order = append(order, s.name)
-			}
-			if !reflect.DeepEqual(names, order) {
-				t.Errorf("order = %v, want the order of the configuration %v", names, order)
-			}
+				if !reflect.DeepEqual(names, order) {
+					t.Errorf("order = %v, want the order of the configuration %v", names, order)
+				}
+			})
 		})
 	}
 
