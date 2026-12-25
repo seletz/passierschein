@@ -155,7 +155,7 @@ func (c tokenSourceCheck) trust(a accountRef, info token.StoreInfo, sig token.Si
 		return []Result{finding(c.Name(), a.label+": the keychain item trusts a program other than this a38",
 			"trusted: "+strings.Join(others, ", ")+"; that program reads the token without a dialog",
 			"run "+tokenCmd+" delete --account "+a.name+", then "+tokenCmd+" set --account "+a.name+"; never confirm a macOS dialog for an a38 item that you did not cause yourself")}
-	case info.AccessListError == "" && !info.ReadableWithoutDialog:
+	case info.DialogExpected(sig):
 		return []Result{note(c.Name(), "%s: this build of a38 did not store the item; the next start of the daemon shows a macOS dialog. Store the token again with %s set --account %s --replace instead of confirming the dialog", a.label, tokenCmd, a.name)}
 	}
 	return nil
