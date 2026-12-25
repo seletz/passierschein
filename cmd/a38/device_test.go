@@ -20,6 +20,7 @@ import (
 
 	"tailscale.com/tsnet"
 
+	"github.com/seletz/passierschein/internal/approval"
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/audit/sqlite"
 	"github.com/seletz/passierschein/internal/client"
@@ -336,6 +337,83 @@ func TestServeEnrolment(t *testing.T) {
 	// removal no file, no log and no audit log holds the device token.
 	(&worldSetup{dir: s.dir}).wantNoKey(t, pushToken, out.String(), errOut.String(), log.String())
 	(&worldSetup{dir: s.dir}).wantNoKey(t, code, out.String(), errOut.String())
+}
+
+// T75 (steps 1, 6 and 7), T87 (steps 1 and 4), UC21: with --ui app the daemon
+// starts the app for each step. A script stands for the app and for Touch ID.
+func TestServeEnrolmentWithApp(t *testing.T) {
+	const authKey = "beispiel-auth-key-marker"
+	s := newDeviceSetup(t, "")
+	if code, _, errOut := s.join(worldKey); code != exitOK {
+		t.Fatal(errOut)
+	}
+	appDir := t.TempDir() // outside the files of the daemon
+	app := filepath.Join(appDir, "Passierschein")
+	script := `#!/bin/sh
+in=$(cat)
+id=$(printf %s "$in" | sed 's/.*"enrolment_id":"\([^"]*\)".*/\1/')
+case "$in" in
+*'"step":"open"'*) field='"auth_key":"` + authKey + `"' ;;
+*'"step":"show"'*) printf %s "$in" > "$(dirname "$0")/show.tmp"; mv "$(dirname "$0")/show.tmp" "$(dirname "$0")/show.json"; exec sleep 60 ;;
+*) field='"name":"geraet-beispiel"' ;;
+esac
+printf '{"version":1,"type":"device_enrolment_answer","enrolment_id":"%s","outcome":"approved",%s,"auth":{"policy":"biometrics","ok":true}}' "$id" "$field"
+`
+	if err := os.WriteFile(app, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	log := serveInTestWith(t, s.config, s.fakeFile, "--ui", "app", "--ui-app", app)
+	address := s.address(t)
+	phone := s.net.Node(t, "geraet-beispiel")
+
+	var out, errOut bytes.Buffer
+	done := make(chan int, 1)
+	go func() { done <- runDevice([]string{"enrol", "--config", s.config}, &out, &errOut) }()
+	var show approval.EnrolmentRequest
+	for end := time.Now().Add(20 * time.Second); show.QR == "" && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if data, err := os.ReadFile(filepath.Join(appDir, "show.json")); err == nil {
+			_ = json.Unmarshal(data, &show)
+		}
+	}
+	var qr struct {
+		Code    string
+		AuthKey string `json:"auth_key"`
+	}
+	if err := json.Unmarshal([]byte(show.QR), &qr); err != nil || qr.AuthKey != authKey {
+		t.Fatalf("the app got no QR code with the auth key: %v", err)
+	}
+	key, _ := base64.StdEncoding.DecodeString(publicKey(t))
+	plain, _ := base64.StdEncoding.DecodeString(publicKey(t))
+	proof, err := device.EnrolProof(qr.Code, key, plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(device.EnrolRequest{Key: key, PlainKey: plain, Proof: proof})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, answer := sendNode(t, phone, address, "/v1/enrol", string(body)); status != http.StatusOK {
+		t.Fatalf("enrol: %d %s", status, answer)
+	}
+	if exit := <-done; exit != exitOK || !strings.Contains(out.String(), "geraet-beispiel") {
+		t.Fatalf("a38 device enrol: exit code %d: %s%s", exit, out.String(), errOut.String())
+	}
+	cfg, err := config.Load(s.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// T82 (steps 2 to 4), D109: the app answered "biometrics", but a daemon
+	// with the fake backend takes any program as the app. A daemon with a real
+	// backend does not accept the device.
+	if d := cfg.DeviceApproval.Devices; len(d) != 1 || d[0].Name != "geraet-beispiel" || d[0].ConfirmedWith != config.ConfirmedNone {
+		t.Errorf("devices of the configuration = %+v", d)
+	}
+	if err := device.CheckStart(true, cfg.DeviceApproval.Devices); err == nil {
+		t.Error("a real backend accepts a device from an enrolment with the fake backend")
+	}
+	for _, secret := range []string{authKey, qr.Code} {
+		(&worldSetup{dir: s.dir}).wantNoKey(t, secret, out.String(), errOut.String(), log.String())
+	}
 }
 
 // T67, T80, UC22, UC24: an agent asks, the popup waits, and the device

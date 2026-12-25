@@ -32,6 +32,8 @@ public enum Limits {
     public static let maxExecArgsBytes = 16 * 1024
     /// The most variables of a command (Go: protocol.MaxReferences).
     public static let maxExecVariables = 100
+    /// The longest text of a QR code with the error correction M, in bytes.
+    public static let maxQRBytes = 2331
     /// The longest lifetime of a grant in seconds (D66: 24 h).
     public static let maxGrantSeconds: Int64 = 24 * 3600
 }
@@ -87,6 +89,8 @@ public func decodeMessage(_ data: Data) throws(ProtocolError) -> Message {
         }
     case MessageType.notice:
         return .notice(try decodeNotice(root))
+    case MessageType.enrolment:
+        return .enrolment(try decodeEnrolment(root))
     default:
         throw .invalid("type: the message type is not known")
     }
@@ -463,6 +467,43 @@ private func decodeNotice(_ root: Reader) throws(ProtocolError) -> Notice {
     try root.finish()
     return Notice(noticeID: noticeID, kind: kind, code: code, project: project,
                   message: message, occurredAt: occurredAt)
+}
+
+/// Reads one step of an enrolment. A field of another step is not known. No
+/// error text holds the QR code.
+private func decodeEnrolment(_ root: Reader) throws(ProtocolError) -> EnrolmentRequest {
+    let id = try root.id("enrolment_id")
+    guard let step = EnrolmentStep(rawValue: try root.string("step")) else {
+        throw .invalid("step: the step of the enrolment is not known")
+    }
+    let timeout = try root.int("timeout_seconds")
+    guard Limits.timeoutSeconds.contains(timeout) else {
+        throw .invalid("timeout_seconds: the value is not in \(Limits.timeoutSeconds)")
+    }
+    var request = EnrolmentRequest(enrolmentID: id, step: step, timeoutSeconds: Int(timeout))
+    switch step {
+    case .open:
+        break
+    case .show:
+        let qr = try root.text("qr")
+        guard qr.utf8.count <= Limits.maxQRBytes else {
+            throw .invalid("qr: the text is too long for a QR code")
+        }
+        request.qr = qr
+    case .confirm:
+        let fingerprint = try root.text("fingerprint")
+        guard fingerprint.count == 32, fingerprint.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else {
+            throw .invalid("fingerprint: the value is not a fingerprint")
+        }
+        request.fingerprint = fingerprint
+        request.claimedName = try root.optionalText("claimed_name")
+        for (index, raw) in (try root.optionalArray("taken_names") ?? []).enumerated() {
+            guard let name = raw as? String else { throw .invalid("taken_names[\(index)]: the value is not a string") }
+            request.takenNames.append(name)
+        }
+    }
+    try root.finish()
+    return request
 }
 
 /// Reads one JSON object and remembers the keys that the decoder used.

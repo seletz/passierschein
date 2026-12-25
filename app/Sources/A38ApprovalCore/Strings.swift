@@ -207,6 +207,58 @@ public enum UIText {
     public static let noticeInfoOnly = "This notice informs only. It changes nothing."
     public static let noticeClose = "Close"
 
+    // MARK: Enrolment of a device (UC21)
+
+    public static func enrolTitle(_ step: EnrolmentStep) -> String {
+        switch step {
+        case .open: return "Enrol a device: step 1 of 3"
+        case .show: return "Enrol a device: step 2 of 3"
+        case .confirm: return "Enrol a device: step 3 of 3"
+        }
+    }
+    public static func enrolDetail(_ step: EnrolmentStep) -> String {
+        switch step {
+        case .open: return "The device can approve requests of all environments."
+        case .show: return "Scan this code with the app on your device."
+        case .confirm: return "Compare the fingerprint on both screens."
+        }
+    }
+    public static let enrolOpenText = "Enter a new auth key for the tailnet of the approval. Use a key that is valid one time and for a short time. a38 does not store it."
+    public static let enrolKeyLabel = "Auth key"
+    public static let enrolKeyMissing = "Enter the auth key."
+    public static let enrolShowText = "The code is valid one time. It holds the auth key: let no one else see or photograph it."
+    public static let enrolShowNext = "The next step opens when the device answers."
+    public static let enrolQRFailed = "The app cannot draw the QR code."
+    public static let enrolFingerprint = "Fingerprint of the device"
+    public static let enrolClaimedName = "Name of the node. NOT verified."
+    public static let enrolCompared = "The device shows the same fingerprint."
+    public static let enrolCompareMissing = "Compare the fingerprint first."
+    public static let enrolDifferent = "Different or no fingerprint on the device? Cancel."
+    public static let enrolNameLabel = "Name"
+    public static let enrolNameHint = "for example geraet-beispiel"
+    public static let enrolNameEmpty = "Give the device a name."
+    public static let enrolNameInvalid = "The name is too long, or has a slash, a hidden character or a space at its end."
+    public static let enrolNameTaken = "Another device has this name."
+    public static let enrolOpenConfirm = "Open with Touch ID"
+    public static let enrolConfirm = "Enrol with Touch ID"
+    public static let enrolCancel = "Cancel (Esc)"
+    public static func enrolClosesIn(_ seconds: Int) -> String {
+        "Closes in \(seconds) s. No device enrols then."
+    }
+    public static let enrolAuthStopped = "Touch ID was stopped. Try again or cancel."
+    public static func enrolReasonOpen(language: SystemLanguage = .current) -> String {
+        switch language {
+        case .german: return "die Aufnahme eines Geräts für Freigaben öffnen"
+        case .english: return "open the enrolment of a device for approvals"
+        }
+    }
+    public static func enrolReasonConfirm(name: String, language: SystemLanguage = .current) -> String {
+        switch language {
+        case .german: return "das Gerät \(name) für Freigaben aufnehmen"
+        case .english: return "enrol the device \(name) for approvals"
+        }
+    }
+
     // MARK: Durations
 
     /// A lifetime as text: "4 h", "1 h 30 min", "15 min", "45 s".

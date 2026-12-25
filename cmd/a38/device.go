@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/seletz/passierschein/internal/approval"
+	"github.com/seletz/passierschein/internal/approval/appui"
 	"github.com/seletz/passierschein/internal/backend"
 	"github.com/seletz/passierschein/internal/broker"
 	"github.com/seletz/passierschein/internal/config"
@@ -72,9 +73,9 @@ func newDeviceNode(cfg *config.Config) daemon.World {
 }
 
 // newDesk returns the state of the approval on a device. The app on the Mac
-// has no view for the enrolment yet; a faked UI enrols a device for a test
-// with the fake backend (D109).
-func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.World, b *broker.Broker, log *slog.Logger) (*device.Desk, error) {
+// shows the enrolment (UC21). A faked UI has no app: it enrols a device for a
+// test with the fake backend (D109).
+func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.World, b *broker.Broker, app *appui.UI, log *slog.Logger) (*device.Desk, error) {
 	keys, err := deviceKeyStore(f, cfg)
 	if err != nil {
 		return nil, err
@@ -84,7 +85,8 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 		return nil, err
 	}
 	o := device.Options{
-		Key: key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Waiting: b.Waiting, Logger: log,
+		FakeBackend: !backend.Kind(f.backend).Real(),
+		Key:         key, Devices: cfg.DeviceApproval.Devices, Store: file, Record: b.RecordDevice, EndGrants: b.EndDeviceGrants, Waiting: b.Waiting, Logger: log,
 		PushTokens: filepath.Join(cfg.Paths.DeviceDir, "push-tokens.json"),
 		URL: func(ctx context.Context) string {
 			st := node.Status(ctx)
@@ -96,6 +98,8 @@ func newDesk(f serveFlags, cfg *config.Config, file *config.File, node daemon.Wo
 	}
 	if approval.Mode(f.ui).Faked() {
 		o.UI, o.Faked = device.FakeEnrolUI{Dir: cfg.Paths.DeviceDir}, true
+	} else if app != nil {
+		o.UI = app.Enrolment()
 	}
 	// No Notifier: where the APNs key lives is open (G68).
 	log.Info("the approval on a device sends no notice yet: the daemon has no key for the push service")
@@ -292,7 +296,7 @@ func runDeviceEnrol(args []string, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "Enrolled the device %s.\n  Node         %s\n  Fingerprint  %s\n", res.Device.Name, res.Device.NodeID, res.Device.Fingerprint)
 	if res.Device.ConfirmedWith != string(config.ConfirmedTouchID) {
-		_, _ = fmt.Fprintln(stdout, "The device was enrolled without Touch ID. It is valid only with the fake backend.")
+		_, _ = fmt.Fprintln(stdout, "The device was enrolled with the fake backend or without Touch ID. It is valid only with the fake backend.")
 	}
 	return exitOK
 }

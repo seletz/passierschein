@@ -16,7 +16,8 @@ set -euo pipefail
 switches=(
   "--request /dev/null" "--skip-auth" "--fake-auth success" "--auto-close 1" "--no-window"
   "--demo-select all" "--demo-scroll-end" "--demo-arm-delay 0"
-  "--demo-confirm" "--debug-window" "--demo-appearance dark"
+  "--demo-confirm" "--debug-window" "--demo-appearance dark" "--demo-text x"
+  "--demo-render /dev/null"
 )
 status=0
 fail() { echo "app-release-check: $*" >&2; status=1; }
@@ -37,7 +38,7 @@ for bin in "$@"; do
   symbols=$(nm "$bin" 2>/dev/null || true)
   texts=$(strings "$bin" 2>/dev/null || true)
   grep -q TouchIDAuthenticator <<<"$symbols" || fail "$bin: no symbol table to check"
-  for symbol in FakeAuthenticator runHeadless applyDemo parseTestSwitch; do
+  for symbol in FakeAuthenticator runHeadless applyDemo parseTestSwitch renderDemo; do
     if grep -q "$symbol" <<<"$symbols"; then
       fail "$bin contains the test code $symbol"
     fi

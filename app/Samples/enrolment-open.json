@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "type": "device_enrolment",
+  "enrolment_id": "enrol-0001",
+  "step": "open",
+  "timeout_seconds": 120
+}

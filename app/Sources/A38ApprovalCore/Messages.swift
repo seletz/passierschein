@@ -14,6 +14,8 @@ public enum MessageType {
     public static let request = "approval_request"
     public static let decision = "approval_decision"
     public static let notice = "notice"
+    public static let enrolment = "device_enrolment"
+    public static let enrolmentAnswer = "device_enrolment_answer"
 }
 
 /// How the peer reached the daemon.
@@ -279,6 +281,7 @@ public struct Notice: Sendable, Equatable {
 public enum Message: Sendable, Equatable {
     case request(ApprovalRequest)
     case notice(Notice)
+    case enrolment(EnrolmentRequest)
 }
 
 /// The result of an approval request.
