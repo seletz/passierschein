@@ -22,8 +22,11 @@ import (
 
 	"github.com/seletz/passierschein/internal/audit"
 	"github.com/seletz/passierschein/internal/audit/sqlite"
+	"github.com/seletz/passierschein/internal/client"
 	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/device"
+	"github.com/seletz/passierschein/internal/device/devicetest"
+	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/tailnet/tailnettest"
 )
 
@@ -326,4 +329,86 @@ func TestServeEnrolment(t *testing.T) {
 	}
 	// T87 (step 4): no file holds the code.
 	(&worldSetup{dir: s.dir}).wantNoKey(t, code, out.String(), errOut.String())
+}
+
+// T67, T80, UC22, UC24: an agent asks, the popup waits, and the device
+// approves over the node of the approval. The removal of the device ends the
+// grant.
+func TestServeDeviceApproval(t *testing.T) {
+	s := newDeviceSetup(t, "")
+	if code, _, errOut := s.join(worldKey); code != exitOK {
+		t.Fatal(errOut)
+	}
+	node := s.net.Node(t, "geraet-beispiel")
+	phone := devicetest.New(t, nodeID(t, node))
+	s.write(t, fmt.Sprintf("device_approval:\n  devices:\n    - name: geraet-beispiel\n      node_id: %s\n      key: %s\n      plain_key: %s\n      confirmed_with: none\n",
+		phone.NodeID, base64.StdEncoding.EncodeToString(phone.Key), base64.StdEncoding.EncodeToString(phone.PlainKey)))
+	log := serveInTestWith(t, s.config, s.fakeFile, "--ui", "script", "--ui-script", "/bin/sleep 60")
+	address := s.address(t)
+	cfg, err := config.Load(s.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := tailnettest.Context(t)
+	agent, err := client.DialAgent(ctx, filepath.Join(cfg.Paths.SocketDir, "agent.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = agent.Close() }()
+	if _, err := agent.Hello(ctx, "beispiel", "coding-agent"); err != nil {
+		t.Fatal(err)
+	}
+	ref, _ := protocol.ParseReference("op://beispiel.app.k8s-dev/datenbank-dev/password")
+	type reply struct {
+		creds *protocol.Credentials
+		err   error
+	}
+	got := make(chan reply, 1)
+	go func() {
+		c, err := agent.RequestCredentials(ctx, &protocol.RequestCredentials{References: []protocol.Reference{ref}, Task: "Run the tests", Reason: "The tests need the login."})
+		got <- reply{c, err}
+	}()
+
+	call := func(path string, in, out any) int {
+		t.Helper()
+		body, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, answer := sendNode(t, node, address, path, string(body))
+		if status == http.StatusOK {
+			if err := json.Unmarshal([]byte(answer), out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return status
+	}
+	var view device.Signed
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		var c device.Challenge
+		if status := call("/v1/challenge", struct{}{}, &c); status != http.StatusOK {
+			t.Fatalf("challenge: %d", status)
+		}
+		if call("/v1/pending", phone.Fetch(c), &view) == http.StatusOK {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the device gets no request")
+		}
+	}
+	o := phone.Offer(view)
+	time.Sleep(device.MinDelay) // the clock of the daemon is the real one
+	var res device.Result
+	if status := call("/v1/requests/"+o.RequestID+"/decision", phone.Approve(view, 900, o.Facts.Credentials[0].ID), &res); status != http.StatusOK || res.Credentials != 1 {
+		t.Fatalf("decision: %d %+v: %s", status, res, log.String())
+	}
+	r := <-got
+	if r.err != nil || len(r.creds.Entries) != 1 || r.creds.Entries[0].Value == nil {
+		t.Fatalf("the agent gets %v", r.err)
+	}
+	var out, errOut bytes.Buffer
+	if exit := runDevice([]string{"remove", "geraet-beispiel", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), "Ended grants: 1.") {
+		t.Errorf("remove: exit code %d: %s%s", exit, out.String(), errOut.String())
+	}
 }

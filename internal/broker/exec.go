@@ -393,7 +393,7 @@ func (b *Broker) approveExec(ctx context.Context, c *call, x *execCall, canon []
 		return nil, b.reject(c, audit.EventError, canon, protocol.Errorf(protocol.CodeUIFailed, "the approval UI failed"))
 	}
 	result := func(t audit.EventType, code protocol.Code, msg string) *protocol.Error {
-		if e := b.record(b.event(c, t, canon, audit.Result{Code: code, RequestID: req.RequestID, Detail: msg})); e != nil {
+		if e := b.record(withPlace(b.event(c, t, canon, audit.Result{Code: code, RequestID: req.RequestID, Detail: msg}), d.Device)); e != nil {
 			return e
 		}
 		return protocol.Errorf(code, "%s", msg)
@@ -409,19 +409,19 @@ func (b *Broker) approveExec(ctx context.Context, c *call, x *execCall, canon []
 		b.log.Warn("the approval UI gave an invalid decision", "request_id", req.RequestID, "finding", v.finding)
 		return nil, result(audit.EventError, protocol.CodeUIFailed, "the approval UI gave an invalid decision: "+v.finding)
 	}
-	if e := b.record(b.event(c, audit.EventDecision, canon, audit.Result{
+	if e := b.record(withPlace(b.event(c, audit.EventDecision, canon, audit.Result{
 		RequestID: req.RequestID, LifetimeSeconds: v.ttlSeconds, Detail: "approved",
-	})); e != nil {
+	}), d.Device)); e != nil {
 		return nil, e
 	}
-	return b.createExecGrant(ctx, c, x, canon, req.RequestID, time.Duration(v.ttlSeconds)*time.Second)
+	return b.createExecGrant(ctx, c, x, canon, req.RequestID, time.Duration(v.ttlSeconds)*time.Second, d.Device)
 }
 
 // createExecGrant creates the grant for the approved command. The grant
 // exists only after its audit event is written. A grant with the lifetime
 // 0 does not go into the store: no other request and no grant_status sees
 // it (D63).
-func (b *Broker) createExecGrant(ctx context.Context, c *call, x *execCall, canon []protocol.Reference, requestID string, ttl time.Duration) (*grant.Grant, *protocol.Error) {
+func (b *Broker) createExecGrant(ctx context.Context, c *call, x *execCall, canon []protocol.Reference, requestID string, ttl time.Duration, decided *audit.Device) (*grant.Grant, *protocol.Error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.endedLocked(ctx, c.s.Facts.SessionID) {
@@ -431,8 +431,14 @@ func (b *Broker) createExecGrant(ctx context.Context, c *call, x *execCall, cano
 	if e := b.faults.Check(); e != nil {
 		return nil, e
 	}
+	dev, e := b.deviceLocked(decided)
+	if e != nil {
+		_ = b.record(withPlace(b.event(c, audit.EventDenial, canon, audit.Result{Code: e.Code, RequestID: requestID, Detail: e.Message}), decided))
+		return nil, e
+	}
 	now := b.clock.Now()
 	g := grant.Grant{
+		Device:    dev,
 		ID:        newID("grant"),
 		Facts:     c.s.Facts,
 		Claims:    c.s.Claims("", ""),
@@ -532,6 +538,7 @@ func (b *Broker) deliverExec(ctx context.Context, c *call, x *execCall, canon []
 	}
 	if _, e := b.authorizeExec(ctx, c, x, canon, once, true); e != nil {
 		clear(values)
+		b.endOnce(c, canon, once, "the grant of one delivery ended without a delivery")
 		return nil, e
 	}
 	out := &protocol.ExecCredentials{
@@ -563,6 +570,12 @@ func (b *Broker) authorizeExec(ctx context.Context, c *call, x *execCall, canon 
 	var order []string
 	groups := map[string][]protocol.Reference{}
 	if once != nil {
+		// The store does not hold this grant, so EndDeviceGrants does not
+		// find it. Without this check, a value that the backend reads during
+		// the removal of the device would still reach the agent (D120).
+		if e := b.removedLocked(once.Device); e != nil {
+			return "", b.reject(c, audit.EventDenial, canon, e)
+		}
 		order, groups[once.ID] = []string{once.ID}, canon
 	} else {
 		now := b.clock.Now()

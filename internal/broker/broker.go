@@ -149,6 +149,10 @@ type Broker struct {
 	// exec_result, for each session (G39).
 	execs map[session.ID][]*execRecord
 
+	// hasDevice reports whether a device is still in the list. It is nil
+	// without the approval on a device.
+	hasDevice func(fingerprint string) bool
+
 	// realPath resolves the symbolic links of a working directory (D64).
 	// Tests replace it.
 	realPath func(string) (string, error)
@@ -278,15 +282,6 @@ func (b *Broker) stateLocked(s session.Session) *sessionState {
 func (b *Broker) record(ev audit.Event) *protocol.Error {
 	if _, err := b.appendEvent(ev); err != nil {
 		return b.auditFailed(err)
-	}
-	return nil
-}
-
-// RecordDevice writes an event of the devices to the audit log (D119). A
-// failure locks delivery, as each failed write does (D36).
-func (b *Broker) RecordDevice(ev audit.Event) error {
-	if e := b.record(ev); e != nil {
-		return e
 	}
 	return nil
 }

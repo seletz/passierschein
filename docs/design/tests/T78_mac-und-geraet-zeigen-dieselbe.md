@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 13
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: vorhanden
 beweist: [F36, D114]
 ---
 # T78 — Mac und Gerät zeigen dieselbe Anfrage, und nur die erste gültige Entscheidung zählt

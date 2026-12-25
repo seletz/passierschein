@@ -118,7 +118,7 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 			return exitFailure
 		}
 	}
-	b, lock, closeAll, err := newBroker(f, cfg, log)
+	b, q, lock, closeAll, err := newBroker(f, cfg, log)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 		return exitFailure
@@ -132,6 +132,8 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "a38 serve: %v\n", err)
 			return exitFailure
 		}
+		q.SetDevices(opts.Devices)
+		b.SetDevices(opts.Devices.HasDevice)
 	}
 	srv, err := daemon.New(opts)
 	if err != nil {
@@ -187,14 +189,14 @@ func serve(ctx context.Context, args []string, _, stderr io.Writer) int {
 // the audit log. A failure of the backend or the UI stops the start. An
 // audit file that cannot be opened does not stop it: the self-check of
 // the lock then locks delivery (D36, D48).
-func newBroker(f serveFlags, cfg *config.Config, log *slog.Logger) (*broker.Broker, *fault.Global, func(), error) {
+func newBroker(f serveFlags, cfg *config.Config, log *slog.Logger) (*broker.Broker, *queue.Queue, *fault.Global, func(), error) {
 	be, err := newBackend(f, cfg, log)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	mode := approval.Mode(f.ui)
 	if err := fakeui.CheckCombination(backend.Kind(f.backend).Real(), mode); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	clk := clock.System{}
 	var ui approval.UI
@@ -209,7 +211,7 @@ func newBroker(f serveFlags, cfg *config.Config, log *slog.Logger) (*broker.Brok
 		verifier := appui.NewSignatureVerifier(context.Background(), appui.SignatureOptions{Self: executablePath(), Logger: log})
 		app, err := appui.New(appui.Options{Path: appPath, Clock: clk, Logger: log, Verifier: verifier})
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 		// A missing or bad app does not stop the daemon: each request
 		// then ends with ui_failed and a38 doctor names the finding.
@@ -218,7 +220,7 @@ func newBroker(f serveFlags, cfg *config.Config, log *slog.Logger) (*broker.Brok
 		}
 		ui, closeUI = app, app.Close
 	} else if ui, err = fakeui.New(mode, fakeui.Options{ScriptCommand: strings.Fields(f.script), Clock: clk}); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	store, err := openAuditFile(cfg.Paths.AuditFile)
 	if err != nil {
@@ -238,7 +240,7 @@ func newBroker(f serveFlags, cfg *config.Config, log *slog.Logger) (*broker.Brok
 	lock := fault.New(fault.Options{Store: store, UI: q, Clock: clk, Logger: log})
 	b := broker.New(cfg, be, q, store, clk, log, broker.WithUIMode(mode), broker.WithUIApp(appPath), broker.WithLock(lock),
 		broker.WithBackendKind(backend.Kind(f.backend)))
-	return b, lock, closeAll, nil
+	return b, q, lock, closeAll, nil
 }
 
 // newBackend returns the backend of the flag --backend. The 1Password

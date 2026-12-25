@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 15
 headless: true
 status: aktiv
-umsetzung: teilweise
+umsetzung: vorhanden
 beweist: [F36, D115]
 ---
 # T76 — Ein Gerät gibt nur Bündel aus dev frei
