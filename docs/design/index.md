@@ -14,9 +14,16 @@ Set.
 **Stand:** Designlauf 1 „Design bis MVP“ ist eingefroren. Stefan hat das
 Design am 2026-11-11 im Review abgenommen. Der Lauf ist seit dem 2026-11-11
 eingefroren ([Issue 2](https://github.com/seletz/passierschein/issues/2)).
-Designlauf 2 „Nachträge aus der Entwicklung des MVP“ ist offen
-([Issue 13](https://github.com/seletz/passierschein/issues/13)). Er hat zwei
-Teilstände:
+Designlauf 2 „Nachträge aus der Entwicklung des MVP“ ist seit dem 2026-12-22
+eingefroren, nach dem Praxistest und dem Release von `0.3.0`
+([Issue 13](https://github.com/seletz/passierschein/issues/13),
+[Issue 250](https://github.com/seletz/passierschein/issues/250)).
+Designlauf 3 „Nachträge nach `0.3.0`“ ist offen. Ein neues Artefakt entsteht
+in Lauf 3.
+
+Lauf 2 hat drei Teilstände. Eingefroren sind 2.0, 2.1 und der Nachtrag zu
+`0.3.0` ohne {{ ref("G62") }}. Die Bearbeitung dieses Gaps läuft
+([Issue 206](https://github.com/seletz/passierschein/issues/206)).
 
 - **Teilstand 2.0, Nachträge aus den Stufen 1 bis 3:** Entscheidungen
   {{ ref("D49") }} bis {{ ref("D59") }}, Testfälle {{ ref("T29") }} bis
@@ -25,9 +32,10 @@ Teilstände:
   mehrere Konten): Use Cases {{ ref("UC15") }} und {{ ref("UC16") }},
   Entscheidungen {{ ref("D60") }} bis {{ ref("D80") }}, Features
   {{ ref("F21") }} bis {{ ref("F26") }}, Testfälle {{ ref("T32") }} bis
-  {{ ref("T52") }}, Gaps {{ ref("G35") }} bis {{ ref("G49") }}, Risiken
-  {{ ref("RI13") }} und {{ ref("RI14") }}.
-- **Teilstand 2.2, Weg über das Tailnet, nicht Teil von `0.3.0`**
+  {{ ref("T52") }}, Gaps {{ ref("G35") }} bis {{ ref("G52") }}, Risiken
+  {{ ref("RI13") }} und {{ ref("RI14") }}. Dazu gehört {{ ref("D93") }}.
+- **Teilstand 2.2, Weg über das Tailnet, nicht Teil von `0.3.0`, nicht
+  eingefroren**
   ([Issue 183](https://github.com/seletz/passierschein/issues/183)): Use
   Cases {{ ref("UC17") }} bis {{ ref("UC20") }}, Entscheidungen
   {{ ref("D81") }} bis {{ ref("D92") }}, Features {{ ref("F27") }} bis
@@ -39,12 +47,22 @@ Teilstände:
   Entscheidungen {{ ref("D94") }} und {{ ref("D95") }}, Testfälle
   {{ ref("T61") }} und {{ ref("T62") }}, Gap {{ ref("G62") }}.
 
-Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
-2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
-`lauf` eines bestehenden Artefakts nicht
-([Issue 117](https://github.com/seletz/passierschein/issues/117)). Die
-Liste nennt die Zuordnung. Ein neues Artefakt erhält 2.2. Nach dem
-Praxistest von `0.3.0` friert Lauf 2 ein.
+Lauf 3 hat den Teilstand 3.0 „Nachträge und Korrekturen nach dem Praxistest
+`0.3.0`“. Er beginnt mit {{ ref("G86") }}.
+
+**Was `dg-register check` schützt:** Das Werkzeug kennt je Familie nur einen
+zusammenhängenden Bereich. Die Bereiche in `laeufe.yaml` enden deshalb vor
+dem Teilstand 2.2. {{ ref("D93") }} bis {{ ref("D95") }}, {{ ref("T61") }}
+und {{ ref("T62") }} liegen dahinter. Auch ihr Text ist eingefroren, aber das
+Werkzeug meldet dort eine Änderung nicht. Das prüft das Review.
+
+**Feld `lauf`:** `dg-register` setzt das Feld bei einer fachlichen Änderung.
+Von Hand ändert es niemand. Deshalb nennt das Feld nicht immer den richtigen
+Teilstand: Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt den Wert 2.0,
+auch wenn es zu Teilstand 2.1 gehört
+([Issue 117](https://github.com/seletz/passierschein/issues/117)). Ein
+Artefakt des Teilstands 2.2 behält 2.2, bis es sich fachlich ändert. Danach
+trägt es den offenen Teilstand. Es gilt die Zuordnung dieser Liste.
 
 **Eingefroren heißt:** Der Text eines Artefakts eines eingefrorenen Laufs ändert sich
 nicht mehr. Findet die Entwicklung einen Fehler im Design, oder wirft Stefan
@@ -77,7 +95,7 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | D | {{ ref("D1") }}–{{ ref("D95") }} |
 | F | {{ ref("F1") }}–{{ ref("F32") }} |
 | T | {{ ref("T1") }}–{{ ref("T62") }} |
-| G | {{ ref("G1") }}–{{ ref("G62") }} |
+| G | {{ ref("G1") }}–{{ ref("G86") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI19") }} |
 
 ## Bestätigt und angenommen
@@ -118,11 +136,11 @@ Eine Entscheidung hat eine von zwei Herkünften:
   [Pull Request 115](https://github.com/seletz/passierschein/pull/115)
   bestätigt. Sie ergänzen {{ ref("D61") }}, {{ ref("D63") }} und
   {{ ref("D65") }}.
-- **In Lauf 2 vorgeschlagen, wartet auf Stefan:** {{ ref("D78") }} (Status je
+- **In Lauf 2 bestätigt:** {{ ref("D78") }} (Status je
   1Password-Konto, schließt {{ ref("G45") }}) und {{ ref("D79") }} (Tokens beim
   Start nebeneinander lesen) aus
-  [Issue 119](https://github.com/seletz/passierschein/issues/119). Beide sind
-  Annahmen, bis Stefan sie bestätigt.
+  [Issue 119](https://github.com/seletz/passierschein/issues/119). Stefan hat
+  sie am 2026-11-19 bestätigt.
 - **Weg über das Tailnet:** {{ ref("D81") }} bis {{ ref("D90") }} hat Stefan
   am 2026-12-12 in [Issue 181](https://github.com/seletz/passierschein/issues/181)
   entschieden. {{ ref("D91") }} (der Daemon schreibt die Zuordnung einer VM)
