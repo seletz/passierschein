@@ -42,3 +42,7 @@ laeufe:
         bedeutung: 'Weg über das Tailnet (O1), nicht Teil von 0.3.0 (ab UC17, D81, F27, T53, G53, RI15)'
         seit: '2026-12-18'
         quelle: ['#181', '#183']
+      - id: '2.3'
+        bedeutung: 'Freigabe auf einem eigenen Gerät (W2), nicht Teil von 0.3.0 (ab UC21, D98, F33, T67, G63, RI20)'
+        seit: '2026-12-18'
+        quelle: ['#184', '#197', '#207']

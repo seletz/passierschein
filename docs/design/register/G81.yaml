@@ -1,0 +1,9 @@
+id: G81
+zustand: eingeloest
+titel: Eine öffentliche Verteilung der App über TestFlight ist nicht entworfen und scheitert heute an TailscaleKit
+bezug: '#207'
+schluessel: '#207/testflight-oeffentlich'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

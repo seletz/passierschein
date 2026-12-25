@@ -1,0 +1,9 @@
+id: RI25
+zustand: eingeloest
+titel: Ein verlorenes oder kompromittiertes Gerät gibt Anfragen frei oder zeigt falsche Fakten
+bezug: '#207'
+schluessel: '#207/kompromittiertes-geraet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

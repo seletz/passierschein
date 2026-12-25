@@ -1,0 +1,9 @@
+id: RI24
+zustand: eingeloest
+titel: Ein Prozess desselben macOS-Benutzers trägt ein eigenes Gerät in die Liste ein
+bezug: '#207'
+schluessel: '#207/eigenes-geraet'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

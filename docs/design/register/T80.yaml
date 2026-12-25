@@ -1,0 +1,9 @@
+id: T80
+zustand: eingeloest
+titel: Ein entferntes Gerät entscheidet sofort nichts mehr, und seine Grants enden
+bezug: '#207'
+schluessel: '#207/entfernen'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

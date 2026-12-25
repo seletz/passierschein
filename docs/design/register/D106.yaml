@@ -1,0 +1,9 @@
+id: D106
+zustand: eingeloest
+titel: Touch ID am Mac oder die Biometrie eines aufgenommenen Geräts bestätigt ein Bündel einmal, ohne Ersatz durch einen Code
+bezug: '#207'
+schluessel: '#207/nur-biometrie'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

@@ -1,0 +1,9 @@
+id: T70
+zustand: eingeloest
+titel: Eine Entscheidung für eine andere Anfrage scheitert
+bezug: '#207'
+schluessel: '#207/andere-anfrage'
+lauf: '2.3'
+branch: docs/207-designlauf-geraet
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'
