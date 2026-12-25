@@ -306,8 +306,9 @@ func TestTokenSourceCheckKeychain(t *testing.T) {
 	// note (G5), and a token file that is left as a finding.
 	adhoc := token.Signature{Path: "/x/a38", Kind: token.SignatureAdhoc, CDHash: "abcd"}
 	devID := token.Signature{Path: "/x/a38", Kind: token.SignatureDeveloperID, TeamID: "ABCDE12345"}
-	item := token.StoreInfo{Exists: true, Trusted: []string{"/x/a38"}, Partitions: []string{"cdhash:abcd"}, ReadableWithoutDialog: true,
+	item := token.StoreInfo{Exists: true, Trusted: []string{"/x/a38"}, Partitions: []string{"cdhash:abcd"},
 		Modified: time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC)}
+	partition := func(p string) token.StoreInfo { i := item; i.Partitions = []string{p}; return i }
 	type want struct {
 		ok   bool
 		note bool
@@ -332,7 +333,7 @@ func TestTokenSourceCheckKeychain(t *testing.T) {
 			{true, false, "item a38-test-doctor/privat exists, changed 2026-11-12T08:00:00Z, trusted: /x/a38 (value not read)"},
 			{true, true, "the protection against a process of the same user starts with the Developer ID signature (G5)"},
 		}},
-		{"item of another build", "1password", fakeTokenStore{info: func() token.StoreInfo { i := item; i.ReadableWithoutDialog = false; return i }(), sig: adhoc}, false, []want{
+		{"item of another build", "1password", fakeTokenStore{info: partition("cdhash:ef01"), sig: adhoc}, false, []want{
 			{true, false, "exists"},
 			{true, true, "a38 config onepassword-token set --account privat --replace instead of confirming the dialog"},
 			{true, true, "ad-hoc"},
@@ -342,8 +343,18 @@ func TestTokenSourceCheckKeychain(t *testing.T) {
 			{false, false, "/usr/bin/security"},
 			{true, true, "ad-hoc"},
 		}},
-		{"developer id", "1password", fakeTokenStore{info: item, sig: devID}, false, []want{
+		{"developer id, item of the team", "1password", fakeTokenStore{info: partition("teamid:ABCDE12345"), sig: devID}, false, []want{
 			{true, false, "exists"},
+			{true, false, "Developer ID, team ABCDE12345"},
+		}},
+		{"developer id, item of another team", "1password", fakeTokenStore{info: partition("teamid:ZYXWV98765"), sig: devID}, false, []want{
+			{true, false, "exists"},
+			{true, true, "this build of a38 did not store the item"},
+			{true, false, "Developer ID, team ABCDE12345"},
+		}},
+		{"access list error", "1password", fakeTokenStore{info: token.StoreInfo{Exists: true, AccessListError: "status -25308"}, sig: devID}, false, []want{
+			{true, false, "exists"},
+			{true, true, "the access list of the item cannot be read: status -25308"},
 			{true, false, "Developer ID, team ABCDE12345"},
 		}},
 		{"file left", "1password", fakeTokenStore{info: item, sig: adhoc}, true, []want{
@@ -569,7 +580,7 @@ func TestTokenSourceAccounts(t *testing.T) {
 	// configuration with one token and an account without vault (D74,
 	// D75). It never reads a token.
 	adhoc := token.Signature{Path: "/x/a38", Kind: token.SignatureAdhoc, CDHash: "abcd"}
-	item := token.StoreInfo{Exists: true, Trusted: []string{"/x/a38"}, ReadableWithoutDialog: true,
+	item := token.StoreInfo{Exists: true, Trusted: []string{"/x/a38"}, Partitions: []string{"cdhash:abcd"},
 		Modified: time.Date(2026, 11, 15, 8, 0, 0, 0, time.UTC)}
 	dir := shortDir(t)
 	legacyDir := noLegacyFile(t)
