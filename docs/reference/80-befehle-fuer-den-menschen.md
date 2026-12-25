@@ -510,6 +510,16 @@ Ein Eintrag aus der Zeit vor den Konten und ein Eintrag des Fake-Backends haben 
 - Ein verborgener Eintrag ({{ ref("G51") }}) behält sein Konto.
 - `a38 audit verify` prüft das Konto in der Hash-Kette. Ein Eintrag mit Konto nutzt die kanonische Form `a38-audit-v3`, ein Eintrag ohne Konto behält `a38-audit-v1` oder `a38-audit-v2`. Die Form legt {{ ref("D93") }} fest.
 
+### Welt und VM im Audit-Log
+
+Jedes Ereignis einer Anfrage aus einer VM speichert Welt, Knoten-ID, Namen der VM und Tags ({{ ref("D90") }}).
+Der Eintrag behält diese Werte, auch wenn der Mensch die VM später ändert oder entfernt.
+
+- `a38 audit list` nennt Welt und VM in der Spalte `VM`, zum Beispiel `welt-a/vm-beispiel`. Bei einer lokalen Anfrage steht dort `-`.
+- Die Ausgabe mit `--json` nennt den Weg im Feld `way`: `tailnet` oder `unix`. Die Felder `world`, `node_id`, `vm_name` und `tags` stehen in `verified`. Ein lokaler Eintrag hat sie nicht.
+- `a38 tui` zeigt Weg, Welt, VM, Knoten-ID und Tags in der Detailansicht. Die Suche findet Welt, Namen und Knoten-ID.
+- `a38 audit verify` prüft die Felder. Ein Eintrag aus einer VM nutzt die kanonische Form `a38-audit-v4` ({{ ref("D126") }}). Ein lokaler Eintrag behält seine Form.
+
 ## a38 tui
 
 `a38 tui` zeigt das Audit-Log im Terminal ({{ ref("F13") }}, {{ ref("UC6") }}).

@@ -183,9 +183,9 @@ func runAuditList(args []string, stdout, stderr io.Writer) int {
 	if asJSON {
 		enc := json.NewEncoder(stdout)
 		for _, e := range entries {
-			var v any = e
+			v := listEntry{Entry: e, Way: e.Transport()}
 			if hidden[e.Seq] {
-				v = hiddenEntry{Entry: auditstats.Hide(e), Hidden: auditstats.HiddenNotice}
+				v.Entry, v.Hidden = auditstats.Hide(e), auditstats.HiddenNotice
 			}
 			if err := enc.Encode(v); err != nil {
 				_, _ = fmt.Fprintf(stderr, "a38 audit list: %v\n", err)
@@ -198,12 +198,16 @@ func runAuditList(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// hiddenEntry is the JSON form of an entry that a38 audit list hides
-// (G51): the entry without the arguments, the working directory, the task
-// and the reason, with the notice.
-type hiddenEntry struct {
+// listEntry is the JSON form of an entry of a38 audit list.
+type listEntry struct {
 	audit.Entry
-	Hidden string `json:"hidden"`
+	// Way is the way of the request to the daemon (D90): unix or tailnet.
+	// An event without a session has no way.
+	Way audit.Transport `json:"way,omitempty"`
+	// Hidden is the notice of an entry that the list hides (G51): the entry
+	// is then without the arguments, the working directory, the task and
+	// the reason.
+	Hidden string `json:"hidden,omitempty"`
 }
 
 // buildFilter turns the flag values into a filter. now is the base of a
@@ -259,7 +263,7 @@ func parseTime(now time.Time, s string) (time.Time, error) {
 // program and a notice in place of the arguments (G51).
 func printTable(w io.Writer, entries []audit.Entry, hidden map[uint64]bool) {
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "SEQ\tTIME\tTYPE\tPROJECT\tSESSION\tREFERENCES\tRESULT\tWAY\tCOMMAND")
+	_, _ = fmt.Fprintln(tw, "SEQ\tTIME\tTYPE\tPROJECT\tVM\tSESSION\tREFERENCES\tRESULT\tWAY\tCOMMAND")
 	for _, e := range entries {
 		refs := make([]string, len(e.References))
 		for i, r := range e.References {
@@ -283,8 +287,8 @@ func printTable(w io.Writer, entries []audit.Entry, hidden map[uint64]bool) {
 		if hidden[e.Seq] {
 			command = auditstats.HiddenCommandText(e.Command)
 		}
-		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Seq,
-			e.Time.UTC().Format("2006-01-02T15:04:05Z"), e.Type, dash(e.Verified.Project),
+		_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Seq,
+			e.Time.UTC().Format("2006-01-02T15:04:05Z"), e.Type, dash(e.Verified.Project), dash(auditstats.VMText(e)),
 			dash(e.Claims.SessionName), dash(strings.Join(refs, ",")), result,
 			dash(auditstats.WayOf(e)), dash(command))
 	}

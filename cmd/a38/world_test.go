@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"database/sql"
 	"fmt"
 	"io/fs"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"tailscale.com/tsnet"
 
 	"github.com/seletz/passierschein/internal/client"
+	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/protocol"
 	"github.com/seletz/passierschein/internal/tailnet/tailnettest"
 )
@@ -516,4 +518,59 @@ func TestWorldAdmission(t *testing.T) {
 		t.Error("step 6: the daemon wrote the file")
 	}
 	rejected("step 6")
+}
+
+// T59 (steps 1 to 4): the audit log of a running daemon names the way, the
+// world and the VM, also after the removal of the VM. A change of the world
+// in the file breaks the chain.
+func TestWorldAudit(t *testing.T) {
+	w := newTwoWorlds(t)
+	if _, err := w.request(t, w.vms["welt-a"], w.address["welt-a"], "beispiel"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := w.world("remove", "welt-a", w.ids["welt-a"]); code != exitOK {
+		t.Fatal(errOut)
+	}
+	list := func(args ...string) string {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		if code := runAudit(append([]string{"list", "--config", w.config}, args...), &out, &errOut); code != exitOK {
+			t.Fatalf("audit list: %s", errOut.String())
+		}
+		return out.String()
+	}
+	lines := strings.Split(strings.TrimSpace(list("--json")), "\n")
+	for _, line := range lines {
+		for _, want := range []string{`"way":"tailnet"`, `"world":"welt-a"`, `"node_id":"` + w.ids["welt-a"] + `"`, `"vm_name":"vm-beispiel"`, `"tags":["tag:agent"]`} {
+			if !strings.Contains(line, want) {
+				t.Errorf("the entry does not hold %s: %s", want, line)
+			}
+		}
+	}
+	if table := list(); !strings.Contains(table, "welt-a/vm-beispiel") {
+		t.Errorf("the table does not name the VM:\n%s", table)
+	}
+
+	cfg, err := config.Load(w.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify := func() int {
+		var out, errOut bytes.Buffer
+		return runAudit([]string{"verify", "--config", w.config}, &out, &errOut)
+	}
+	if code := verify(); code != exitOK {
+		t.Fatalf("audit verify: exit code %d", code)
+	}
+	db, err := sql.Open("sqlite", cfg.Paths.AuditFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Exec(`UPDATE entries SET tailnet = replace(tailnet, 'welt-a', 'welt-b') WHERE seq = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if code := verify(); code == exitOK {
+		t.Error("audit verify accepts a changed world")
+	}
 }

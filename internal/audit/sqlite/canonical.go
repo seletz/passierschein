@@ -28,17 +28,25 @@ const canonicalVersionExec = "a38-audit-v2"
 // keeps "a38-audit-v1" or "a38-audit-v2".
 const canonicalVersionAccount = "a38-audit-v3"
 
+// canonicalVersionTailnet is the first field of the canonical form of an
+// entry with a field of the way over the tailnet (D90, G61). The form has
+// the fields of "a38-audit-v3" and the fields of the VM after them. A local
+// entry keeps its form.
+const canonicalVersionTailnet = "a38-audit-v4"
+
 // form says which version of the canonical form an entry uses. The choice
 // is in this one place: to extend "a38-audit-v2" with the accounts
 // instead of the version "a38-audit-v3" (G52), change only this function.
-func form(e audit.Entry) (version string, withExec, withAccounts bool) {
+func form(e audit.Entry) (version string, withExec, withAccounts, withTailnet bool) {
 	switch {
+	case e.HasTailnet():
+		return canonicalVersionTailnet, true, true, true
 	case e.HasAccount():
-		return canonicalVersionAccount, true, true
+		return canonicalVersionAccount, true, true, false
 	case e.Command != nil || e.Execution != nil:
-		return canonicalVersionExec, true, false
+		return canonicalVersionExec, true, false, false
 	default:
-		return canonicalVersion, false, false
+		return canonicalVersion, false, false, false
 	}
 }
 
@@ -93,6 +101,12 @@ func form(e audit.Entry) (version string, withExec, withAccounts bool) {
 //  25. the number of variables of the command (0 without a command), then
 //     the account of each variable
 //
+// An entry of a VM (D90) starts with the version text "a38-audit-v4", has
+// the fields 2 to 25 of "a38-audit-v3" (also without an account), and adds:
+//
+//  26. "tailnet" (the way), World, NodeID, VMName, the number of tags, then
+//     each tag
+//
 // The length prefix makes the form unambiguous: no text of one field can
 // move into the next field. The form does not contain PrevHash and Hash;
 // [entryHash] adds PrevHash.
@@ -111,7 +125,7 @@ func canonical(e audit.Entry) []byte {
 			put("0")
 		}
 	}
-	version, exec, accounts := form(e)
+	version, exec, accounts, tailnet := form(e)
 	put(version)
 	put(strconv.FormatUint(e.Seq, 10))
 	num(e.Time.UTC().UnixNano())
@@ -189,11 +203,22 @@ func canonical(e audit.Entry) []byte {
 	}
 	if e.Command == nil {
 		num(0)
+	} else {
+		num(int64(len(e.Command.Env)))
+		for _, v := range e.Command.Env {
+			put(v.Account)
+		}
+	}
+	if !tailnet {
 		return b
 	}
-	num(int64(len(e.Command.Env)))
-	for _, v := range e.Command.Env {
-		put(v.Account)
+	put(string(audit.TransportTailnet))
+	put(e.Verified.World)
+	put(e.Verified.NodeID)
+	put(e.Verified.VMName)
+	num(int64(len(e.Verified.Tags)))
+	for _, tag := range e.Verified.Tags {
+		put(tag)
 	}
 	return b
 }
