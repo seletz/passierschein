@@ -71,6 +71,18 @@ func TestTextExecWay(t *testing.T) {
 		// The grants.
 		"A grant lasts as long as the human allows. In dev it can last some hours. In test it is short and is valid only for the same program.\n",
 		"In prod there is no grant: each command needs a new approval.\n",
+		// The binding of a shell, an interpreter or a starter (issue 246).
+		"For a shell, an interpreter or a starter, a grant in test is valid only for the same command: the same arguments and the same `cwd`.\n",
+		"To use one approval for more than one call, call the program directly: `kubectl ...`, not `sh -c 'kubectl ...'`.\n",
+		"Then a grant in test is valid only for the same command. See \"Grants\".\n",
+		// The reason for run_with_credentials also in dev.
+		"`request_credentials` puts the value into the tool answer, thus into your context and your transcript. A command that needs the value then also has it in its command line.\n",
+		// A value for the stdin of a child process.
+		"sh -c 'printf %s \"$DB_PASSWORD\" | program --password-stdin'\n",
+		"This is a shell command. The grant rule for a shell applies.\n",
+		// The wait for the answer.
+		"The human has 2 minutes to answer the approval window. A request can also wait behind other requests.\n",
+		"Your MCP client can move the call to the background before the answer comes. Then wait for the result. Do not send the request again.\n",
 		// The codes.
 		"- `exec_required`: this vault gives values only through `run_with_credentials`. Send the same task once with `run_with_credentials`. Do not use another way.\n",
 		"- `exec_failed`: a38 could not start the command after delivery. Stop and tell the human.\n",
@@ -84,6 +96,7 @@ func TestTextExecWay(t *testing.T) {
 		"Pass a value only to the program that needs it",
 		"It is valid for a short time",
 		"not a dev vault",
+		"Then each command needs its own approval.",
 		"If `a38 mcp` has no such tool",
 	} {
 		if strings.Contains(text, gone) {

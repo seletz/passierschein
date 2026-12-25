@@ -21,5 +21,11 @@ APP_DEBUG="$(swift build -c debug --show-bin-path)/Passierschein"
 [ -x "$APP_DEBUG" ] || { echo "app-e2e: no debug app at $APP_DEBUG" >&2; exit 1; }
 
 cd "$ROOT"
+# The same flags as `mise run build`: then both builds below (the test and
+# the a38 that the test builds) take the packages from the Go build cache. A
+# -tags option replaces the tags of GOFLAGS, so they are named again.
+flags=$(go env GOFLAGS)
+tags=$(printf '%s\n' $flags | sed -n 's/^-tags=//p')
+export GOFLAGS="$flags -trimpath"
 echo "app-e2e: two short windows open on the screen; no Touch ID is used." >&2
-A38_APP_DEBUG="$APP_DEBUG" go test -tags appe2e -run '^TestAppE2E$' -count=1 -v ./cmd/a38
+A38_APP_DEBUG="$APP_DEBUG" go test -tags "appe2e${tags:+,$tags}" -run '^TestAppE2E$' -count=1 -v ./cmd/a38
