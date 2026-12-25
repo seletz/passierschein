@@ -8,7 +8,7 @@ stand: '2026-12-18'
 order: 13
 headless: true
 status: aktiv
-umsetzung: zu-bauen
+umsetzung: teilweise
 beweist: [F34, D121]
 ---
 # T87 — Der Auth-Key für das Gerät bleibt nach der Aufnahme nirgends zurück

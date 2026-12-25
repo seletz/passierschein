@@ -16,7 +16,6 @@ const (
 	codeRejected    = "rejected"
 	codeInvalid     = "invalid_request"
 	codeNotFound    = "not_found"
-	codeEnrolClosed = "enrolment_closed"
 	codeUnavailable = "unavailable"
 )
 
@@ -86,7 +85,9 @@ func Handler(d *Desk, identify Identify, refused func(n Node, reason error)) htt
 		default:
 			var in EnrolRequest
 			if err := read(w, r, &in); err != nil {
-				fail(w, r, refused, err)
+				// Also here the node does not learn of the window.
+				refused(n, err)
+				reject(w)
 				return
 			}
 			s, err := d.Enrol(n, in)
@@ -95,7 +96,7 @@ func Handler(d *Desk, identify Identify, refused func(n Node, reason error)) htt
 	})
 }
 
-// reject answers a node that is not a device, and ends its connection.
+// reject is the one answer for each rejection. It ends the connection.
 func reject(w http.ResponseWriter) {
 	w.Header().Set("Connection", "close")
 	write(w, http.StatusForbidden, errorBody{codeRejected})
@@ -127,6 +128,10 @@ func answer(w http.ResponseWriter, r *http.Request, refused func(Node, error), v
 func fail(w http.ResponseWriter, r *http.Request, refused func(Node, error), err error) {
 	refused(node(r), err)
 	status, code := codeOf(err)
+	if status == http.StatusForbidden {
+		reject(w)
+		return
+	}
 	write(w, status, errorBody{code})
 }
 
@@ -136,8 +141,6 @@ func codeOf(err error) (int, string) {
 	switch {
 	case errors.Is(err, ErrFormat):
 		return http.StatusBadRequest, codeInvalid
-	case errors.Is(err, ErrEnrolClosed):
-		return http.StatusForbidden, codeEnrolClosed
 	case errors.Is(err, ErrUnavailable):
 		return http.StatusServiceUnavailable, codeUnavailable
 	}

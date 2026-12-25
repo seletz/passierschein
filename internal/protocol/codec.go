@@ -44,12 +44,15 @@ var (
 	// AdminRequests are the messages that the daemon accepts on the admin
 	// socket.
 	AdminRequests = Set{"admin request", map[Type]func() Message{
-		TypeGrantsList:  func() Message { return new(GrantsList) },
-		TypeGrantRevoke: func() Message { return new(GrantRevoke) },
-		TypeStatus:      func() Message { return new(Status) },
-		TypeFaultClear:  func() Message { return new(FaultClear) },
-		TypeVMsList:     func() Message { return new(VMsList) },
-		TypeVMChange:    func() Message { return new(VMChange) },
+		TypeGrantsList:   func() Message { return new(GrantsList) },
+		TypeGrantRevoke:  func() Message { return new(GrantRevoke) },
+		TypeStatus:       func() Message { return new(Status) },
+		TypeFaultClear:   func() Message { return new(FaultClear) },
+		TypeVMsList:      func() Message { return new(VMsList) },
+		TypeVMChange:     func() Message { return new(VMChange) },
+		TypeDeviceEnrol:  func() Message { return new(DeviceEnrol) },
+		TypeDevicesList:  func() Message { return new(DevicesList) },
+		TypeDeviceRemove: func() Message { return new(DeviceRemove) },
 	}}
 	// AdminResponses are the messages that the daemon sends on the admin
 	// socket.
@@ -60,6 +63,9 @@ var (
 		TypeFaultClearResult: func() Message { return new(FaultClearResult) },
 		TypeVMs:              func() Message { return new(VMs) },
 		TypeVMChanged:        func() Message { return new(VMChanged) },
+		TypeDeviceEnrolled:   func() Message { return new(DeviceEnrolled) },
+		TypeDevices:          func() Message { return new(Devices) },
+		TypeDeviceRemoved:    func() Message { return new(DeviceRemoved) },
 		TypeError:            func() Message { return new(ErrorResponse) },
 	}}
 )

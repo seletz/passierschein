@@ -45,7 +45,7 @@ var commands = []command{
 	{"tui", "Show approvals and deliveries of the audit log in the terminal (read-only, macOS)", runTUI},
 	{"config", "Manage the configuration file (path, show, init, validate, vault, project) and the 1Password token", runConfig},
 	{"world", "Join a world (the tailnet of VMs) and show the state of its node", runWorld},
-	{"device", "Join the node of the approval on an own device and show its state", runDevice},
+	{"device", "Manage the approval on an own device: join its node, enrol, list and remove devices", runDevice},
 	{"service", "Install, remove, restart and show the daemon as a LaunchAgent (macOS)", runService},
 	{"doctor", "Check the state of a38 and name the next step for each finding", runDoctor},
 	{"selftest", "Check this binary: sdk-core runs the core of the 1Password SDK once (macOS)", runSelftest},

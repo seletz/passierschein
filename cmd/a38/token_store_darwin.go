@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/keychain"
 	"github.com/seletz/passierschein/internal/token"
 )
@@ -15,6 +16,10 @@ import (
 // exists only for a manual test of a built binary with a dummy value; the
 // name must start with "a38-test-". It never carries a token.
 const envTestKeychainService = "A38_TEST_KEYCHAIN_SERVICE"
+
+// systemKeyStore returns the keychain item of the signing key of the daemon
+// for the devices (G68).
+func systemKeyStore() (device.KeyStore, error) { return keychain.SigningKey(), nil }
 
 // systemTokenStore returns the keychain item of the token of an account
 // (D72). The account name config.LegacyAccount gives the item of the

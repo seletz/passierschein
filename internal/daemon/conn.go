@@ -100,6 +100,12 @@ func requestID(m protocol.Message) string {
 		return m.ID
 	case *protocol.VMChange:
 		return m.ID
+	case *protocol.DeviceEnrol:
+		return m.ID
+	case *protocol.DevicesList:
+		return m.ID
+	case *protocol.DeviceRemove:
+		return m.ID
 	case *protocol.RequestExec:
 		return m.ID
 	case *protocol.ExecResult:
@@ -398,6 +404,12 @@ func (s *Server) adminRequest(ctx context.Context, msg protocol.Message) protoco
 		}
 		s.log.Info("the VMs of a world changed", "action", m.Action, "world", m.World, "node_id", m.NodeID, "vm_name", m.Name, "project", m.Project, "ended_sessions", ended)
 		return &protocol.VMChanged{ID: id, EndedSessions: ended}
+	case *protocol.DeviceEnrol:
+		return s.deviceEnrol(ctx, id)
+	case *protocol.DevicesList:
+		return s.devicesList(id)
+	case *protocol.DeviceRemove:
+		return s.deviceRemove(id, m.Name)
 	case *protocol.FaultClear:
 		r, perr := s.admin.FaultClear(ctx, m)
 		if r != nil {

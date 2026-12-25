@@ -1,0 +1,9 @@
+id: D133
+zustand: eingeloest
+titel: Ein Eintrag mit Feldern des Geräts nutzt die kanonische Form a38-audit-v5
+bezug: '#223'
+schluessel: '#223/audit-form-v5'
+lauf: '2.3'
+branch: feat/223-geraet-2-aufnahme
+reserviert_am: '2026-12-18'
+eingeloest_am: '2026-12-18'

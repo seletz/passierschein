@@ -181,7 +181,7 @@ func fileWorld(t *testing.T, broker *fakeBroker, w World) (r *running, path stri
 	}
 	return startServer(t, cfg, broker, func(s *Server) {
 		s.worlds = []World{w}
-		s.vms = newAdmission(cfg.Worlds, path, data, clock.System{})
+		s.vms = newAdmission(cfg.Worlds, config.NewFile(path, data), clock.System{})
 	}), path
 }
 
@@ -254,7 +254,7 @@ func TestWorldRejectsAdmin(t *testing.T) {
 func TestVMConnectionLimit(t *testing.T) {
 	cfg := worldConfig(t)
 	cfg.Worlds[0].VMs = append(cfg.Worlds[0].VMs, config.VM{NodeID: "nBeispiel2CNTRL", Name: "vm-zwei", Project: "beispielprojekt"})
-	a := newAdmission(cfg.Worlds, "", nil, clock.System{})
+	a := newAdmission(cfg.Worlds, config.NewFile("", nil), clock.System{})
 	key := vmKey{"welt-a", "nBeispiel1CNTRL"}
 	var leave func()
 	for i := range maxVMConns {
@@ -350,7 +350,7 @@ func TestWorldStatusAndStop(t *testing.T) {
 func TestWaitingVMs(t *testing.T) {
 	now := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	clk := clock.NewFake(now)
-	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
+	a := newAdmission(worldConfig(t).Worlds, config.NewFile("", nil), clk)
 	for i := range maxWaiting + 3 {
 		node := PeerNode{NodeID: fmt.Sprintf("nBeispiel%dCNTRL", i), Name: "vm\x1b[2J-neu\n", Tags: []string{"tag:agent"}}
 		for range 2 {
@@ -683,7 +683,7 @@ func nodeOf(i int) PeerNode {
 // admission of a new VM.
 func TestWaitingVMExpires(t *testing.T) {
 	clk := clock.NewFake(time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC))
-	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
+	a := newAdmission(worldConfig(t).Worlds, config.NewFile("", nil), clk)
 	for i := range maxWaiting {
 		if err := a.wait("welt-a", nodeOf(i)); err != nil {
 			t.Fatal(err)
@@ -702,7 +702,6 @@ func TestWaitingVMExpires(t *testing.T) {
 		t.Errorf("%d VMs wait after %s", n, waitPeriod)
 	}
 	admit := &protocol.VMChange{Action: protocol.VMAdmit, World: "welt-a", NodeID: "nBeispiel0CNTRL", Name: "vm", Project: "beispielprojekt"}
-	a.path = "unused"
 	if _, perr := a.change(admit); perr == nil || perr.Code != protocol.CodeNotFound {
 		t.Errorf("admission of an expired attempt: %v, want not_found", perr)
 	}
@@ -717,7 +716,7 @@ func TestDiscardVM(t *testing.T) {
 	start := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 	clk := clock.NewFake(start)
 	// The discard needs no configuration file.
-	a := newAdmission(worldConfig(t).Worlds, "", nil, clk)
+	a := newAdmission(worldConfig(t).Worlds, config.NewFile("", nil), clk)
 	for i := range maxWaiting {
 		if err := a.wait("welt-a", nodeOf(i)); err != nil {
 			t.Fatal(err)

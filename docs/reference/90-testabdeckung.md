@@ -118,9 +118,13 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T60") }} | teilweise | Task `deps:tsnet:check`, Task `deps:linux:check` | Schritt 2 sucht zwei andere Zeichenketten als der Designtext ({{ ref("G74") }}) |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
-| {{ ref("T71") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`; `daemon`: `TestDeviceNodeRejectsPeer`; `device`: `TestHandlerRejects` | Issue 223; die Prüfung des Knotens. Das unbestätigte Gerät und die Entscheidung eines anderen Geräts fehlen. |
+| {{ ref("T71") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`; `daemon`: `TestDeviceNodeRejectsPeer`; `device`: `TestHandlerRejects`, `TestEnrolment` (unbestätigtes Gerät) | Issue 223; die Entscheidung eines anderen Geräts fehlt |
+| {{ ref("T75") }} | umgesetzt | `device`: `TestEnrolment` (Schritte 7, 10), `TestEnrolmentNeedsTouchIDToOpen` (1), `TestEnrolRejects` (2, 3, 8, 9), `TestEnrolOnce` (4), `TestEnrolExpires` (5), `TestEnrolmentNeedsTouchIDToConfirm` (6), `TestEnrolmentFailsClosed`; `daemon`: `TestDeviceEnrolOverAdminSocket` (1); `cmd/a38`: `TestServeEnrolment` (7, über einen Knoten im Testprozess) | Issue 223; Touch ID ist ein Aufruf des Tests. Abweichung in Schritt 3: Ein falscher HMAC schließt das Fenster nicht ({{ ref("G82") }}). |
 | {{ ref("T76") }} | teilweise | `config`: `TestDeviceApprovalRejects` | Issue 223; nur Schritt 5 |
-| {{ ref("T77") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`, `TestServeWithoutDeviceNode`; `daemon`: `TestDeviceNodeHasNoOtherProtocol`; `device`: `TestHandlerRejects`; `config`: `TestDeviceApprovalAbsent` | Issue 223; Schritt 5 fehlt |
+| {{ ref("T77") }} | teilweise | `cmd/a38`: `TestServeDeviceNode`, `TestServeWithoutDeviceNode`; `daemon`: `TestDeviceNodeHasNoOtherProtocol`, `TestDeviceNodeLimits`, `TestDeviceNodeTimeouts`; `device`: `TestHandlerRejects`; `config`: `TestDeviceApprovalAbsent` | Issue 223; Schritt 5 fehlt |
+| {{ ref("T80") }} | teilweise | `device`: `TestRemove`; `daemon`: `TestDeviceCommands`; `cmd/a38`: `TestServeEnrolment` | Issue 223; Entfernen ohne Neustart. Grants, Entscheidung und Mitteilung fehlen. |
+| {{ ref("T82") }} | umgesetzt | `device`: `TestCheckStart` (Schritte 2 bis 4); `cmd/a38`: `TestServeEnrolment` (1, 2 und 4) | Issue 223; kein Test öffnet das echte Backend. Schritt 3 prüft nur die Startprüfung. |
+| {{ ref("T87") }} | teilweise | `device`: `TestEnrolment`, `TestEnrolExpires`, `TestEnrolmentLog`, `TestEnrolRejects`, `TestHandlerHidesWindow`; `cmd/a38`: `TestServeEnrolment` | Issue 223; nur die Seite des Daemons. Beitritt und Zustand der App (Schritte 3 und 5) gehören zu Issue 224. |
 
 ## Was die Lücken bedeuten
 

@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -19,6 +20,10 @@ import (
 
 	"tailscale.com/tsnet"
 
+	"github.com/seletz/passierschein/internal/audit"
+	"github.com/seletz/passierschein/internal/audit/sqlite"
+	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/device"
 	"github.com/seletz/passierschein/internal/tailnet/tailnettest"
 )
 
@@ -99,13 +104,18 @@ func publicKey(t *testing.T) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// callNode sends a message from a node to the node of the approval.
+// callNode sends an empty message from a node to the node of the approval.
 func callNode(t *testing.T, from *tsnet.Server, address, path string) (int, string) {
+	t.Helper()
+	return sendNode(t, from, address, path, "{}")
+}
+
+func sendNode(t *testing.T, from *tsnet.Server, address, path, body string) (int, string) {
 	t.Helper()
 	conn := tailnettest.Dial(t, from, address, 8439)
 	c := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{DisableKeepAlives: true,
 		DialContext: func(context.Context, string, string) (net.Conn, error) { return conn, nil }}}
-	res, err := c.Post("http://a38-freigabe"+path, "application/json", strings.NewReader("{}"))
+	res, err := c.Post("http://a38-freigabe"+path, "application/json", strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,16 +138,16 @@ func TestServeDeviceNode(t *testing.T) {
 	worldControlURL = func(string) string { return world.URL }
 	t.Cleanup(func() { worldControlURL = old })
 
-	device := s.net.Node(t, "geraet-beispiel")
+	phone := s.net.Node(t, "geraet-beispiel")
 	s.write(t, fmt.Sprintf("worlds:\n  - name: welt-a\ndevice_approval:\n  devices:\n    - {name: geraet-beispiel, node_id: %s, key: %s, plain_key: %s, confirmed_with: touch_id}\n",
-		nodeID(t, device), publicKey(t), publicKey(t)))
+		nodeID(t, phone), publicKey(t), publicKey(t)))
 	log := serveInTest(t, s.config, s.fakeFile)
 	address := s.address(t)
 
-	if status, body := callNode(t, device, address, "/v1/challenge"); status != http.StatusServiceUnavailable {
+	if status, body := callNode(t, phone, address, "/v1/challenge"); status != http.StatusServiceUnavailable {
 		t.Errorf("device: %d %s", status, body)
 	}
-	if status, body := callNode(t, device, address, "/v1/grants"); status != http.StatusNotFound {
+	if status, body := callNode(t, phone, address, "/v1/grants"); status != http.StatusNotFound {
 		t.Errorf("device, unknown call: %d %s", status, body)
 	}
 	if status, body := callNode(t, s.net.Node(t, "fremdes-geraet"), address, "/v1/challenge"); status != http.StatusForbidden {
@@ -211,4 +221,109 @@ func TestConfigShowDevices(t *testing.T) {
 			t.Errorf("output does not hold %q:\n%s", want, out.String())
 		}
 	}
+}
+
+// enrolmentFile waits for the QR code of the fake UI.
+func enrolmentFile(t *testing.T, dir string) (url, code string) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		data, err := os.ReadFile(filepath.Join(dir, "device-approval", device.FakeEnrolFile))
+		var qr struct{ URL, Code string }
+		if err == nil && json.Unmarshal(data, &qr) == nil {
+			return qr.URL, qr.Code
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no QR code")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// T75 (step 7), T80 (steps 3 and 5, part), T82 (steps 2 and 4), UC21, UC24:
+// a device enrols over the node of the approval. The configuration names it,
+// a real backend refuses it, and after the removal it is out at once.
+func TestServeEnrolment(t *testing.T) {
+	s := newDeviceSetup(t, "")
+	if code, _, errOut := s.join(worldKey); code != exitOK {
+		t.Fatal(errOut)
+	}
+	serveInTest(t, s.config, s.fakeFile)
+	address := s.address(t)
+	phone := s.net.Node(t, "geraet-beispiel")
+
+	var out, errOut bytes.Buffer
+	done := make(chan int, 1)
+	go func() { done <- runDevice([]string{"enrol", "--config", s.config}, &out, &errOut) }()
+	url, code := enrolmentFile(t, s.dir)
+	if url != "http://"+net.JoinHostPort(address, "8439") {
+		t.Errorf("address of the QR code = %q", url)
+	}
+	key, _ := base64.StdEncoding.DecodeString(publicKey(t))
+	plain, _ := base64.StdEncoding.DecodeString(publicKey(t))
+	proof, err := device.EnrolProof(code, key, plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(device.EnrolRequest{Key: key, PlainKey: plain, Proof: proof})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, answer := sendNode(t, phone, address, "/v1/enrol", string(body)); status != http.StatusOK || !strings.Contains(answer, "signature") {
+		t.Fatalf("enrol: %d %s", status, answer)
+	}
+	if exit := <-done; exit != exitOK || !strings.Contains(out.String(), "without Touch ID") {
+		t.Fatalf("a38 device enrol: exit code %d: %s%s", exit, out.String(), errOut.String())
+	}
+	if status, answer := callNode(t, phone, address, "/v1/challenge"); status == http.StatusForbidden {
+		t.Errorf("the enrolled device is refused: %s", answer)
+	}
+
+	cfg, err := config.Load(s.config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := cfg.DeviceApproval.Devices; len(d) != 1 || d[0].NodeID != nodeID(t, phone) || d[0].ConfirmedWith != config.ConfirmedNone {
+		t.Fatalf("devices of the configuration = %+v", d)
+	}
+	name := cfg.DeviceApproval.Devices[0].Name
+	var real bytes.Buffer
+	if exit := serve(t.Context(), []string{"--config", s.config, "--backend", "1password", "--ui", "app"}, &real, &real); exit != exitFailure || !strings.Contains(real.String(), name) {
+		t.Errorf("real backend: exit code %d: %s", exit, real.String())
+	}
+
+	// T82 (step 1): a real backend accepts no UI without Touch ID.
+	real.Reset()
+	if exit := serve(t.Context(), []string{"--config", s.config, "--backend", "1password", "--ui", "auto-approve"}, &real, &real); exit == exitOK || !strings.Contains(real.String(), "needs --ui app") {
+		t.Errorf("real backend with auto-approve: exit code %d: %s", exit, real.String())
+	}
+
+	out.Reset()
+	if exit := runDevice([]string{"list", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), name) {
+		t.Errorf("list: exit code %d: %s", exit, out.String())
+	}
+	if exit := runDevice([]string{"remove", name, "--config", s.config}, &out, &errOut); exit != exitOK {
+		t.Fatalf("remove: exit code %d: %s", exit, errOut.String())
+	}
+	if status, _ := callNode(t, phone, address, "/v1/challenge"); status != http.StatusForbidden {
+		t.Errorf("a removed device gets %d", status)
+	}
+	if cfg, err = config.Load(s.config); err != nil || len(cfg.DeviceApproval.Devices) != 0 {
+		t.Errorf("the configuration still names the device: %v", err)
+	}
+
+	store, err := sqlite.OpenReadOnly(cfg.Paths.AuditFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	entries, err := store.List(t.Context(), audit.Filter{Types: []audit.EventType{audit.EventEnrolmentOpened, audit.EventDeviceRegistered, audit.EventDeviceConfirmed, audit.EventDeviceRemoved}})
+	if err != nil || len(entries) != 4 || entries[3].Device.Name != name {
+		t.Errorf("events = %+v, %v", entries, err)
+	}
+	if v, err := store.Verify(t.Context()); err != nil || !v.OK {
+		t.Errorf("Verify() = %+v, %v", v, err)
+	}
+	// T87 (step 4): no file holds the code.
+	(&worldSetup{dir: s.dir}).wantNoKey(t, code, out.String(), errOut.String())
 }
