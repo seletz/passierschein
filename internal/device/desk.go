@@ -43,6 +43,14 @@ type Options struct {
 	// EndGrants ends each grant that the device with the fingerprint
 	// approved, and returns their number (D120). It can be nil.
 	EndGrants func(fingerprint string) int
+	// Notifier sends the notices. Without it, no device gets one.
+	Notifier Notifier
+	// Locked reports whether the screen of the Mac is locked. Nil, or false,
+	// also means that the daemon does not know it (D112, G69).
+	Locked func() bool
+	// PushTokens is the file with the device tokens. Without it, they are
+	// in memory only.
+	PushTokens string
 	// Clock is the time source. Nil means the system clock.
 	Clock clock.Clock
 	// Logger gets the log lines. Nil means no log.
@@ -65,6 +73,10 @@ type Desk struct {
 	clock        clock.Clock
 	log          *slog.Logger
 
+	notifier      Notifier
+	locked        func() bool
+	pushTokenPath string
+
 	// enrolling is locked while an enrolment runs.
 	enrolling sync.Mutex
 
@@ -75,6 +87,8 @@ type Desk struct {
 	ticket     *Ticket
 	challenges []challenge
 	rejections map[string]rejection
+	// pushTokens holds the device token of each fingerprint.
+	pushTokens map[string]string
 }
 
 // New returns a desk.
@@ -88,13 +102,15 @@ func New(opts Options) (*Desk, error) {
 	}
 	d := &Desk{key: opts.Key, daemonKey: pub, store: opts.Store, ui: opts.UI, faked: opts.Faked, url: opts.URL,
 		record: opts.Record, endGrants: opts.EndGrants, clock: opts.Clock, log: opts.Logger, devices: slices.Clone(opts.Devices),
-		environments: slices.Clone(opts.Environments), rejections: map[string]rejection{}}
+		environments: slices.Clone(opts.Environments), rejections: map[string]rejection{},
+		notifier: opts.Notifier, locked: opts.Locked, pushTokenPath: opts.PushTokens}
 	if d.clock == nil {
 		d.clock = clock.System{}
 	}
 	if d.log == nil {
 		d.log = slog.New(slog.DiscardHandler)
 	}
+	d.loadPushTokens()
 	return d, nil
 }
 

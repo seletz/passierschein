@@ -352,7 +352,7 @@ Ohne den Abschnitt `device_approval` startet der Daemon keinen Knoten ({{ ref("D
 
 !!! warning "Im Aufbau"
     Der Daemon kann eine Anfrage an ein Gerät geben und dessen Entscheidung annehmen ([Protokoll des Geräts](87-protokoll-des-geraets.md)).
-    Die Mitteilung an das Gerät folgt.
+    Er sendet noch keine Mitteilung an das Gerät: Der Ort des APNs-Schlüssels ist offen ({{ ref("G68") }}). Der Mensch öffnet die App selbst.
     Die Freigabe-App am Mac hat noch keine Ansicht für die Aufnahme. Mit `--ui app` lehnt der Daemon die Aufnahme deshalb ab und nennt diesen Grund.
 
 | Aufruf | Wirkung |
@@ -383,6 +383,16 @@ Ein Gerät sieht nur Anfragen, deren Zugangsdaten alle in `dev` liegen ({{ ref("
 Die Frist beträgt in jedem Fall zwei Minuten ({{ ref("G76") }}).
 Scheitert das Popup am Mac, endet die Anfrage mit `ui_failed`, auch wenn ein Gerät sie zeigt ({{ ref("G77") }}).
 `a38 device remove` beendet die Grants, die das Gerät freigegeben hat. Grants vom Mac bleiben.
+
+### Mitteilung an das Gerät
+
+Der Code für die Mitteilung ist fertig und getestet. `a38 serve` schaltet ihn noch nicht ein und schreibt das beim Start in sein Log.
+
+- Der Daemon sendet höchstens eine Mitteilung je Anfrage und Gerät ({{ ref("D112") }}): sofort bei gesperrtem Mac, sonst nach 20 Sekunden ohne Entscheidung.
+- Der Daemon erkennt die Sperre noch nicht ({{ ref("G69") }}). Er behandelt den Mac deshalb als entsperrt.
+- Die Mitteilung hat einen festen Inhalt ohne Namen, Zahl und Kennung ({{ ref("D111") }}).
+- Ein Fehler beim Senden ändert die Anfrage nicht.
+- Das Gerätetoken liegt in `push-tokens.json` unter `paths.device_dir`, mit den Rechten `0600`. `a38 device remove` löscht es.
 
 ### Aufnahme
 
@@ -594,7 +604,7 @@ Der Eintrag behält diese Werte, auch wenn der Mensch die VM später ändert ode
 
 Ist `device_approval` eingeschaltet, nennt jede Entscheidung ihren Ort ({{ ref("D119") }}).
 
-- Die Ausgabe mit `--json` hat dafür das Feld `device`: `decided_via` (`mac` oder `device`), Name, Knoten-ID, Fingerabdruck, Bindung und Signatur.
+- Die Ausgabe mit `--json` hat dafür das Feld `device`: `decided_via` (`mac` oder `device`), Name, Knoten-ID, Fingerabdruck, Bindung, Signatur und der Zeitpunkt der Mitteilung (`notice_sent_at`, Nanosekunden seit 1970).
 - `a38 tui` zeigt Ort, Name, Knoten-ID und Fingerabdruck in der Detailansicht. Die Suche findet das Gerät.
 - Eine abgelehnte Nachricht eines Geräts ergibt das Ereignis `decision_rejected` mit dem Grund. Von vielen gleichen Versuchen schreibt der Daemon den 1., 10., 100. und so weiter.
 - Ohne `device_approval` ändert sich kein Eintrag.
