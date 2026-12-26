@@ -16,46 +16,22 @@ name: macOS
 # - the 1Password integration test T15 with the CI service account (vault
 #   passierschein.dev, read only).
 #
-# Cost: in a private repository a macOS minute counts ten times a Linux
-# minute. So pull requests run this workflow only when they touch a path
-# that matters for it (see the filter below); develop, the nightly run and a manual start always
-# run it.
+# Cost: the runner has little capacity and its minutes are scarce. So the job
+# "changes" runs first, on Linux, and the macOS job starts only for code that
+# macOS alone can check (scripts/ci-changes.sh, docs/reference/55-ci.md). This
+# holds for pull requests and for develop. The nightly run starts it for a new
+# commit, and at least once a week (scripts/ci-nightly.sh). A manual start
+# always runs it. There is no filter `paths` here: the rule has one place.
 on:
   push:
     branches:
       - develop
   schedule:
-    # Nightly, so that a change of the runner image, of 1Password or of
-    # the SDK shows without a push.
+    # Nightly: the net for what the rule does not see, and for a change of
+    # the runner image or of 1Password.
     - cron: "17 2 * * *"
   workflow_dispatch:
   pull_request:
-    # Only what the macOS job builds or runs. Documentation, design set
-    # files, Markdown and the other workflows do not start it: the job runs
-    # on a preview image with little capacity (docs/reference/55-ci.md).
-    # Keep the list of 55-ci.md in step with it.
-    paths:
-      - "**/*.go"
-      - "cmd/**"
-      - "internal/**"
-      - "go.mod"
-      - "go.sum"
-      - "app/**"
-      - "mise.toml"
-      - ".goreleaser.yml"
-      # The scripts that the job runs (app, release bundle, SBOM,
-      # 1Password test). Not demo.sh, release.sh and the other scripts.
-      - "scripts/app-*.sh"
-      - "scripts/release-app-bundle.sh"
-      - "scripts/release-app-check.sh"
-      - "scripts/release-app-lib.sh"
-      - "scripts/release-app-package.sh"
-      - "scripts/release-app-sign.sh"
-      - "scripts/sbom-check.sh"
-      - "scripts/onepassword-integration*.sh"
-      - "scripts/sdk-core-check.sh"
-      - "scripts/a38.entitlements"
-      - ".github/workflows/macos.yml"
 
 permissions:
   contents: read
@@ -69,7 +45,53 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # ci:nightly reads the results of the last runs.
+      actions: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    outputs:
+      # Empty for a manual start: the job macos then runs.
+      macos: ${{ steps.changes.outputs.macos || steps.nightly.outputs.macos }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Full history: the comparison needs the base.
+        with:
+          fetch-depth: 0
+
+      # Only mise itself. No cache: it would be one without the tools, under
+      # the key of the jobs that need them.
+      - name: Set up mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install: false
+          cache: false
+
+      - name: Select the jobs
+        id: changes
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: mise run ci:changes
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_BEFORE: ${{ github.event.before }}
+
+      - name: Is the nightly run necessary
+        id: nightly
+        if: github.event_name == 'schedule'
+        run: mise run ci:nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # ci:nightly finds this job by its name.
   macos:
+    needs: changes
+    # Unless exactly "false": if the selection fails, the job runs.
+    if: ${{ !cancelled() && needs.changes.outputs.macos != 'false' }}
     # Image with Xcode 27 (macOS 27, arm64). Xcode 27.2 is the SDK that the
     # pinned Swift 6.4.2 of the app tasks is built for; macos-26 has Xcode
     # 26.6 only. The label is a public preview of GitHub; see
@@ -156,7 +178,7 @@ jobs:
       # and checksums. The Developer ID and the notarization need the
       # secrets and run only in release.yml and signed-snapshot.yml.
       # Only the darwin targets: the bundle needs no other. ci.yml builds and
-      # checks all four targets for each pull request and each push.
+      # checks all four targets for each change of Go code.
       - name: Snapshot for the release bundle
         run: mise run release:snapshot:darwin
 
