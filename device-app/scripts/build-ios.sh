@@ -33,19 +33,12 @@ xcode "build-ios-$kind" build -configuration Release -derivedDataPath "$BUILD/io
   -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO ${args[@]+"${args[@]}"}
 
 app="$BUILD/ios-$kind/Build/Products/Release-iphoneos/DeviceApp.app"
+check_ios_app "$app" "$kind"
 binaries=("$app/DeviceApp")
 if [ "$kind" = node ]; then binaries+=("$app/Frameworks/TailscaleKit.framework/TailscaleKit"); fi
 for binary in "${binaries[@]}"; do
-  vtool -show-build "$binary" | grep -E "platform IOS$" >/dev/null || fail "$binary is not for iOS"
   if codesign -dvv "$binary" 2>&1 | grep '^Authority=' >/dev/null; then fail "$binary has a signature"; fi
 done
 [ ! -e "$app/embedded.mobileprovision" ] || fail "the app has a profile"
-# The names of the types are in the binary.
-text=$(strings -a "$app/DeviceApp")
-grep "EnclaveKeys" <<<"$text" >/dev/null || fail "the app has no keys of the Secure Enclave"
-if grep -E "SoftwareKeys|req-demo" <<<"$text" >/dev/null; then fail "the app has a software key or the test switches"; fi
-if [ "$kind" = node ]; then
-  grep "NodeTransport" <<<"$text" >/dev/null || fail "the app has no own node"
-fi
 echo "device-app: builds for iOS, not signed, Secure Enclave keys only"
 du -sh "$app"

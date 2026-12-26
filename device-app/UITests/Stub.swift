@@ -35,7 +35,7 @@ struct Stub {
     func forgetDevice() throws { _ = try Self.call(base.appending(path: "running/\(id)/forget"), "POST") }
     func stop() throws { _ = try Self.call(base.appending(path: "running/\(id)/stop"), "POST") }
 
-    private static func call(_ url: URL, _ method: String) throws -> Data {
+    static func call(_ url: URL, _ method: String, timeout: TimeInterval = 10) throws -> Data {
         var request = URLRequest(url: url)
         request.httpMethod = method
         let done = DispatchSemaphore(value: 0)
@@ -45,7 +45,7 @@ struct Stub {
             result = error.map { .failure($0) } ?? (status == 200 ? .success(data ?? Data()) : .failure(URLError(.badServerResponse)))
             done.signal()
         }.resume()
-        _ = done.wait(timeout: .now() + 10)
+        _ = done.wait(timeout: .now() + timeout)
         return try result.get()
     }
 }

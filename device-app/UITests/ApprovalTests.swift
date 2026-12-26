@@ -25,7 +25,9 @@ class AppTestCase: XCTestCase {
         return found
     }
 
-    func enrol(_ stub: Stub, _ arguments: [String] = []) -> XCUIApplication {
+    func enrol(_ stub: Stub, _ arguments: [String] = []) -> XCUIApplication { enrol(line: stub.line, arguments) }
+
+    func enrol(line text: String, _ arguments: [String] = []) -> XCUIApplication {
         let app = launch(["-reset", "YES"] + arguments)
         let line = wait(app, "line")
         // On a slow Mac the first tap can come before the page is ready.
@@ -34,7 +36,7 @@ class AppTestCase: XCTestCase {
             line.tap()
             if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: line)], timeout: 5) == .completed { break }
         }
-        line.typeText(stub.line)
+        line.typeText(text)
         // The keyboard can hide the button.
         line.typeText("\n")
         let button = wait(app, "enrol")

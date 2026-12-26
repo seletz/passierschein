@@ -1,8 +1,9 @@
 # Common parts of the device-app scripts. Source it from bash.
 #
-# No build here has a signing identity. All are for the simulator, except
-# build-ios.sh and "tailscalekit.sh device", which sign nothing. No
-# script installs on a device, uses an Apple account or opens Xcode.
+# Only build-device.sh signs, and only with the parameters of the owner. All
+# other builds have no signing identity. They are for the simulator, except
+# build-ios.sh and "tailscalekit.sh device". No script installs on a device or
+# opens Xcode.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 APP_ID=invalid.example.passierschein.device
 BUILD="$ROOT/device-app/build"
@@ -54,4 +55,25 @@ simulator() {
   udid=$(xcrun simctl list devices available | sed -nE "s/^ *$name \(([0-9A-F-]{36})\).*/\1/p" | head -n 1)
   if [ -z "$udid" ]; then udid=$(xcrun simctl create "$name" "$type"); fi
   echo "$udid"
+}
+
+# check_ios_app <app> <node|direct>: fails if an app for iOS devices has not
+# the keys of the Secure Enclave, or has a software key or the test switches.
+check_ios_app() {
+  local app=$1 binary text
+  local binaries=("$app/DeviceApp")
+  if [ "$2" = node ]; then binaries+=("$app/Frameworks/TailscaleKit.framework/TailscaleKit"); fi
+  for binary in "${binaries[@]}"; do
+    vtool -show-build "$binary" | grep -E "platform IOS$" >/dev/null || { echo "device-app: $binary is not for iOS" >&2; return 1; }
+  done
+  # The names of the types are in the binary.
+  text=$(strings -a "$app/DeviceApp")
+  grep "EnclaveKeys" <<<"$text" >/dev/null || { echo "device-app: the app has no keys of the Secure Enclave" >&2; return 1; }
+  if grep -E "SoftwareKeys|req-demo" <<<"$text" >/dev/null; then
+    echo "device-app: the app has a software key or the test switches" >&2
+    return 1
+  fi
+  if [ "$2" = node ]; then
+    grep "NodeTransport" <<<"$text" >/dev/null || { echo "device-app: the app has no own node" >&2; return 1; }
+  fi
 }
