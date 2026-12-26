@@ -7,7 +7,7 @@ render_macros: true
 ---
 # Testabdeckung
 
-Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }} und {{ ref("T62") }}) den Tests zu.
+Diese Seite ordnet jeden Testfall des Designs ({{ ref("T1") }} bis {{ ref("T52") }}, {{ ref("T61") }}, {{ ref("T62") }} und {{ ref("T91") }} bis {{ ref("T94") }}) den Tests zu.
 Sie gilt für die Stufen 1 bis 3 und den Stand nach dem Release `v0.1.0` (2026-11-12).
 Die Tests sind Go-Tests, Swift-Tests der App und Prüfungen der CI.
 Die Zuordnung stammt aus dem Code, nicht aus den Texten der Pull Requests.
@@ -27,7 +27,7 @@ Es nutzt `vorhanden` dafür.
 
 ## Stand
 
-Von 54 Testfällen sind 49 umgesetzt, 3 teilweise und 2 zu bauen.
+Von 58 Testfällen sind 53 umgesetzt, 3 teilweise und 2 zu bauen.
 Zu bauen sind {{ ref("T32") }} und {{ ref("T33") }}.
 Die zehn Testfälle {{ ref("T32") }} bis {{ ref("T41") }} gehören zum exec-Weg für `0.3.0` ([Issue 91](https://github.com/seletz/passierschein/issues/91)).
 Ihre Entscheidungen {{ ref("D60") }} bis {{ ref("D68") }} sind bestätigt.
@@ -109,6 +109,10 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T52") }} | umgesetzt | `broker`: `TestExecTwoAccounts` | Mehrere Konten, exec-Weg, Issue 161; ohne echtes Konto |
 | {{ ref("T61") }} | umgesetzt | `onepassword`: `TestClassifyIgnoresStackTrace`, `TestReconnectAfterLoss`, `TestReconnectKeepsClient`, `TestReconnectRejectedToken`, `TestReconnectLimit`, `TestReconnectWithoutNetworkKeepsOldClient`, `TestReconnectAfterCanceledRequest`, `TestReconnectOnceForConcurrentCalls`, `TestAccountStateDuringLossAndAfter` | Issue 198; Meldungen mit dem echten Kern des SDK aufgezeichnet; ohne echtes Konto |
 | {{ ref("T62") }} | umgesetzt | `mcp`: `TestFirstCallAfterDaemonRestart` | Issue 198 |
+| {{ ref("T91") }} | umgesetzt | `cmd/a38`: `TestMCPReloadsConfiguration`, `TestMCPAddPathEndToEnd` (echte Prozesse) | Issue 266 |
+| {{ ref("T92") }} | umgesetzt | `mcp`: `TestNoProjectMessage`, `TestDaemonWithOldProjects`; `skill`: `TestTextNoProject`; `cmd/a38`: `TestMCPAddPathEndToEnd` (echte Prozesse) | Issue 266 |
+| {{ ref("T93") }} | umgesetzt | `cmd/a38`: `TestConfigRestartNote`, `TestConfigSymlinkNamesTarget`; `config`: `TestLocationCommand` | Issue 266 |
+| {{ ref("T94") }} | umgesetzt | `config`: `TestUnlistedWorktrees`, `TestLocationCommand`; `cmd/a38`: `TestConfigNamesUnlistedWorktrees` | Issue 266 |
 
 ## Was die Lücken bedeuten
 

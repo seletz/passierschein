@@ -30,6 +30,10 @@ const connectTimeout = 10 * time.Second
 // Dialer connects to the agent socket of the daemon.
 type Dialer func(ctx context.Context) (*client.Conn, error)
 
+// ProjectLookup returns the name of the project of a directory without
+// symbolic links (D49).
+type ProjectLookup func(dir string) (project string, ok bool)
+
 // Options configures a [Server].
 type Options struct {
 	// Dial connects to the agent socket. Required.
@@ -46,11 +50,18 @@ type Options struct {
 	// of run_with_credentials. Empty means the working directory of the
 	// process.
 	WorkDir string
-	// ProjectFor returns the name of the project of a directory without
-	// symbolic links (D49). run_with_credentials accepts only a cwd in
-	// the project of WorkDir (D64). Nil skips this check; the daemon
-	// checks again in each case.
-	ProjectFor func(dir string) (project string, ok bool)
+	// Projects returns the lookup of the projects in the current
+	// configuration file (D140). a38 mcp calls it before each check of a
+	// working directory, so that a change of the file applies without a
+	// restart. If the file cannot be loaded now, it returns the lookup of
+	// the last valid content and the error. run_with_credentials accepts
+	// only a cwd in the project of WorkDir (D64). Nil skips this check; the
+	// daemon checks again in each case.
+	Projects func() (ProjectLookup, error)
+	// ConfigCommand returns a command of a38 for the human that uses the
+	// same configuration file, for example for the words "config",
+	// "validate". Nil means the default file.
+	ConfigCommand func(words ...string) string
 	// Environ returns the environment of "a38 mcp": the base of the
 	// environment of a command and the PATH for the search of the
 	// program. Nil means os.Environ.
@@ -65,6 +76,8 @@ type Server struct {
 
 	mu   sync.Mutex
 	conn *client.Conn
+	// project is the project that the daemon gave the session of conn.
+	project string
 }
 
 // New returns a server with the three tools.
@@ -233,7 +246,8 @@ func (s *Server) connect(ctx context.Context, ss *mcp.ServerSession) (*client.Co
 		s.log.Warn("cannot connect to the daemon", "error", err)
 		return nil, s.unavailable("cannot connect to the daemon; the human must start \"a38 serve\"")
 	}
-	if _, err := conn.Hello(cctx, s.opts.SessionName, agentName(ss)); err != nil {
+	welcome, err := conn.Hello(cctx, s.opts.SessionName, agentName(ss))
+	if err != nil {
 		_ = conn.Close()
 		var perr *protocol.Error
 		if errors.As(err, &perr) {
@@ -243,7 +257,7 @@ func (s *Server) connect(ctx context.Context, ss *mcp.ServerSession) (*client.Co
 		s.log.Warn("hello failed", "error", err)
 		return nil, s.unavailable("the daemon did not accept the connection")
 	}
-	s.conn = conn
+	s.conn, s.project = conn, welcome.Project
 	return conn, nil
 }
 
@@ -279,7 +293,7 @@ func (s *Server) drop() {
 func (s *Server) failed(conn *client.Conn, err error) *mcp.CallToolResult {
 	var perr *protocol.Error
 	if errors.As(err, &perr) {
-		return toolError(perr)
+		return toolError(s.withStaleDaemon(conn, perr))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

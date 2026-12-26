@@ -113,6 +113,12 @@ Nach einem Neustart des Daemons verbindet es sich schon im ersten Aufruf neu ({{
 Eine neue Verbindung ist eine neue Sitzung.
 Die Grants der alten Sitzung sind dann weg.
 
+## Verhalten nach einer Änderung der Projekte
+
+`a38 mcp` liest die Projekte vor jedem Kommando neu ({{ ref("D140") }}).
+Du musst den Server im Client nicht neu verbinden.
+Der Daemon braucht einen Neustart ([Konfiguration anlegen und ändern](26-konfiguration-anlegen-und-aendern.md#worktrees-neben-dem-repository)).
+
 ## Prüfen
 
 1. Starte `a38 serve`.

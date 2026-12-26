@@ -46,6 +46,13 @@ func (c configCheck) Run(_ context.Context, st *State) []Result {
 				"create the directory or fix the path in the configuration file, then restart the daemon (a38 serve)"))
 		}
 	}
+	// A directory for worktrees that is not listed is only a proposal: the
+	// human decides whether it belongs to the project (issue 266).
+	for _, p := range cfg.Projects {
+		for _, n := range p.WorktreesNotes(c.env.ConfigCommand) {
+			out = append(out, note("project "+p.Name, "%s", n))
+		}
+	}
 	// paths.ui_app is optional. If it is set, it must name a file: a typo
 	// makes "a38 serve --ui app" fail at the start (issue 92).
 	if cfg.Paths.UIApp != "" {

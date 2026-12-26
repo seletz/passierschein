@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 )
 
 // PathSource says why a configuration file path applies.
@@ -72,4 +74,31 @@ func cliPath(p string) (string, error) {
 		return absPath(p)
 	}
 	return filepath.Abs(p)
+}
+
+// Command returns a command of a38 for the human, ready for the shell, for
+// example for the words "config", "validate". It has the flag --config if
+// the path comes from the flag, so that the command uses the same file.
+func (l Location) Command(words ...string) string {
+	if l.Source == SourceFlag {
+		words = append(words[:len(words):len(words)], "--config", l.Path)
+	}
+	out := "a38"
+	for _, w := range words {
+		out += " " + ShellQuote(w)
+	}
+	return out
+}
+
+// shellSafe matches a word that a shell does not change, except for a
+// leading "~/": a38 and the shell both read it as the home directory.
+var shellSafe = regexp.MustCompile(`^(~/)?[A-Za-z0-9_@%+:,./-]+$`)
+
+// ShellQuote returns the word for a command line of a POSIX shell. A word
+// with a special character gets single quotes.
+func ShellQuote(word string) string {
+	if shellSafe.MatchString(word) {
+		return word
+	}
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }

@@ -3,7 +3,8 @@
 // The file is YAML. Its default location is
 // $XDG_CONFIG_HOME/a38/config.yaml, or ~/.config/a38/config.yaml if the
 // variable is not set. The daemon reads the file once at its start. A
-// change needs a restart of the daemon.
+// change needs a restart of the daemon. "a38 mcp" reads the file again
+// before each check of a working directory (D140).
 //
 // A complete file with neutral data:
 //
@@ -72,6 +73,7 @@
 package config
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -113,6 +115,11 @@ const (
 	// AdminSocketName is the file name of the admin socket.
 	AdminSocketName = "admin.sock"
 )
+
+// worktreesSuffix is the end of the name of the directory for the worktrees
+// of a repository, next to the repository: a convention of tools such as
+// worktrunk (wt).
+const worktreesSuffix = "__worktrees"
 
 // maxSocketPath is the maximum length of a socket path in bytes. macOS
 // permits 103 bytes and the end mark.
@@ -230,6 +237,11 @@ type Project struct {
 	// written. They do not make the project invalid; a38 doctor reports
 	// them.
 	MissingPaths []string
+	// UnlistedWorktrees lists each directory "<path>__worktrees" that
+	// existed next to a path of the project at loading and that belongs
+	// to no project, as in Paths. It is only a proposal for the human (T94):
+	// a38 never adds it, and it gives no session a project.
+	UnlistedWorktrees []string
 	// Vaults lists the vaults that the project can use.
 	Vaults []string
 	// Invalid is empty for a valid project. Otherwise it is the finding in
@@ -237,6 +249,20 @@ type Project struct {
 	// vault list. The daemon rejects each request of an invalid project
 	// with config_invalid.
 	Invalid string
+}
+
+// WorktreesNotes returns one note for each directory of UnlistedWorktrees,
+// with the command that adds it. command returns a command of a38 for the
+// configuration file in use ([Location.Command]).
+func (p Project) WorktreesNotes(command func(words ...string) string) []string {
+	var out []string
+	for _, dir := range p.UnlistedWorktrees {
+		dir = TildePath(dir)
+		out = append(out, fmt.Sprintf("the directory %s exists, but it is not a path of the project %q. A session in it has no project. "+
+			"If it holds the worktrees of the project, add it: %s",
+			dir, p.Name, command("config", "project", "add-path", p.Name, "--path", dir)))
+	}
+	return out
 }
 
 // Allows reports whether the project can use the vault. An invalid project

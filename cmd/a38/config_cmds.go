@@ -19,7 +19,11 @@ import (
 
 // restartNote tells the human that a change needs a restart (D49: the
 // daemon reads the file once at its start, there is no reload).
-const restartNote = "A running daemon reads the configuration file only at its start. Restart it (a38 serve) so that it uses the change."
+const restartNote = `A running daemon reads the configuration file only at its start. Until its restart it decides with the old content.
+Restart it; all grants end:
+  a38 service restart                        if the daemon runs as a service
+  stop a38 serve and start it again          if it runs in a terminal
+A running a38 mcp needs no restart and no new connection in the agent tool: it reads the projects again by itself.`
 
 // stringList is a flag that can be set more than once.
 type stringList []string
@@ -92,7 +96,7 @@ func fail(stderr io.Writer, cmd string, err error) int {
 // from the standard places, so that the next step works for the same file.
 func withConfig(loc config.Location, cmd string) string {
 	if loc.Source == config.SourceFlag {
-		return cmd + " --config " + loc.Path
+		return cmd + " --config " + config.ShellQuote(loc.Path)
 	}
 	return cmd
 }
@@ -448,7 +452,7 @@ func runConfigValidate(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(stderr, "validate", err)
 	}
-	results := doctor.ConfigResults(context.Background(), doctor.SystemEnv{ConfigPath: loc.Path})
+	results := doctor.ConfigResults(context.Background(), doctor.SystemEnv{ConfigPath: af.configPath})
 	rep := doctor.Report{OK: true, Results: results}
 	for _, r := range results {
 		if !r.OK {

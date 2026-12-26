@@ -104,3 +104,20 @@ func TestTextExecWay(t *testing.T) {
 		}
 	}
 }
+
+// T92: the skill tells the agent what to do if its directory is in no
+// project: ask the human for add-path, and try no cwd.
+func TestTextNoProject(t *testing.T) {
+	for _, want := range []string{
+		"## Your directory is in no project\n",
+		"`is in no project`",
+		"Do not try another `cwd`. It cannot help.\n",
+		"a38 config project add-path NAME --path DIR",
+		"`a38 service restart`",
+		"You do not need a new connection of the MCP server.\n",
+	} {
+		if !strings.Contains(Text(), want) {
+			t.Errorf("the skill lacks %q", want)
+		}
+	}
+}

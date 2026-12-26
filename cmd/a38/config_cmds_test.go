@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/seletz/passierschein/internal/config"
+	"github.com/seletz/passierschein/internal/doctor"
 )
 
 // configHome sets a temporary HOME with a short path and clears the
@@ -478,5 +480,132 @@ func TestConfigValidateMissingUIApp(t *testing.T) {
 	}
 	if out := mustA38(t, "config", "validate", "--config", p); !strings.Contains(out, "No findings.") {
 		t.Errorf("validate with the app present:\n%s", out)
+	}
+}
+
+func TestConfigRestartNote(t *testing.T) {
+	// T93: each command that changes the file names the restart of the
+	// daemon for the service and for the foreground, and says that a38 mcp
+	// needs no restart.
+	home := configHome(t)
+	proj := filepath.Join(home, "develop", "beispielprojekt")
+	mustA38(t, "config", "init")
+	for _, args := range [][]string{
+		{"config", "account", "add", "privat"},
+		{"config", "vault", "add", "datenbank-dev", "--environment", "dev", "--account", "privat"},
+		{"config", "project", "add", "beispielprojekt", "--path", proj, "--vault", "datenbank-dev"},
+		{"config", "project", "add-path", "beispielprojekt", "--path", proj + "__worktrees"},
+		{"config", "project", "remove", "beispielprojekt"},
+	} {
+		out := mustA38(t, args...)
+		for _, want := range []string{"a38 service restart", "stop a38 serve and start it again", "all grants end", "a38 mcp needs no restart"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%v: the output lacks %q:\n%s", args, want, out)
+			}
+		}
+	}
+}
+
+func TestConfigSymlinkNamesTarget(t *testing.T) {
+	// T93: if the file is a symbolic link, the error names the target and
+	// the complete command for it. The command works as printed.
+	home := configHome(t)
+	realPath, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(realPath, "dot files", "config.yaml")
+	link := filepath.Join(home, "link.yaml")
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, target, projectConfig(home, "/srv/beispielprojekt"))
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	quoted := "'" + target + "'"
+	tests := []struct {
+		name string
+		env  string
+		args []string
+		want string
+	}{
+		{"flag", "", []string{"config", "project", "add-path", "beispielprojekt", "--path", "/srv/a", "--config", link},
+			"a38 config project add-path --config " + quoted + " beispielprojekt --path /srv/a"},
+		{"flag with =", "", []string{"config", "project", "add-path", "--config=" + link, "beispielprojekt", "--path", "/srv/b c"},
+			"a38 config project add-path --config " + quoted + " beispielprojekt --path '/srv/b c'"},
+		{"variable", link, []string{"config", "vault", "add", "datenbank-dev", "--environment", "dev", "--account", "privat"},
+			"a38 config vault add --config " + quoted + " datenbank-dev --environment dev --account privat"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(config.EnvConfig, tt.env)
+			code, _, errOut := a38(t, tt.args...)
+			if code != 1 || !strings.Contains(errOut, link+" points to "+target) || !strings.Contains(errOut, tt.want+"\n") {
+				t.Fatalf("code %d, want the target and %q:\n%s", code, tt.want, errOut)
+			}
+			t.Setenv(config.EnvConfig, "")
+			sh := exec.Command("/bin/sh", "-c", `a38() { printf '%s\n' "$@"; }; `+tt.want)
+			out, err := sh.Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			mustA38(t, strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")...)
+		})
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link is gone: %v, %v", fi, err)
+	}
+}
+
+func TestConfigNamesUnlistedWorktrees(t *testing.T) {
+	// T94: "a38 config project add", "a38 config validate" and "a38 doctor"
+	// name a directory <path>__worktrees that is not a path of the project,
+	// with the complete command. a38 does not add it.
+	home := configHome(t)
+	proj := filepath.Join(home, "develop", "beispielprojekt")
+	for _, d := range []string{proj, proj + "__worktrees"} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := filepath.Join(home, "c.yaml")
+	const command = "a38 config project add-path beispielprojekt --path ~/develop/beispielprojekt__worktrees"
+	for _, tt := range []struct {
+		name string
+		flag []string
+		want string
+	}{
+		{"default file", nil, command + "\n"},
+		{"flag", []string{"--config", p}, command + " --config " + p + "\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			with := func(args ...string) []string { return append(args, tt.flag...) }
+			mustA38(t, with("config", "init")...)
+			mustA38(t, with("config", "account", "add", "privat")...)
+			mustA38(t, with("config", "vault", "add", "datenbank-dev", "--environment", "dev", "--account", "privat")...)
+			out := mustA38(t, with("config", "project", "add", "beispielprojekt", "--path", proj, "--vault", "datenbank-dev")...)
+			if !strings.Contains(out, tt.want) {
+				t.Errorf("project add lacks %q:\n%s", tt.want, out)
+			}
+			if list := mustA38(t, with("config", "project", "list")...); strings.Contains(list, "__worktrees") {
+				t.Errorf("a38 added the directory:\n%s", list)
+			}
+			if out := mustA38(t, with("config", "validate")...); !strings.Contains(out, "NOTE") || !strings.Contains(out, tt.want) {
+				t.Errorf("validate lacks the note %q:\n%s", tt.want, out)
+			}
+			// An environment without the keychain and without launchd: the
+			// test never looks at the items or the service of the user. The
+			// daemon does not run, so doctor has other findings.
+			var docOut, docErr bytes.Buffer
+			runDoctorWith(tt.flag, &docOut, &docErr, func(path string) doctor.Env { return doctor.SystemEnv{ConfigPath: path} })
+			if !strings.Contains(docOut.String(), tt.want) {
+				t.Errorf("doctor lacks the note %q:\n%s%s", tt.want, docOut.String(), docErr.String())
+			}
+			mustA38(t, with("config", "project", "add-path", "beispielprojekt", "--path", "~/develop/beispielprojekt__worktrees")...)
+			if out := mustA38(t, with("config", "validate")...); strings.Contains(out, "add-path") {
+				t.Errorf("validate still has the note:\n%s", out)
+			}
+		})
 	}
 }
