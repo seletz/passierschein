@@ -664,6 +664,9 @@ Der Daemon vergleicht den Namen eines Vaults genau, ohne Rücksicht auf Muster (
 
 Der Daemon liest die Datei einmal beim Start.
 Eine Änderung braucht einen Neustart.
+`a38 mcp` lädt die Datei vor jeder Zuordnung eines Projekts neu ({{ ref("D140") }}).
+Ist sie dann ungültig, gilt der letzte gültige Inhalt.
+Ob auch der Daemon neu laden soll, ist offen ({{ ref("G87") }}).
 
 ## Kommandozeile
 

@@ -83,6 +83,9 @@ backend:
 }
 
 func (e *fakeEnv) LoadConfig() (*config.Config, error) { return e.cfg, e.cfgErr }
+func (e *fakeEnv) ConfigCommand(words ...string) string {
+	return "a38 " + strings.Join(words, " ")
+}
 func (e *fakeEnv) Lstat(path string) (fs.FileInfo, error) {
 	switch {
 	case strings.HasSuffix(path, ".sock"):

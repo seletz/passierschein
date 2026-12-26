@@ -44,6 +44,9 @@ type Component struct {
 type Env interface {
 	// LoadConfig loads and checks the configuration file.
 	LoadConfig() (*config.Config, error)
+	// ConfigCommand returns a command of a38 for the human that uses the
+	// same configuration file, ready for the shell.
+	ConfigCommand(words ...string) string
 	// Lstat reads the file information without following a link.
 	Lstat(path string) (fs.FileInfo, error)
 	// Writable reports why the audit file or its directory is not
@@ -104,14 +107,18 @@ func (e SystemEnv) TokenStore(account string) TokenStore {
 
 // LoadConfig implements [Env].
 func (e SystemEnv) LoadConfig() (*config.Config, error) {
-	path := e.ConfigPath
-	if path == "" {
-		var err error
-		if path, err = config.DefaultPath(); err != nil {
-			return nil, err
-		}
+	loc, err := config.Locate(e.ConfigPath)
+	if err != nil {
+		return nil, err
 	}
-	return config.Load(path)
+	return config.Load(loc.Path)
+}
+
+// ConfigCommand implements [Env].
+func (e SystemEnv) ConfigCommand(words ...string) string {
+	// LoadConfig has reported a location that cannot be found.
+	loc, _ := config.Locate(e.ConfigPath)
+	return loc.Command(words...)
 }
 
 // Lstat implements [Env].

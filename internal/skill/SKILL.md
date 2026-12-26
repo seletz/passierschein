@@ -84,6 +84,22 @@ The answer has one entry for each reference, in the same order.
 An entry has a value or an error.
 A request can end with some values and some errors.
 
+## Your directory is in no project
+
+The working directory decides which project you belong to.
+A git worktree next to the repository is not below the repository. It is a directory of its own.
+If the message says that the working directory of `a38 mcp` `is in no project`, only the human can solve it:
+
+- Stop. Do not try another `cwd`. It cannot help.
+- Tell the human the directory and the command of the message: `a38 config project add-path NAME --path DIR`, with `--config` if the message has it.
+  NAME is the project. DIR is the directory that holds the worktrees, for example `~/develop/beispielprojekt__worktrees`.
+- Do not run the command yourself. The human decides which directory belongs to a project.
+- The human then restarts the daemon with `a38 service restart`. All grants end.
+- After that, send the same request once. `a38 mcp` reads the configuration again by itself.
+  You do not need a new connection of the MCP server.
+
+Until the restart the daemon answers `not_allowed`. The message then names the restart. Tell the human.
+
 ## Tool `grant_status`
 
 It has no parameters.

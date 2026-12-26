@@ -38,6 +38,11 @@ Teilstände:
   ([Issue 198](https://github.com/seletz/passierschein/issues/198)):
   Entscheidungen {{ ref("D94") }} und {{ ref("D95") }}, Testfälle
   {{ ref("T61") }} und {{ ref("T62") }}, Gap {{ ref("G62") }}.
+- **Nachtrag für `0.3.1` im Teilstand 2.2**
+  ([Issue 266](https://github.com/seletz/passierschein/issues/266)):
+  Entscheidung {{ ref("D140") }}, Testfälle {{ ref("T91") }} bis
+  {{ ref("T94") }}, Gap {{ ref("G87") }}. Die Nummern dazwischen gehören zu
+  anderen offenen Pull Requests.
 
 Ein Artefakt aus der Zeit vor dem 2026-12-02 trägt im Feld `lauf` den Wert
 2.0, auch wenn es zu Teilstand 2.1 gehört. `dg-register` ändert das Feld
@@ -74,10 +79,10 @@ Gap eines eingefrorenen Laufs. Der Text des Gaps bleibt gleich.
 | Familie | Bereich |
 |---|---|
 | UC | {{ ref("UC1") }}–{{ ref("UC20") }} |
-| D | {{ ref("D1") }}–{{ ref("D95") }} |
+| D | {{ ref("D1") }}–{{ ref("D140") }} |
 | F | {{ ref("F1") }}–{{ ref("F32") }} |
-| T | {{ ref("T1") }}–{{ ref("T62") }} |
-| G | {{ ref("G1") }}–{{ ref("G62") }} |
+| T | {{ ref("T1") }}–{{ ref("T94") }} |
+| G | {{ ref("G1") }}–{{ ref("G87") }} |
 | RI | {{ ref("RI1") }}–{{ ref("RI19") }} |
 
 ## Bestätigt und angenommen

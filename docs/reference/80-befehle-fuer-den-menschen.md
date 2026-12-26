@@ -327,19 +327,21 @@ Die Entscheidung dazu ist {{ ref("D55") }}.
 | `vault add <name> --environment dev\|test\|prod --account <konto>` | Trägt einen Vault ein. Ein doppelter Name, eine andere Umgebung oder ein Konto, das nicht in der Liste steht, ist ein Fehler. Ohne `--account` endet der Befehl mit 2. |
 | `vault remove <name>` | Entfernt einen Vault. Nutzt ihn ein Projekt, endet der Befehl mit 1 und nennt die Projekte. |
 | `vault list` | Listet die Vaults mit Umgebung und Konto. |
-| `project add <name> --path <dir> [--path …] --vault <vault> [--vault …]` | Trägt ein Projekt ein. Jeder Pfad ist absolut oder beginnt mit `~/`. Jeder Vault steht in der Liste. Ein fehlender Pfad ist ein Hinweis. |
+| `project add <name> --path <dir> [--path …] --vault <vault> [--vault …]` | Trägt ein Projekt ein. Jeder Pfad ist absolut oder beginnt mit `~/`. Jeder Vault steht in der Liste. Ein fehlender Pfad ist ein Hinweis. Ein vorhandener Ordner `<dir>__worktrees`, der in keinem Projekt steht, ist auch ein Hinweis, mit dem fertigen Befehl `add-path`. |
+| `project add-path <name> --path <dir> [--path …]` | Hängt Pfade an ein vorhandenes Projekt an, zum Beispiel den Ordner der Worktrees. Ein Pfad, den schon ein Projekt hat, ist ein Fehler. |
 | `project remove <name>` | Entfernt ein Projekt. |
 | `project list` | Listet die Projekte. |
 | `onepassword-token` | Siehe unten. |
 
-Die Befehle `account add|remove`, `vault add|remove` und `project add|remove` ändern nur den Block der Liste.
+Die Befehle `account add|remove`, `vault add|remove` und `project add|add-path|remove` ändern nur den Block der Liste.
 Kommentare, Reihenfolge und Leerzeilen bleiben erhalten; ein Kommentar über einem entfernten Eintrag bleibt stehen.
 Die Änderung durchläuft vor dem Schreiben dieselben Regeln wie das Laden.
 Eine Datei, die nicht lädt, ändern sie nicht.
 Sie schreiben eine temporäre Datei im selben Verzeichnis und benennen sie um; der Modus der Datei bleibt.
-Sie schreiben nicht durch einen symbolischen Link.
+Sie schreiben nicht durch einen symbolischen Link. Die Fehlermeldung nennt das Ziel und den fertigen Befehl mit `--config <ziel>`.
 Eine Sperrdatei `<datei>.lock` und ein Vergleich vor dem Umbenennen verhindern gleichzeitige Änderungen.
-Nach der Änderung weisen sie darauf hin, dass der Daemon die Datei nur beim Start liest und neu starten muss.
+Nach der Änderung weisen sie darauf hin, dass der Daemon die Datei nur beim Start liest und neu starten muss (`a38 service restart`).
+Ein laufendes `a38 mcp` liest die Projekte selbst neu ({{ ref("D140") }}).
 Ein Schalter darf vor und nach den Argumenten stehen.
 
 ### a38 config onepassword-token
@@ -389,7 +391,7 @@ Der Exit-Code ist 0 ohne Befund.
 
 | Prüfung | Inhalt |
 |---|---|
-| `configuration` | Die Konfiguration lädt. Je ungültigem Projekt folgt ein Befund mit dem Namen des Projekts. Ein veralteter Schlüssel (`grant.lifetime`) steht als Zeile `NOTE` mit dem neuen Schlüssel. |
+| `configuration` | Die Konfiguration lädt. Je ungültigem Projekt folgt ein Befund mit dem Namen des Projekts. Ein veralteter Schlüssel (`grant.lifetime`) steht als Zeile `NOTE` mit dem neuen Schlüssel. Ein vorhandener Ordner `<Pfad>__worktrees`, der in keinem Projekt steht, ist eine Zeile `NOTE` mit dem fertigen Befehl `a38 config project add-path`. |
 | `environment` | Eine Zeile `NOTE` sagt: Die Werte stammen aus der Konfigurationsdatei, und der Daemon liest die Datei nur beim Start. Danach folgt je Umgebung eine Zeile `OK` mit Weg, Laufzeit und Bindung, wie der Daemon sie anwendet ({{ ref("D66") }}), zum Beispiel `dev: delivery mcp, exec; grant lifetime 4h0m0s; binding none`. Ein ausgeschalteter Weg heißt `none (off)`. Bei der Laufzeit `0s` folgt der Zusatz `each command needs an approval` ({{ ref("D76") }}). Ändert eine feste Regel einen Wert der Datei, nennt die Zeile den Wert der Datei und die Regel, zum Beispiel `the file sets delivery mcp, exec and binding none (fixed rule of the lifetime 0, D76)`. Lädt die Konfiguration nicht, sagt eine Zeile `NOTE` das. |
 | `socket modes` | Das Verzeichnis hat den Modus 0700, die Sockets 0600. |
 | `service` | Nur macOS. Der LaunchAgent: nicht eingerichtet (Zeile `OK`, kein Befund), eingerichtet und läuft, eingerichtet und läuft nicht (Befund mit letztem Exit-Code, Grund des Abbruchs und Log), von macOS wegen der Signatur beendet (`OS_REASON_CODESIGNING`, eigener Befund mit `a38 selftest sdk-core` als nächstem Schritt), plist nennt ein fehlendes oder ein anderes `a38` (Befund), plist nicht von `a38` (Befund), abgeschaltet (Befund). |

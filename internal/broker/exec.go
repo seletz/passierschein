@@ -161,7 +161,8 @@ func (b *Broker) admitExec(c *call, req *protocol.RequestExec) (*execCall, *prot
 	}
 	if !b.inProject(c.s.Facts.Project, req.Cwd) {
 		return nil, b.reject(c, audit.EventDenial, c.refs, protocol.Errorf(protocol.CodeNotAllowed,
-			"the working directory is not in the project of the session"))
+			"the working directory is not in the project of the session. The daemon reads the configuration file only at its start: "+
+				"after a change of the projects the human must restart it (a38 service restart)"))
 	}
 	program, ok := b.realProgram(req.Program)
 	if !ok {

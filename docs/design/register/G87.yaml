@@ -1,0 +1,9 @@
+id: G87
+zustand: eingeloest
+titel: Der Daemon übernimmt eine Änderung der Projekte erst nach einem Neustart
+bezug: '#266'
+schluessel: '#266/daemon-hot-reload'
+lauf: '2.2'
+branch: fix/266-projekt-meldung-hot-reload
+reserviert_am: '2026-12-26'
+eingeloest_am: '2026-12-26'

@@ -197,9 +197,10 @@ func (s *Server) checkCwd(cwd string) (string, *protocol.Error) {
 	if info, err := os.Stat(cwd); err != nil || !info.IsDir() {
 		return "", protocol.Errorf(protocol.CodeInvalidRequest, "cwd is not a directory")
 	}
-	if s.opts.ProjectFor == nil {
+	if s.opts.Projects == nil {
 		return cwd, nil
 	}
+	projectFor, loadErr := s.opts.Projects()
 	own, err := s.workDir()
 	if err == nil {
 		own, err = filepath.EvalSymlinks(own)
@@ -207,15 +208,15 @@ func (s *Server) checkCwd(cwd string) (string, *protocol.Error) {
 	if err != nil {
 		return "", protocol.Errorf(protocol.CodeInvalidRequest, "a38 mcp cannot find its working directory")
 	}
-	session, ok := s.opts.ProjectFor(own)
+	session, ok := projectFor(own)
 	if !ok {
-		return "", protocol.Errorf(protocol.CodeInvalidRequest, "the working directory of a38 mcp is in no project")
+		return "", s.noProject(own, loadErr)
 	}
 	resolved, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
 		return "", protocol.Errorf(protocol.CodeInvalidRequest, "cwd is not a directory")
 	}
-	if p, ok := s.opts.ProjectFor(resolved); !ok || p != session {
+	if p, ok := projectFor(resolved); !ok || p != session {
 		return "", protocol.Errorf(protocol.CodeInvalidRequest, "cwd is not in the project of the session")
 	}
 	return cwd, nil

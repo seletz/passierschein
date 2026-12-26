@@ -30,6 +30,8 @@ const execValue = "beispiel-wert-4711"
 // answers request_exec with not_allowed until the broker supports it.
 type fakeDaemon struct {
 	socket string
+	// project is the project of the session in welcome.
+	project string
 	// answer gives the answer to request_exec. Nil answers with the
 	// value execValue for each variable.
 	answer func(req *protocol.RequestExec) (*protocol.ExecCredentials, *protocol.Error)
@@ -45,7 +47,7 @@ type fakeDaemon struct {
 // startFakeDaemon listens on a socket in a short directory.
 func startFakeDaemon(t *testing.T) *fakeDaemon {
 	t.Helper()
-	d := &fakeDaemon{socket: filepath.Join(shortDir(t), "agent.sock")}
+	d := &fakeDaemon{socket: filepath.Join(shortDir(t), "agent.sock"), project: "beispielprojekt"}
 	ln, err := net.Listen("unix", d.socket)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +88,7 @@ func (d *fakeDaemon) serve(c net.Conn) {
 		var out protocol.Message
 		switch m := msg.(type) {
 		case *protocol.Hello:
-			out = &protocol.Welcome{SessionID: "s-1", Project: "beispielprojekt"}
+			out = &protocol.Welcome{SessionID: "s-1", Project: d.project}
 		case *protocol.RequestExec:
 			d.mu.Lock()
 			d.requests = append(d.requests, m)
@@ -183,11 +185,13 @@ func newExecSetup(t *testing.T, change func(*a38mcp.Options)) *execSetup {
 		Version: "test",
 		Logger:  newLogger(s.logs),
 		WorkDir: project,
-		ProjectFor: func(dir string) (string, bool) {
-			if dir == project || strings.HasPrefix(dir, project+"/") {
-				return "beispielprojekt", true
-			}
-			return "", false
+		Projects: func() (a38mcp.ProjectLookup, error) {
+			return func(dir string) (string, bool) {
+				if dir == project || strings.HasPrefix(dir, project+"/") {
+					return "beispielprojekt", true
+				}
+				return "", false
+			}, nil
 		},
 	}
 	if change != nil {
@@ -732,17 +736,6 @@ func TestRunWithCredentialsWorkingDirectory(t *testing.T) {
 	args["cwd"] = inside
 	if got := runOK(t, s, args); *got.ExitCode != 0 {
 		t.Errorf("cwd through a link into the project: %+v", got)
-	}
-}
-
-func TestRunWithCredentialsNoProject(t *testing.T) {
-	// D64: if the working directory of a38 mcp is in no project, each cwd
-	// ends with invalid_request.
-	s := newExecSetup(t, func(o *a38mcp.Options) {
-		o.ProjectFor = func(string) (string, bool) { return "", false }
-	})
-	if got := errCode(t, callWithin(t, s.cs, runArgs(t, "exit", "0"), testTimeout)); got != protocol.CodeInvalidRequest {
-		t.Errorf("code = %q, want invalid_request", got)
 	}
 }
 

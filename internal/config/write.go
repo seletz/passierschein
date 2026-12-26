@@ -50,7 +50,11 @@ func refuseLink(path string) error {
 		return err
 	}
 	if fi.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("%w: %s. Write the file at its real location, or use --config with the target", ErrSymlink, path)
+		target, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return fmt.Errorf("%w: %s, and its target cannot be resolved: %w", ErrSymlink, path, err)
+		}
+		return fmt.Errorf("%w: %s points to %s. a38 does not write through a link. Use --config with the target", ErrSymlink, path, target)
 	}
 	return nil
 }

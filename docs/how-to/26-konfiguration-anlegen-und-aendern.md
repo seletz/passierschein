@@ -84,9 +84,29 @@ a38 config project list
 - Ein Pfad, der nicht existiert, ist erlaubt. Der Befehl nennt ihn als Hinweis.
 - Das Projekt muss in der Liste stehen. Sonst lege es mit `a38 config project add` an.
 
+### Worktrees neben dem Repository
+
 Ein Worktree-Werkzeug wie `wt` legt die Worktrees in das Verzeichnis `<Repository>__worktrees`.
-Trage genau dieses Verzeichnis ein.
-Der Daemon liest die Datei nur beim Start. Starte ihn danach neu (Schritt 7).
+Dieses Verzeichnis liegt neben dem Repository und ist ein eigener Pfad.
+Trage genau dieses Verzeichnis ein. Dann gehört jeder Worktree darin zum Projekt, auch ein späterer.
+
+`a38 config project add`, `a38 config validate` und `a38 doctor` nennen ein vorhandenes Verzeichnis `<Pfad>__worktrees`, das in keinem Projekt steht.
+Sie zeigen den fertigen Befehl. Du entscheidest und führst ihn aus.
+`a38` trägt nie selbst ein Verzeichnis ein und wertet die `.git`-Datei eines Worktrees nicht aus.
+
+Fehlt der Pfad, erhält ein Agent im Worktree diese Meldung:
+
+```text
+invalid_request: the working directory of a38 mcp is in no project: "/Users/beispiel/develop/beispielprojekt__worktrees/feature-1". …
+```
+
+1. Trage das Verzeichnis der Worktrees mit `add-path` ein.
+2. Starte den Daemon neu (Schritt 7).
+3. Lass den Agent die Anfrage wiederholen.
+
+Ein anderes `cwd` im Aufruf des Agents hilft nicht: Das Arbeitsverzeichnis von `a38 mcp` bestimmt das Projekt.
+Den MCP-Server musst du im Client nicht neu verbinden. `a38 mcp` liest die Projekte vor jedem Kommando neu ({{ ref("D140") }}).
+Ohne Schritt 2 antwortet der Daemon mit `not_allowed`. Die Meldung nennt dann den Neustart.
 
 ## Umgebungen und exec-Weg einstellen
 
@@ -139,14 +159,21 @@ a38 doctor
 
 Der Daemon liest die Datei nur beim Start ({{ ref("D49") }}).
 Jeder Befehl, der die Datei ändert, weist darauf hin.
-Beende `a38 serve` und starte es neu. Läuft der Daemon als Dienst, startet `a38 service restart` ihn neu ([Daemon als Dienst einrichten](28-daemon-als-dienst-einrichten.md)).
+Läuft der Daemon als Dienst, startet `a38 service restart` ihn neu ([Daemon als Dienst einrichten](28-daemon-als-dienst-einrichten.md)).
+Läuft er im Terminal, beende `a38 serve` und starte es neu.
+Der Neustart beendet alle Grants ({{ ref("D33") }}).
+
+Ein laufendes `a38 mcp` brauchst du nicht neu zu starten. Es liest die Projekte selbst neu ({{ ref("D140") }}).
+Ist die Datei gerade ungültig, nutzt es den letzten gültigen Inhalt.
+Die Ausnahme ist `paths.socket_dir`: Verbinde nach dieser Änderung den MCP-Server im Client neu.
 
 ## Wenn etwas schiefgeht
 
 | Meldung | Ursache und Schritt |
 |---|---|
 | „the file … exists“ | `init` überschreibt nie. Nutze `--force` oder die Befehle `vault` und `project`. |
-| „the path is a symbolic link“ | a38 schreibt nicht durch einen Link. Nutze `--config` mit dem Ziel. |
+| „the path is a symbolic link“ | a38 schreibt nicht durch einen Link. Die Meldung nennt das Ziel und den fertigen Befehl mit `--config`. |
+| „the working directory of a38 mcp is in no project“ | Siehe [Worktrees neben dem Repository](#worktrees-neben-dem-repository). |
 | „the lock file … exists“ | Eine andere Änderung läuft. Läuft keine, lösche die Sperrdatei `config.yaml.lock`. |
 | „the file changed while a38 edited it“ | Ein anderes Programm schrieb gleichzeitig. Es wurde nichts geschrieben; wiederhole den Befehl. |
 | „cannot create a temporary file“ | Das Verzeichnis ist nicht beschreibbar. Prüfe die Rechte. |

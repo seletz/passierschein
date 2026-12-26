@@ -242,7 +242,32 @@ func parseProjects(raw []rawProject, cfg *Config, fail func(string, ...any)) []P
 		}
 		projects = append(projects, p)
 	}
+	markUnlistedWorktrees(projects)
 	return projects
+}
+
+// markUnlistedWorktrees sets [Project.UnlistedWorktrees]. Only the name of
+// the directory counts. a38 never reads the .git file of a worktree: each
+// process can write such a file into each directory (issue 266).
+func markUnlistedWorktrees(projects []Project) {
+	all := &Config{Projects: projects}
+	for i, p := range projects {
+		for _, path := range p.Paths {
+			dir := path + worktreesSuffix
+			if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+				continue
+			}
+			if _, listed := all.ProjectFor(dir); listed {
+				continue
+			}
+			if real, err := filepath.EvalSymlinks(dir); err == nil {
+				if _, listed := all.ProjectFor(real); listed {
+					continue
+				}
+			}
+			projects[i].UnlistedWorktrees = append(projects[i].UnlistedWorktrees, dir)
+		}
+	}
 }
 
 // checkName checks the name of a vault or a project. The text completes
