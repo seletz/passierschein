@@ -17,7 +17,7 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 !!! warning "Nur im Simulator geprüft"
     Kein Test lief auf einem echten Gerät.
     Face ID, Touch ID, die Secure Enclave und der QR-Scanner sind nicht geprüft.
-    Die App lief nie gegen den echten Daemon ([Issue 223](https://github.com/seletz/passierschein/issues/223)). Die Tests nutzen einen Stub in Go.
+    Gegen den echten Daemon lief die App nur im Simulator, mit Fake-Backend und Test-Tailnet ([Tests gegen den echten Daemon](#tests-gegen-den-echten-daemon)).
 
 ## Aufbau
 
@@ -27,7 +27,7 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 | `App/` | Ansichten, Schlüssel, Transport, QR-Scanner, Testschalter |
 | `UnitTests/` | Tests von `Core/` mit Prüfwerten aus Go (`vectors.json`) |
 | `UITests/` | Tests der App im Simulator gegen den Stub, Prüfung der Barrierefreiheit |
-| `teststub/` | Steuerbarer Daemon-Stub auf `127.0.0.1`. Er folgt dem Protokoll des Daemons und ist unabhängig vom Prototyp. |
+| `teststub/` | Steuerbarer Daemon-Stub auf `127.0.0.1`. Er folgt dem Protokoll des Daemons und ist unabhängig vom Prototyp. `realdaemon/` startet für die Tests ein echtes `a38`. |
 | `scripts/` | Skripte der Tasks `device-app:*` |
 
 ## Schlüssel
@@ -55,6 +55,14 @@ Der Task `device-app:check` prüft das und übersetzt den Code der Secure Enclav
 - **Belegt:** Der Code für das Gerät übersetzt und bindet mit dem SDK für iOS. Die App enthält die Schlüssel der Secure Enclave, keinen Softwareschlüssel und keine Testschalter. TailscaleKit passt zur App.
 - **Nicht belegt:** Signatur, Profil, Installation und Start. Das Verhalten von Secure Enclave, Face ID, Touch ID, Kamera und Knoten auf einem Gerät ist offen. Die Größe nach der Signatur kann abweichen.
 
+### Bau für ein Gerät mit Signatur
+
+`device-app:build:device` baut und signiert die App für ein Gerät.
+Team-ID, Bundle-ID und UDID sind Parameter. Ohne sie endet der Task mit Exit-Code 2 und signiert nichts.
+Der Build enthält immer den eigenen Knoten (Annahme, zu bestätigen durch Stefan).
+Nur mit `--provisioning` darf Xcode das Apple-Konto ändern.
+Der Task installiert nichts und läuft nicht in der CI. Er lief noch nie mit einer Signatur; geprüft sind nur die Parameter.
+
 ## Transport
 
 Das Protokoll `Transport` trennt den Ablauf vom Netz.
@@ -68,7 +76,7 @@ Beide Wege haben eigene Tests.
 Der Standard ist heute der Build ohne eigenen Knoten. Das Design nennt den eigenen Knoten als Annahme ({{ ref("D104") }}). Die Wahl des Eigentümers ist offen.
 Der Build mit Knoten nutzt den Knoten, wenn die Zeile der Aufnahme `auth_key` enthält.
 Der Build ohne Knoten meldet bei so einer Zeile: „This build has no own node for the tailnet.“
-Der Mac fragt bei der Aufnahme immer nach einem Auth-Key (Stand von Issue 223). Mit dem echten Daemon gelingt die Aufnahme deshalb nur im Build mit Knoten.
+Der Mac fragt bei der Aufnahme immer nach einem Auth-Key. Mit dem echten Daemon gelingt die Aufnahme deshalb nur im Build mit Knoten.
 
 ### Build mit eigenem Knoten
 
@@ -91,6 +99,34 @@ Im Simulator lehnt die App jeden anderen Kontrollserver ab.
 Zwei Läufe desselben Tasks auf demselben Mac liefern dieselbe Prüfsumme der Programmdatei.
 Ein Vergleich zwischen zwei Rechnern fehlt.
 Kontrollserver und Gegenstelle stammen aus `spikes/geraete-app/tailnet`.
+
+### Tests gegen den echten Daemon
+
+`device-app:test:daemon` baut `a38` aus `A38_SOURCE` und lässt die App im Simulator dagegen laufen.
+Geprüft ist der Stand `634b22e` aus [Pull Request 237](https://github.com/seletz/passierschein/pull/237) am 2026-12-26.
+
+| Teil | Im Test |
+|---|---|
+| Daemon | echtes `a38 serve` mit Fake-Backend, Dateien nur in einem temporären Ordner |
+| Beitritt, Aufnahme, Entfernen | echte Befehle `a38 device join`, `enrol` und `remove` |
+| Agent | echtes `a38 mcp` mit `request_credentials` und `run_with_credentials` |
+| App | Build mit eigenem Knoten, Softwareschlüssel des Simulators |
+| Tailnet | Kontrollserver und DERP-Server auf `127.0.0.1` |
+| Freigabe-App am Mac | ein Programm ohne Fenster und ohne Touch ID |
+
+`a38` hat keinen Schalter für einen anderen Kontrollserver. Der Task ergänzt dafür beim Bauen eine Datei mit einem Overlay des Go-Compilers. Der Quelltext bleibt unverändert, und die Datei erlaubt nur `127.0.0.1`.
+
+| Test in `DaemonTests` | Belegt |
+|---|---|
+| `testEnrolment` | Beide Seiten zeigen denselben Fingerabdruck. Das Gerät wartet auf die Bestätigung. Ein benutzter Code wird abgelehnt. |
+| `testApproveCredentialsThenRemoveTheDevice` | Der Agent erhält die Werte. Das Audit-Log nennt das Gerät. Das Entfernen beendet den Grant und wirkt sofort. |
+| `testDeny` | Der Agent erhält `denied`. |
+| `testCommandsOfEachEnvironment` | Kommandos für test, prod und ein gemischtes Bündel laufen nach der Freigabe. |
+| `testDeviation` | Eine Anfrage über den Grant hinaus zeigt den Grant. |
+| `testTheMacDecidesAndRestarts` | Entscheidet der Mac, verschwindet die Karte. Nach einem Neustart des Daemons bleibt das Gerät aufgenommen. |
+| `testTheBackgroundTheLongLookAndTheDeadline` | Freigabe nach dem Hintergrund und nach 36 s. Der Agent erhält nur den ausgewählten Wert. Nach der Frist verschwindet die Karte. |
+
+Nicht belegt sind echtes Tailnet, Netzwechsel, Secure Enclave, Biometrie, Kamera, die echte Freigabe-App am Mac und das 1Password-Backend.
 
 ## Anzeige und Bedienung
 

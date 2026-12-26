@@ -45,11 +45,13 @@ Die Einzelheiten stehen in der [Referenz der Freigabe-App](85-freigabe-app.md).
 | `app:e2e` | Baut den Debug-Build und startet `a38 serve --ui app` mit der App über echte Prozesse. Es öffnen sich zwei Fenster für je etwa zwei Sekunden. Touch ID erscheint nie. |
 | `device-app:build` | Nur macOS. Baut die [Geräte-App](86-geraete-app.md) und ihre Tests für den Simulator, ohne Signaturidentität. `-- node` baut sie mit eigenem Knoten im Tailnet. |
 | `device-app:build:ios` | Nur macOS. Baut die App für iOS-Geräte ohne Signatur, Apple-Konto und Gerät und prüft das Ergebnis. Es läuft auf keinem Gerät. `-- node` baut sie mit eigenem Knoten und braucht `device-app:tailscalekit:device`. Läuft nicht in der CI. |
+| `device-app:build:device` | Nur macOS, nur für den Eigentümer. Baut und signiert die App mit eigenem Knoten für ein Gerät: `-- <Team-ID> <Bundle-ID> <UDID>`. Ohne die Werte signiert er nichts. `--provisioning` erlaubt Xcode, das Apple-Konto zu ändern. Er installiert nichts und läuft nicht in der CI. |
 | `device-app:check` | Nur macOS. Prüft, dass ein Softwareschlüssel nur im Zweig des Simulators steht, und übersetzt den Code der Secure Enclave und den Release-Build mit dem SDK des Simulators. |
 | `device-app:test` | Nur macOS. Führt Unit-Tests und UI-Tests in eigenen Simulatoren gegen einen Stub auf `127.0.0.1` aus. `-- unit`, `-- iphone` oder `-- ipad` wählt einen Teil. |
 | `device-app:tailscalekit` | Nur macOS. Baut TailscaleKit für den Simulator aus einem festen Commit, ohne Upload von Logs. Braucht Netz. |
 | `device-app:tailscalekit:device` | Nur macOS. Baut TailscaleKit für iOS-Geräte aus demselben Commit, ohne Signatur, Apple-Konto und Gerät. Braucht Netz. Läuft nicht in der CI. |
 | `device-app:test:node` | Nur macOS. Führt die UI-Tests über den eigenen Knoten in einem Test-Tailnet auf `127.0.0.1` aus. `-- ipad` nutzt das iPad. Braucht `device-app:tailscalekit`. |
+| `device-app:test:daemon` | Nur macOS. Führt UI-Tests über den eigenen Knoten gegen ein echtes `a38` mit Fake-Backend aus, alles auf `127.0.0.1`. `A38_SOURCE` nennt den Checkout für `a38`. Braucht `device-app:tailscalekit`. Läuft nicht in der CI. |
 | `device-app:shots` | Nur macOS. Nimmt Bilder jedes Zustands mit erfundenen Daten auf. |
 
 ## 1Password
