@@ -118,7 +118,6 @@ var (
 	ErrTooFast       = errors.New("decision before the minimum delay")
 	ErrScope         = errors.New("scope is not a valid subset of the request")
 	ErrLifetime      = errors.New("lifetime is not one of the offered values")
-	ErrRejectOnly    = errors.New("the plain key cannot approve")
 	ErrChallenge     = errors.New("challenge is unknown, used or too old")
 	ErrDecided       = errors.New("request already decided")
 	ErrUnknown       = errors.New("unknown request")
@@ -267,13 +266,13 @@ func (b *Broker) Pending(deviceFP string, s Signed) (Signed, error) {
 		return Signed{}, err
 	}
 	var f Fetch
-	if err := strictJSON(s.Payload, &f); err != nil || f.Version != 1 || f.DeviceKey != deviceFP {
+	if err := strictJSON(s.Payload, &f); err != nil {
 		return Signed{}, ErrFormat
 	}
 	now := b.now()
 	c, ok := b.challenges[f.Challenge]
 	delete(b.challenges, f.Challenge)
-	if !ok || c.device != deviceFP || now.Sub(c.issued) > challengeAge {
+	if !ok || f.Version != 1 || f.DeviceKey != deviceFP || c.device != deviceFP || now.Sub(c.issued) > challengeAge {
 		return Signed{}, ErrChallenge
 	}
 	for _, r := range b.requests {
@@ -325,28 +324,32 @@ func (b *Broker) Decide(id, deviceFP string, s Signed) (Request, error) {
 	if d == nil || !d.confirmed {
 		return Request{}, ErrUnknownDevice
 	}
-	// The approval key signs each decision. The plain key needs no
-	// biometry and has its own domain; it can only reject.
-	rejectOnly := false
+	// The key decides what the message can be: the plain key needs no biometry
+	// and never approves.
+	kind := DecisionApprove
 	if Verify(d.key, DecisionDomain, s) != nil {
+		kind = DecisionReject
 		if err := Verify(d.plainKey, RejectDomain, s); err != nil {
 			return Request{}, err
 		}
-		rejectOnly = true
 	}
-	var got Binding
-	if err := strictJSON(s.Payload, &got); err != nil || got.Version != 1 {
+	// The nonce is used up from here on, also if a later check fails.
+	var loose struct {
+		Nonce string `json:"nonce"`
+	}
+	if json.Unmarshal(s.Payload, &loose) != nil {
 		return Request{}, ErrBinding
 	}
-	if rejectOnly && got.Decision != DecisionReject {
-		return Request{}, ErrRejectOnly
-	}
-	i := slices.IndexFunc(b.offers, func(o offer) bool { return o.Nonce == got.Nonce })
+	i := slices.IndexFunc(b.offers, func(o offer) bool { return o.Nonce == loose.Nonce })
 	if i < 0 {
 		return Request{}, ErrNoOffer
 	}
 	o := b.offers[i]
 	b.offers = slices.Delete(b.offers, i, i+1)
+	var got Binding
+	if err := strictJSON(s.Payload, &got); err != nil || got.Version != 1 || got.Decision != kind {
+		return Request{}, ErrBinding
+	}
 	if got.RequestID != id || o.RequestID != id || got.DeviceKey != deviceFP || o.DeviceKey != deviceFP {
 		return Request{}, ErrWrongRequest
 	}
@@ -373,7 +376,7 @@ func (b *Broker) Decide(id, deviceFP string, s Signed) (Request, error) {
 	if !validScope(got.Decision, got.Scope, o.Facts) {
 		return Request{}, ErrScope
 	}
-	if !validLifetime(got.Decision, got.Lifetime, o.Facts.Lifetimes) {
+	if !validLifetime(got.Decision, got.Lifetime, o.Facts) {
 		return Request{}, ErrLifetime
 	}
 	r.Decided, r.Decision, r.Scope, r.Lifetime = now, got.Decision, slices.Clone(got.Scope), got.Lifetime
@@ -414,9 +417,12 @@ func validScope(decision string, scope []string, f Facts) bool {
 	return false
 }
 
-func validLifetime(decision string, lifetime int64, offered []int64) bool {
-	if decision == DecisionReject || len(offered) == 0 {
+func validLifetime(decision string, lifetime int64, f Facts) bool {
+	if decision == DecisionReject {
 		return lifetime == 0
 	}
-	return slices.Contains(offered, lifetime)
+	if len(f.Lifetimes) == 0 {
+		return f.Command != nil && lifetime == 0
+	}
+	return slices.Contains(f.Lifetimes, lifetime)
 }

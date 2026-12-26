@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -166,6 +167,66 @@ func TestAFetchNeedsAFreshChallenge(t *testing.T) {
 	p.now = p.now.Add(61 * time.Second)
 	p.pending(old, "403 rejected")
 	p.pending(p.fetch(), "")
+}
+
+// The daemon refuses a fetch with a wrong version or for another device as a
+// wrong challenge, and the challenge is used.
+func TestAFetchForAnotherDeviceIsRejected(t *testing.T) {
+	for _, change := range []map[string]any{{"v": 2}, {"device": "other"}} {
+		p := newPhone(t)
+		var c struct {
+			Challenge string `json:"challenge"`
+		}
+		p.post("/v1/challenge", struct{}{}, "", &c)
+		f := map[string]any{"v": 1, "device": p.device, "challenge": c.Challenge}
+		good := p.sign(p.plain, FetchDomain, f)
+		maps.Copy(f, change)
+		p.pending(p.sign(p.plain, FetchDomain, f), "403 rejected")
+		p.pending(good, "403 rejected")
+	}
+}
+
+// T83 (part of the daemon): a valid signature uses up the nonce, also if the
+// binding is wrong. The key decides what a message can be: the key for
+// approvals does not reject, and the other key does not approve (D123).
+func TestAWrongBindingUsesUpTheNonce(t *testing.T) {
+	for name, send := range map[string]func(p *phone, offer Signed){
+		"unknown field": func(p *phone, offer Signed) {
+			var o Offer
+			if err := json.Unmarshal(offer.Payload, &o); err != nil {
+				t.Fatal(err)
+			}
+			p.post("/v1/requests/"+o.RequestID+"/decision", p.sign(p.plain, RejectDomain, map[string]any{"nonce": o.Nonce, "note": 1}), "403 rejected", nil)
+		},
+		"approval with the plain key": func(p *phone, offer Signed) {
+			p.now = p.now.Add(2 * time.Second)
+			p.decide(p.plain, RejectDomain, DecisionApprove, offer, "403 rejected")
+		},
+		"rejection with the key for approvals": func(p *phone, offer Signed) {
+			p.decide(p.key, DecisionDomain, DecisionReject, offer, "403 rejected")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPhone(t)
+			offer := p.pending(p.fetch(), "")
+			send(p, offer)
+			p.decide(p.plain, RejectDomain, DecisionReject, offer, "403 rejected")
+		})
+	}
+}
+
+// Without an offered lifetime only a command can be approved.
+func TestOnlyACommandNeedsNoLifetime(t *testing.T) {
+	credentials := Facts{Credentials: []Credential{{ID: "c1"}}}
+	command := Facts{Credentials: []Credential{{ID: "c1"}}, Command: &Command{}}
+	for _, tt := range []struct {
+		facts Facts
+		want  bool
+	}{{credentials, false}, {command, true}} {
+		if got := validLifetime(DecisionApprove, 0, tt.facts); got != tt.want {
+			t.Errorf("validLifetime(command %v) = %v, want %v", tt.facts.Command != nil, got, tt.want)
+		}
+	}
 }
 
 // T79, step 1 and 4: a rejection counts at once, a fetch is no rejection.
