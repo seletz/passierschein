@@ -43,8 +43,13 @@ description = "Check formatting: fail and list the files gofmt would change"
 run = 'out=$(gofmt -l .); if [ -n "$out" ]; then echo "$out"; exit 1; fi'
 
 [tasks.vet]
-description = "Run go vet"
-run = "go vet ./..."
+description = "Run go vet for this platform and for darwin, with the tests that only macOS runs"
+# The second run compiles each darwin file and its tests on Linux too: a pull
+# request without the macOS job still shows a compile error there.
+run = """
+go vet ./...
+GOOS=darwin go vet -tags appe2e,opintegration ./...
+"""
 
 [tasks.lint]
 description = "Run golangci-lint"
@@ -75,6 +80,19 @@ run = "git config core.hooksPath .githooks"
 description = "Check the tool pins of mise.toml and that the workflows run only pinned actions and mise tasks"
 run = "bash scripts/tool-versions-check.sh"
 
+# The rule is in docs/reference/55-ci.md.
+[tasks."ci:changes"]
+description = "CI only: select the jobs that a pull request or a push needs (CI_EVENT, CI_BEFORE); prints <job>=true|false"
+run = "bash scripts/ci-changes.sh"
+
+[tasks."ci:nightly"]
+description = "CI only (macOS workflow): decide if the nightly run needs the job macos; needs GH_TOKEN; prints macos=true|false"
+run = "bash scripts/ci-nightly.sh"
+
+[tasks."ci:changes:test"]
+description = "Run the table of cases for ci:changes and ci:nightly (no network)"
+run = "bash scripts/ci-changes-test.sh"
+
 [tasks."deps:linux:check"]
 description = "Check that the linux build of a38 has no 1Password package and no keychain code (self-test first, then go list -deps)"
 run = """
@@ -100,8 +118,8 @@ depends = ["check:static", "test"]
 
 # CI runs the tests in a job of their own. A new check belongs here.
 [tasks."check:static"]
-description = "All checks without the tests: fmt, vet, lint, vuln, secrets, tools:check, deps:linux:check"
-depends = ["fmt", "vet", "lint", "vuln", "secrets", "tools:check", "deps:linux:check"]
+description = "All checks without the tests: fmt, vet, lint, vuln, secrets, tools:check, deps:linux:check, ci:changes:test"
+depends = ["fmt", "vet", "lint", "vuln", "secrets", "tools:check", "deps:linux:check", "ci:changes:test"]
 
 [tasks."design:check"]
 description = "Check the design set (docs/design) with dg-register; local only, needs the globally installed dg-register (mise global)"

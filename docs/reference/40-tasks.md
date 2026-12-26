@@ -19,7 +19,7 @@ Aufruf: `mise run <task>`.
 |---|---|
 | `build` | Baut das Binary `bin/a38`. |
 | `fmt` | Prüft die Formatierung mit `gofmt`. |
-| `vet` | Führt `go vet` aus. |
+| `vet` | Führt `go vet` für das eigene System und für darwin aus. Der zweite Lauf übersetzt auch die Tests, die nur auf macOS laufen. |
 | `lint` | Führt golangci-lint aus. |
 | `test` | Führt alle Tests mit dem Race Detector aus. |
 | `vuln` | Sucht mit govulncheck nach bekannten Schwachstellen. |
@@ -27,6 +27,9 @@ Aufruf: `mise run <task>`.
 | `secrets:staged` | Durchsucht die vorgemerkten Änderungen nach Secrets. |
 | `deps:linux:check` | Prüft, dass der linux-Build kein Paket für 1Password enthält. Der Selbsttest zeigt mit dem darwin-Build, dass die Prüfung das Backend und das SDK findet. |
 | `tools:check` | Prüft die Werkzeugversionen und die Form der Workflows. |
+| `ci:changes` | Nur CI. Wählt aus den geänderten Pfaden die Jobs aus ([CI](55-ci.md#welche-jobs-laufen)). |
+| `ci:nightly` | Nur CI. Entscheidet, ob der Nachtlauf den Job `macos` braucht ([CI](55-ci.md#nachtlauf)). |
+| `ci:changes:test` | Prüft `ci:changes` und `ci:nightly` mit einer Tabelle von Fällen. Braucht kein Netz. |
 | `check` | Führt alle Checks der CI aus. |
 | `hooks:install` | Richtet den Git-Hook `pre-commit` ein. |
 

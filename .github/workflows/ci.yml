@@ -15,12 +15,58 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Three jobs side by side. Each one compiles the dependencies for itself, but
-# with all cores: together in one job they needed up to 20 minutes with an
-# empty cache. `mise run check` is the same set of checks in one command.
+# The job "changes" always runs. It selects the other jobs from the changed
+# paths (scripts/ci-changes.sh, docs/reference/55-ci.md). A job runs unless
+# the output is exactly "false": if the selection fails, everything runs.
+#
+# Then up to four jobs side by side. Each one compiles the dependencies for
+# itself, but with all cores: together in one job they needed up to 20
+# minutes with an empty cache. `mise run check` is the same set of checks in
+# one command.
 jobs:
-  # All checks without the tests, the build and the docs.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Install only the tool of install_args, not all tools of mise.toml.
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    outputs:
+      check: ${{ steps.changes.outputs.check }}
+      test: ${{ steps.changes.outputs.test }}
+      snapshot: ${{ steps.changes.outputs.snapshot }}
+      docs: ${{ steps.changes.outputs.docs }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Full history: the comparison needs the base, the secret scan reads
+        # the history.
+        with:
+          fetch-depth: 0
+
+      - name: Set up mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: gitleaks
+
+      - name: Select the jobs
+        id: changes
+        run: mise run ci:changes
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_BEFORE: ${{ github.event.before }}
+
+      # These two run for every change: a secret can be in any file, and
+      # each workflow needs its pins.
+      - name: Secret scan
+        run: mise run secrets
+
+      - name: Tool pins and workflows
+        run: mise run tools:check
+
+  # All checks without the tests and the docs.
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.check != 'false' }}
     runs-on: ubuntu-latest
     # The limit stops a hanging job.
     timeout-minutes: 20
@@ -30,12 +76,11 @@ jobs:
       GOMODCACHE: /home/runner/go/pkg/mod
       GOCACHE: /home/runner/.cache/go-build
       GOLANGCI_LINT_CACHE: /home/runner/.cache/golangci-lint
-      UV_CACHE_DIR: /home/runner/.cache/uv
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # Full history with tags: the secret scan reads the history, and the
-        # docs show the version from git describe.
+        # build takes the version from git describe.
         with:
           fetch-depth: 0
 
@@ -68,23 +113,11 @@ jobs:
           restore-keys: |
             golangci-lint-linux-
 
-      # The docs toolchain (Zensical) of uv.lock.
-      - name: Cache uv
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            /home/runner/.cache/uv
-            .venv
-          key: uv-linux-${{ hashFiles('uv.lock', 'pyproject.toml', 'mise.toml') }}
-
-      - name: Check without the tests (fmt, vet, lint, vuln, secrets, tools:check)
+      - name: Check without the tests (fmt, vet, lint, vuln, secrets, tools:check, deps, ci:changes)
         run: mise run check:static
 
       - name: Build
         run: mise run build
-
-      - name: Docs
-        run: mise run docs:build
 
       - name: Save the Go cache
         if: github.event_name != 'pull_request' && steps.go-cache.outputs.cache-hit != 'true'
@@ -96,6 +129,8 @@ jobs:
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -139,6 +174,8 @@ jobs:
   # Archives, SBOMs and checksums as the release would build them; nothing
   # is published.
   snapshot:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.snapshot != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -181,3 +218,35 @@ jobs:
             /home/runner/go/pkg/mod
             /home/runner/.cache/go-build
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      UV_CACHE_DIR: /home/runner/.cache/uv
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Full history with tags: the docs show the version from git describe.
+        with:
+          fetch-depth: 0
+
+      - name: Set up mise
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: uv
+
+      # The docs toolchain (Zensical) of uv.lock.
+      - name: Cache uv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/.cache/uv
+            .venv
+          key: uv-linux-${{ hashFiles('uv.lock', 'pyproject.toml', 'mise.toml') }}
+
+      - name: Docs
+        run: mise run docs:build
