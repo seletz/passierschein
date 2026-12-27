@@ -76,6 +76,31 @@ func TestDeviceApprovalDefaults(t *testing.T) {
 	}
 }
 
+// T95 (step 1): the node of the approval belongs to its tag. The file can
+// give it to the user instead.
+func TestDeviceNodeOwner(t *testing.T) {
+	for name, tt := range map[string]struct {
+		yaml string
+		want NodeOwner
+	}{
+		"default": {"device_approval: {}\n", NodeOwnerTag},
+		"tag":     {"device_approval:\n  node_owner: tag\n", NodeOwnerTag},
+		"user":    {"device_approval:\n  node_owner: user\n", NodeOwnerUser},
+	} {
+		cfg, err := Parse([]byte(worldFile(tt.yaml)))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := cfg.DeviceApproval.NodeOwner; got != tt.want {
+			t.Errorf("%s: NodeOwner = %q, want %q", name, got, tt.want)
+		}
+	}
+	// The option is only for the node of the approval, never for a world.
+	if _, err := Parse([]byte(worldFile("worlds:\n  - {name: welt-a, node_owner: user}\n"))); err == nil || !strings.Contains(err.Error(), "node_owner") {
+		t.Errorf("a world with node_owner: error = %v", err)
+	}
+}
+
 // D115, D108: a wrong value stops the start, and the finding names
 // it.
 func TestDeviceApprovalRejects(t *testing.T) {
@@ -86,6 +111,8 @@ func TestDeviceApprovalRejects(t *testing.T) {
 		{"empty section", "device_approval:\n", "device_approval"},
 		{"a limit of the environments (D115)", "device_approval:\n  environments: [dev]\n", "environments"},
 		{"port", "device_approval:\n  port: 70000\n", "port"},
+		{"owner of the node", "device_approval:\n  node_owner: niemand\n", "node_owner"},
+		{"empty owner of the node", "device_approval:\n  node_owner: \"\"\n", "node_owner"},
 		{"unknown key", "device_approval:\n  timeout: 5m\n", "timeout"},
 		{"no name", "device_approval:\n  devices:\n" + deviceItem(`""`, "nGeraet1CNTRL", key, plain, "touch_id"), "name"},
 		{"node ID", "device_approval:\n  devices:\n" + deviceItem("g", "n-1", key, plain, "touch_id"), "node ID"},

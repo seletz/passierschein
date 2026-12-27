@@ -7,14 +7,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	"tailscale.com/ipn/ipnstate"
 	"tailscale.com/tsnet"
 
-	"github.com/seletz/passierschein/internal/config"
 	"github.com/seletz/passierschein/internal/token"
 )
 
@@ -44,7 +42,11 @@ type JoinOptions struct {
 	// Approval joins the node of the approval (D105), not the node of a
 	// world.
 	Approval bool
-	// Key is the join key: an auth key of the tailnet with tag:a38-host.
+	// Untagged joins the node of the approval without a tag (D141). The
+	// node of a world ignores it.
+	Untagged bool
+	// Key is the join key: an auth key of the tailnet with tag:a38-host, or
+	// without a tag for an untagged node.
 	// Join gives it to tsnet and keeps no copy.
 	Key token.Token
 	// ControlURL is the address of the control server. Empty is the
@@ -53,6 +55,10 @@ type JoinOptions struct {
 	// Timeout limits the join. Zero is [DefaultJoinTimeout].
 	Timeout time.Duration
 }
+
+// untagged reports whether the node gets no tag. The node of a world always
+// has one (D81).
+func (o JoinOptions) untagged() bool { return o.Approval && o.Untagged }
 
 // Info describes the node after a join.
 type Info struct {
@@ -161,13 +167,13 @@ func removeOldJoins(parent string, now time.Time) error {
 	return nil
 }
 
-// joinIn runs the node in dir until it is in the tailnet, checks its tag
+// joinIn runs the node in dir until it is in the tailnet, checks its tags
 // and stops it.
 func joinIn(ctx context.Context, dir string, opts JoinOptions) (Info, error) {
 	s := &tsnet.Server{
 		Dir:           dir,
 		Hostname:      hostname(opts.Approval),
-		AdvertiseTags: hostTags(),
+		AdvertiseTags: advertised(opts.untagged()),
 		AuthKey:       opts.Key.Reveal(),
 		ControlURL:    opts.ControlURL,
 		Logf:          discard,
@@ -177,19 +183,19 @@ func joinIn(ctx context.Context, dir string, opts JoinOptions) (Info, error) {
 	st, err := s.Up(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
-			return Info{}, errors.New("the tailnet did not accept the node in time; check the key (one use, not expired, with " + config.HostTag + ") and the network")
+			return Info{}, errors.New("the tailnet did not accept the node in time; check the key (one use, not expired, " + tagText(opts.untagged()) + ") and the network")
 		}
 		return Info{}, fmt.Errorf("the tailnet refused the node: %s", redact(err, opts.Key))
 	}
 	info := describe(st)
-	if !slices.Contains(info.Tags, config.HostTag) {
-		// The node is in the tailnet without its tag. Remove it there.
+	if err := checkTags(opts.untagged(), info.Tags); err != nil {
+		// The node is in the tailnet with the wrong tags. Remove it there.
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), logoutTimeout)
 		defer cancel()
 		if lc, lerr := s.LocalClient(); lerr == nil {
 			_ = lc.Logout(lctx)
 		}
-		return Info{}, fmt.Errorf("the node did not get %s; make a key with this tag", config.HostTag)
+		return Info{}, err
 	}
 	return info, nil
 }

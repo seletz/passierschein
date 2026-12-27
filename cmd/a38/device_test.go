@@ -211,6 +211,59 @@ func TestDeviceJoinRejects(t *testing.T) {
 	(&worldSetup{dir: s.dir}).wantNoKey(t, worldKey)
 }
 
+// T95 (steps 2, 3 and 5), T71 (steps 1 and 2): the node of the approval runs
+// without a tag. A listed device reaches it. A foreign node of the same user,
+// also an assistant without its tag, and an assistant with the tag do not.
+func TestServeDeviceNodeOfUser(t *testing.T) {
+	s := newDeviceSetup(t, "")
+	s.write(t, "device_approval:\n  node_owner: user\n")
+	code, out, errOut := s.join(worldKey + "\n")
+	if code != exitOK || !strings.Contains(out, "none (the node belongs to the user)") || strings.Contains(out, "tag:a38-host") {
+		t.Fatalf("join: exit code %d: %s%s", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "auth key for one use without a tag") {
+		t.Errorf("join does not name the key: %s", errOut)
+	}
+	phone := s.net.Node(t, "geraet-beispiel")
+	s.write(t, fmt.Sprintf("device_approval:\n  node_owner: user\n  devices:\n    - {name: geraet-beispiel, node_id: %s, key: %s, plain_key: %s, confirmed_with: touch_id}\n",
+		nodeID(t, phone), publicKey(t), publicKey(t)))
+	serveInTest(t, s.config, s.fakeFile)
+	address := s.address(t)
+	if status, body := callNode(t, phone, address, "/v1/challenge"); status != http.StatusOK {
+		t.Errorf("device: %d %s", status, body)
+	}
+	untagged := s.net.Node(t, "assistent-ohne-tag")
+	for _, path := range []string{"/v1/challenge", "/v1/enrol", "/v1/pending", "/v1/decide"} {
+		if status, body := callNode(t, untagged, address, path); status != http.StatusForbidden {
+			t.Errorf("assistant without a tag, %s: %d %s", path, status, body)
+		}
+	}
+	if status, body := callNode(t, s.net.Node(t, "assistent", "tag:pa"), address, "/v1/enrol"); status != http.StatusForbidden {
+		t.Errorf("assistant: %d %s", status, body)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runDevice([]string{"status", "--config", s.config}, &stdout, &stderr); code != exitOK || !strings.Contains(stdout.String(), "Owner    the user (no tag)") {
+		t.Errorf("status: exit code %d: %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// T95 (step 5): "a38 config validate" and "a38 config show" name the owner
+// of the node and the auth key for it.
+func TestConfigNodeOwner(t *testing.T) {
+	for _, tt := range []struct{ section, key, owner string }{
+		{"device_approval: {}\n", "auth key for one use with tag:a38-host", "node_owner tag"},
+		{"device_approval:\n  node_owner: user\n", "auth key for one use without a tag", "node_owner user"},
+	} {
+		p := writeEnvConfig(t, "version: 1\n"+tt.section)
+		if out := mustA38(t, "config", "validate", "--config", p); !strings.Contains(out, tt.key) || !strings.Contains(out, tt.owner) {
+			t.Errorf("validate lacks %q or %q:\n%s", tt.key, tt.owner, out)
+		}
+		if out := mustA38(t, "config", "show", "--config", p); !strings.Contains(out, tt.owner) {
+			t.Errorf("show lacks %q:\n%s", tt.owner, out)
+		}
+	}
+}
+
 // F33: "a38 config show" names the node of the approval and each device
 // with its fingerprint.
 func TestConfigShowDevices(t *testing.T) {

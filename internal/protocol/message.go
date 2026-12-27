@@ -305,7 +305,18 @@ type WorldStatus struct {
 	Address string `json:"address,omitempty"`
 	// Port is the port of the node in the tailnet.
 	Port int `json:"port"`
+	// Owner says to whom the node of the approval belongs: [OwnerTag] or
+	// [OwnerUser] (D141). It is empty for a world.
+	Owner string `json:"owner,omitempty"`
 }
+
+// The owners of the node of the approval in [WorldStatus].
+const (
+	// OwnerTag: the node has the tag of the daemon.
+	OwnerTag = "tag"
+	// OwnerUser: the node has no tag and belongs to the user.
+	OwnerUser = "user"
+)
 
 // The states of the backend in [BackendStatus].
 const (

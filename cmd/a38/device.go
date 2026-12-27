@@ -43,10 +43,13 @@ switches the node on.
 "join" joins the node one time. It reads the auth key of the tailnet from
 standard input, as "a38 world join" does. The key is never an argument and
 never an environment variable. a38 does not store it and does not show it.
-Make a key for one use with the tag tag:a38-host. Restart the daemon after
-the join. "join" never overwrites a state.
+Make a key for one use with the tag tag:a38-host. With "node_owner: user" in
+the section device_approval, make a key for one use without a tag: the node is
+then a device of yours, and every node that the tailnet lets through reaches
+its port. "join" names the key that it needs. Restart the daemon after the
+join. "join" never overwrites a state.
 
-"status" shows the state of the node. It asks the daemon. It exits with 1
+"status" shows the state and the owner of the node. It asks the daemon. It exits with 1
 if the node is not joined.
 
 "enrol" enrols a device. The approval app on the Mac asks for Touch ID, shows
@@ -68,7 +71,7 @@ var deviceControlURL = func() string { return "" }
 // configuration has the section device_approval.
 func newDeviceNode(cfg *config.Config) daemon.World {
 	return tailnet.New(tailnet.Options{
-		Approval: true, Dir: cfg.DeviceNodeDir(), Port: cfg.DeviceApproval.Port, ControlURL: deviceControlURL(),
+		Approval: true, Untagged: cfg.DeviceApproval.NodeOwner.Untagged(), Dir: cfg.DeviceNodeDir(), Port: cfg.DeviceApproval.Port, ControlURL: deviceControlURL(),
 	})
 }
 
@@ -182,6 +185,8 @@ func runDeviceJoin(args []string, stdout, stderr io.Writer, deps worldDeps) int 
 		say("%v; nothing read", err)
 		return exitFailure
 	}
+	owner := cfg.DeviceApproval.NodeOwner
+	_, _ = fmt.Fprintf(stderr, "node_owner is %s: the node needs %s.\n", owner, owner.AuthKey())
 	raw, err := readJoinKey("the approval on a device", deps)
 	if err != nil {
 		say("%v; the node is not joined", err)
@@ -193,15 +198,19 @@ func runDeviceJoin(args []string, stdout, stderr io.Writer, deps worldDeps) int 
 	defer stop()
 	_, _ = fmt.Fprintln(stderr, "Joining the node of the approval ...")
 	info, err := tailnet.Join(ctx, tailnet.JoinOptions{
-		Approval: true, Dir: dir, Key: key, ControlURL: deviceControlURL(), Timeout: deps.timeout,
+		Approval: true, Untagged: owner.Untagged(), Dir: dir, Key: key, ControlURL: deviceControlURL(), Timeout: deps.timeout,
 	})
 	if err != nil {
 		say("%v; the node is not joined", err)
 		return exitFailure
 	}
+	tags := strings.Join(info.Tags, ", ")
+	if owner.Untagged() {
+		tags = "none (the node belongs to the user)"
+	}
 	_, _ = fmt.Fprintf(stdout, "Joined the node of the approval.\n  Node     %s (%s)\n  Address  %s, port %d\n  Tags     %s\n  State    %s\n"+
 		"a38 did not store the key. Next steps: restart the daemon, check the node with \"a38 device status\", and revoke the key in the admin console of the tailnet.\n",
-		info.Name, info.NodeID, info.Address, cfg.DeviceApproval.Port, strings.Join(info.Tags, ", "), dir)
+		info.Name, info.NodeID, info.Address, cfg.DeviceApproval.Port, tags, dir)
 	return exitOK
 }
 
@@ -236,7 +245,7 @@ func runDeviceStatus(args []string, stdout, stderr io.Writer) int {
 	case n == nil:
 		_, _ = fmt.Fprintln(stdout, "The approval on a device is off: the configuration has no section device_approval.")
 	default:
-		_, _ = fmt.Fprintf(stdout, "Node     %s\nState    %s\nAddress  %s, port %d\n", dash(n.Name), dash(n.State), dash(n.Address), n.Port)
+		_, _ = fmt.Fprintf(stdout, "Node     %s\nState    %s\nOwner    %s\nAddress  %s, port %d\n", dash(n.Name), dash(n.State), ownerText(n.Owner), dash(n.Address), n.Port)
 		if n.Reason != "" {
 			_, _ = fmt.Fprintf(stdout, "\n%s\n", dash(n.Reason))
 		}
@@ -245,6 +254,17 @@ func runDeviceStatus(args []string, stdout, stderr io.Writer) int {
 		return exitFailure
 	}
 	return exitOK
+}
+
+// ownerText names the owner of the node of the approval (D141).
+func ownerText(owner string) string {
+	switch owner {
+	case protocol.OwnerTag:
+		return config.HostTag
+	case protocol.OwnerUser:
+		return "the user (no tag)"
+	}
+	return dash(owner)
 }
 
 // enrolTimeout limits "a38 device enrol": the dialog that opens the window,

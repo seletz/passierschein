@@ -112,10 +112,13 @@ worlds: []
 # The approval on an own device. Without this section, it is off. The daemon
 # has a node for it in a tailnet of its own, without a VM. Join it one time
 # with: a38 device join
+# node_owner is "tag" (the node has %s) or "user" (the node has no
+# tag and belongs to you, for a tailnet that connects only your own devices).
 # The daemon writes the list "devices" itself.
 # Example:
 #   device_approval:
 #     port: %d
+#     node_owner: %s
 
 # The 1Password accounts. Each account has its own service account and
 # token. The daemon reads the token of an account from the macOS keychain
@@ -135,7 +138,7 @@ backend:
     accounts: []
 `, FileVersion, DefaultBundleMaxEntries, DefaultSessionNameMaxLength,
 		strconv.Quote(DefaultSessionNameCharacters), TildePath(socketDir), TildePath(auditFile), TildePath(worldsDir), TildePath(deviceDir),
-		DefaultWorldPort, DefaultVMTag, DefaultDevicePort,
+		DefaultWorldPort, DefaultVMTag, HostTag, DefaultDevicePort, NodeOwnerTag,
 		DefaultTokenSource, TildePath(tokenFile))
 	return []byte(text), nil
 }

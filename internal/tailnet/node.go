@@ -29,6 +29,9 @@ type Options struct {
 	World string
 	// Approval marks the node of the approval (D105). It is no world.
 	Approval bool
+	// Untagged runs the node of the approval without a tag, as a device of
+	// the user (D141). The node of a world ignores it.
+	Untagged bool
 	// Dir is the directory of the state of the node, made by [Join].
 	Dir string
 	// Port is the port of the node in the tailnet.
@@ -36,6 +39,21 @@ type Options struct {
 	// ControlURL is the address of the control server. Empty is the
 	// server of Tailscale. Only a test sets it.
 	ControlURL string
+}
+
+// untagged reports whether the node has no tag. The node of a world always
+// has one (D81).
+func (o Options) untagged() bool { return o.Approval && o.Untagged }
+
+// owner names the owner of the node of the approval. It is empty for a world.
+func (o Options) owner() string {
+	switch {
+	case !o.Approval:
+		return ""
+	case o.Untagged:
+		return protocol.OwnerUser
+	}
+	return protocol.OwnerTag
 }
 
 // Node is the node of the daemon in one world. Call [Node.Listen] once. A
@@ -113,7 +131,7 @@ func (n *Node) listen() (net.Listener, error) {
 	srv := &tsnet.Server{
 		Dir:           n.opts.Dir,
 		Hostname:      hostname(n.opts.Approval),
-		AdvertiseTags: hostTags(),
+		AdvertiseTags: advertised(n.opts.untagged()),
 		ControlURL:    n.opts.ControlURL,
 		Logf:          discard,
 		UserLogf:      discard,
@@ -135,7 +153,7 @@ func (n *Node) notJoined() error {
 
 // Status returns the state of the node. It never holds a key or a URL.
 func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
-	st := protocol.WorldStatus{Name: n.World(), Port: n.opts.Port, State: protocol.WorldStarting}
+	st := protocol.WorldStatus{Name: n.World(), Port: n.opts.Port, State: protocol.WorldStarting, Owner: n.opts.owner()}
 	fail := func(reason string) protocol.WorldStatus {
 		st.State, st.Reason = protocol.WorldError, reason
 		return st
@@ -167,7 +185,10 @@ func (n *Node) Status(ctx context.Context) protocol.WorldStatus {
 	st.Address = info.Address
 	switch s.BackendState {
 	case ipn.Running.String():
-		if !slices.Contains(info.Tags, config.HostTag) {
+		if n.opts.untagged() && len(info.Tags) != 0 {
+			return fail("The node has " + strings.Join(info.Tags, ", ") + ", but it must run without a tag: a tailnet does not count a node with a tag as a device of the user. Remove the node in the admin console of the tailnet and the directory " + n.opts.Dir + ", then join the " + n.title() + " again with a key without a tag.")
+		}
+		if !n.opts.untagged() && !slices.Contains(info.Tags, config.HostTag) {
 			return fail("The node does not have " + config.HostTag + ". Check the node in the admin console of the tailnet.")
 		}
 		st.State = protocol.WorldJoined

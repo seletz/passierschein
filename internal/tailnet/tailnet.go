@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
+	"strings"
 	"syscall"
 
 	"tailscale.com/feature/buildfeatures"
@@ -97,5 +99,29 @@ func checkDir(dir string) error {
 // names of other nodes; the state of the node is in [Node.Status].
 func discard(string, ...any) {}
 
-// hostTags are the tags of the node of the daemon.
-func hostTags() []string { return []string{config.HostTag} }
+// advertised are the tags that the node of the daemon asks for.
+func advertised(untagged bool) []string {
+	if untagged {
+		return nil
+	}
+	return []string{config.HostTag}
+}
+
+// tagText names the tag of an auth key in a message.
+func tagText(untagged bool) string {
+	if untagged {
+		return "without a tag"
+	}
+	return "with " + config.HostTag
+}
+
+// checkTags checks the tags of a node after its join.
+func checkTags(untagged bool, tags []string) error {
+	switch {
+	case untagged && len(tags) != 0:
+		return fmt.Errorf("the node got %s; make a key without a tag", strings.Join(tags, ", "))
+	case !untagged && !slices.Contains(tags, config.HostTag):
+		return fmt.Errorf("the node did not get %s; make a key with this tag", config.HostTag)
+	}
+	return nil
+}

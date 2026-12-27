@@ -26,11 +26,17 @@ func (c deviceCheck) Run(ctx context.Context, st *State) []Result {
 		return []Result{finding(c.Name(), "the daemon does not know the node of the approval",
 			"the configuration file changed after the start of the daemon", "restart the daemon")}
 	}
+	// An older daemon does not name the owner.
+	if node.Owner != "" && (node.Owner == protocol.OwnerUser) != st.Config.DeviceApproval.NodeOwner.Untagged() {
+		return []Result{finding(c.Name(), "the node of the daemon has another node_owner than the configuration",
+			"the configuration file changed after the start of the daemon",
+			"remove the state of the node ("+st.Config.DeviceNodeDir()+"), join it with "+st.Config.DeviceApproval.NodeOwner.AuthKey()+": a38 device join, then restart the daemon")}
+	}
 	switch node.State {
 	case protocol.WorldJoined, protocol.WorldStarting:
 	case protocol.WorldNotJoined:
 		return []Result{finding(c.Name(), "the node is not joined", detailOr(node.Reason, "the node has no state"),
-			"join the node: a38 device join, then restart the daemon")}
+			"join the node with "+st.Config.DeviceApproval.NodeOwner.AuthKey()+": a38 device join, then restart the daemon")}
 	default:
 		return []Result{finding(c.Name(), "the node does not run", detailOr(node.Reason, "the daemon does not name the cause"),
 			"read the log of the daemon, then restart it")}
@@ -38,6 +44,12 @@ func (c deviceCheck) Run(ctx context.Context, st *State) []Result {
 	state := node.State
 	if node.Address != "" {
 		state += fmt.Sprintf(", %s:%d", node.Address, node.Port)
+	}
+	switch node.Owner {
+	case protocol.OwnerTag:
+		state += ", node with " + config.HostTag
+	case protocol.OwnerUser:
+		state += ", node of the user without a tag"
 	}
 	line := ok
 	if node.State == protocol.WorldStarting {

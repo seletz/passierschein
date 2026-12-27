@@ -18,6 +18,7 @@ func TestEditDevices(t *testing.T) {
 		"defaults":   "device_approval: {} # Freigabe\n",
 		"empty list": "device_approval:\n  port: 9000 # Port\n  devices: []\n",
 		"no list":    "device_approval:\n  port: 9000 # Port\n",
+		"owner":      "device_approval:\n  node_owner: user # Besitzer\n",
 		"one device": "device_approval:\n  devices:\n" + deviceItem("erstes", "n0", deviceKey(t), deviceKey(t), "none"),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -43,7 +44,7 @@ func TestEditDevices(t *testing.T) {
 			if len(got) != n+2 || got[n].Name != "geraet-a" || !bytes.Equal(got[n+1].PlainKey, b.PlainKey) || got[n].ConfirmedWith != ConfirmedTouchID {
 				t.Fatalf("devices = %+v", got)
 			}
-			if cfg.DeviceApproval.Port != before.DeviceApproval.Port || !strings.Contains(string(edit.Data), "# Ende\ngrant:") ||
+			if cfg.DeviceApproval.Port != before.DeviceApproval.Port || cfg.DeviceApproval.NodeOwner != before.DeviceApproval.NodeOwner || !strings.Contains(string(edit.Data), "# Ende\ngrant:") ||
 				strings.Count(string(edit.Data), "#") != strings.Count(string(data), "#") {
 				t.Errorf("the edit changed other text:\n%s", edit.Data)
 			}

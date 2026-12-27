@@ -267,6 +267,9 @@ func (w WorldStatus) validate() error {
 	if w.Port < 1 || w.Port > 65535 {
 		return invalid("the port of a world is not 1 to 65535")
 	}
+	if w.Owner != "" && w.Owner != OwnerTag && w.Owner != OwnerUser {
+		return invalid("the owner of a node is not a known owner")
+	}
 	if w.Address != "" {
 		if _, err := netip.ParseAddr(w.Address); err != nil {
 			return invalid("the address of a world is not an IP address")
