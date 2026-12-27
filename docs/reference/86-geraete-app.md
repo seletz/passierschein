@@ -55,7 +55,28 @@ Der Task `device-app:check` prüft das und übersetzt den Code der Secure Enclav
 - **Belegt:** Der Code für das Gerät übersetzt und bindet mit dem SDK für iOS. Die App enthält die Schlüssel der Secure Enclave, keinen Softwareschlüssel und keine Testschalter. TailscaleKit passt zur App.
 - **Nicht belegt:** Signatur, Profil, Installation und Start. Das Verhalten von Secure Enclave, Face ID, Touch ID, Kamera und Knoten auf einem Gerät ist offen. Die Größe nach der Signatur kann abweichen.
 
-### Bau für ein Gerät mit Signatur
+### Ad-hoc-Build
+
+`device-app:adhoc` baut ein Archiv und eine signierte `.ipa` für die eigenen Geräte. Das ist der vorläufige Weg für die ersten Tests; der Signier-Job der CI steht noch aus ({{ ref("G88") }}). Die Schritte stehen in der [Anleitung](../how-to/42-geraete-app-bauen-und-ausprobieren.md#app-auf-ein-echtes-gerat-bringen).
+
+| Teil | Wert |
+|---|---|
+| Werte | `A38_TEAM`, `A38_BUNDLE_ID`, `A38_PROFILE` in `device-app/Config/Local.xcconfig`; Git ignoriert die Datei |
+| Profil | das neueste mit diesem Namen; geprüft sind Ablauf, Team, Bundle-ID und die Art „Ad Hoc“ |
+| Zertifikat | das erste aus dem Profil, dessen Schlüssel im Schlüsselbund liegt |
+| Knoten | immer der eigene (Annahme, zu bestätigen durch Stefan) |
+| Build-Nummer | Zahl der Commits des gebauten Stands; bei offenen Änderungen warnt der Task |
+| Ergebnis | `device-app/build/adhoc/passierschein-<Nummer>.ipa` |
+| `-- unsigned` | nur das Archiv, ohne Konto, Zertifikat und lokale Werte |
+
+- Der Task prüft die fertige `.ipa`: Schlüssel der Secure Enclave, eigener Knoten, kein Softwareschlüssel, keine Testschalter. App und TailscaleKit tragen die Signatur des Teams, und das Profil liegt bei. Scheitert eine Prüfung, entsteht keine `.ipa`.
+- Er lädt nichts hoch, ändert das Apple-Konto nicht und installiert nichts. Er läuft nicht in der CI.
+- `device-app:repo` scheitert, wenn die Projektdatei ein Team, ein Profil oder eine echte Bundle-ID nennt oder Git eine Datei des Kontos enthält. Gibt es die lokale Datei, sucht der Task ihr Team und ihre Bundle-ID auch in den Dateien der Geräte-App und in den Commits des Branches. Er ist Teil von `device-app:check`.
+
+**Belegt (2026-12-27):** Das Archiv ohne Signatur baut in 38 s und hat 27 MB. Die übrigen Schritte prüft `adhoc_test.py` mit Ersatzprogrammen für `xcodebuild`, `security` und `codesign`.
+**Nicht belegt:** die echte Signatur, die echte `.ipa` und die Installation.
+
+### Entwicklungs-Build für ein Gerät
 
 `device-app:build:device` baut und signiert die App für ein Gerät.
 Team-ID, Bundle-ID und UDID sind Parameter. Ohne sie endet der Task mit Exit-Code 2 und signiert nichts.
@@ -194,11 +215,11 @@ Einzelheiten stehen unter [CI](55-ci.md).
 
 ## Signatur und Verteilung
 
-Entschieden vom Eigentümer am 2026-12-18, noch nicht umgesetzt:
+Entschieden vom Eigentümer am 2026-12-18, bis auf den lokalen Ad-hoc-Build noch nicht umgesetzt:
 
-1. Der erste Test auf dem Gerät läuft über Xcode.
+1. Der erste Test auf dem Gerät läuft über Xcode. Seit dem 2026-12-27 nutzt der Eigentümer für die ersten Tests vorläufig den lokalen [Ad-hoc-Build](#ad-hoc-build).
 2. Danach folgt die Verteilung Ad-hoc. TestFlight folgt, wenn die App veröffentlicht wird.
 3. Das Apple-Konto ist das Konto der vorhandenen Developer ID.
-4. Die CI signiert die App ({{ ref("D117") }}). Nur ein geschützter Job erhält die Geheimnisse ({{ ref("D137") }}). Der Workflow für Pull Requests bleibt ohne Geheimnis.
+4. Die CI signiert die App ({{ ref("D117") }}). Nur ein geschützter Job erhält die Geheimnisse ({{ ref("D137") }}). Der Job steht noch aus. Laufen die ersten Tests, kommt der volle Build von dort. Der Workflow für Pull Requests bleibt ohne Geheimnis.
 
 Offen ist die Bundle-ID. Der Platzhalter ist `invalid.example.passierschein.device`.

@@ -357,62 +357,90 @@ Das Feld `device` nennt `"decided_via":"device"` und den Namen des Geräts.
 !!! warning "Nicht auf einem Gerät getestet"
     Kein Schritt dieses Abschnitts lief auf einem echten Gerät, mit einem echten Tailnet, mit Signatur oder mit echtem Touch ID.
     Geprüft ist im Simulator: Aufnahme, Freigabe, Ablehnung und Entfernen gegen den echten Daemon, mit Fake-Backend und Test-Tailnet.
-    Gebaut sind das Framework und die App für iOS nur ohne Signatur.
+    Gebaut sind Framework, App und Archiv für iOS nur ohne Signatur. Den Ad-hoc-Weg mit Signatur prüfen Tests nur mit Ersatzprogrammen und erfundenen Werten.
 
 ### Voraussetzungen und Grenzen
 
 - Das Gerät braucht den Build mit eigenem Knoten. Der Mac fragt bei der Aufnahme immer nach einem Auth-Key, und ein Build ohne Knoten lehnt ihn ab.
 - Das Gerät braucht den echten Daemon, denn der Stub nimmt nur Verbindungen vom selben Mac an. Nimm für den ersten Versuch den [Test-Daemon](#test-daemon-neben-dem-installierten-dienst-starten).
 - Du brauchst ein Tailnet nur für die Freigabe. Seine Policy kennt `tag:a38-host` für den Daemon und einen eigenen Tag für das Gerät, zum Beispiel `tag:a38-geraet`. Sie erlaubt nur `tag:a38-geraet` → `tag:a38-host:8439`.
-- Die Bundle-ID ist offen. Der Eigentümer legt sie fest.
+- Die Bundle-ID ist offen. Der Eigentümer legt sie fest. Sie steht nur in seiner lokalen Datei und im Apple-Konto.
 
-### Schritt 1: Gerät und Konto vorbereiten (nicht getestet)
+### Schritt 1: Konto, Zertifikat und Profil anlegen (nicht getestet)
 
+Die App kommt als Ad-hoc-Build auf das Gerät: signiert auf diesem Mac, nur für eingetragene Geräte. Der Task lädt nichts zu Apple hoch.
+Dieser Weg ist vorläufig und gilt nur für die ersten Tests. Danach kommt der Build aus der CI ({{ ref("D117") }}). Der Signier-Job der CI steht noch aus ({{ ref("G88") }}).
+
+Du brauchst eine bezahlte Mitgliedschaft im Entwicklerprogramm von Apple und das Konto der vorhandenen Developer ID ({{ ref("D116") }}).
 Das Gerät braucht iOS oder iPadOS 18.1 oder neuer und eingerichtetes Face ID oder Touch ID.
+Diese Schritte sind einmal nötig. Das Konto liegt unter [developer.apple.com/account](https://developer.apple.com/account), „Certificates, Identifiers & Profiles“.
 
-1. Verbinde das Gerät mit dem Mac und entsperre es. Schalte den Entwicklermodus des Geräts ein.
-2. Öffne in Xcode „Settings“, „Accounts“. Dort steht das Konto der vorhandenen Developer ID ({{ ref("D116") }}).
-3. Lies die UDID des Geräts. Sie steht in Klammern hinter dem Namen und der Version:
+1. **Zertifikat:** Öffne in Xcode „Settings“, „Apple Accounts“ und wähle das Team. Lege unter „Manage Certificates“ ein Zertifikat „Apple Distribution“ an. Ein vorhandenes mit Schlüssel auf diesem Mac genügt: Lege dann kein neues an.
+2. **App-ID:** Lege unter „Identifiers“ eine App-ID mit der Bundle-ID der App an, Art „Explicit“. Die App braucht heute keine „Capabilities“.
+3. **Geräte:** Verbinde iPhone und iPad mit dem Mac, entsperre sie und vertraue dem Mac. Lies die UDID. Sie steht in Klammern hinter Name und Version:
 
     ```sh
     xcrun xctrace list devices
     ```
 
-    Nimm nicht die Kennung aus `xcrun devicectl list devices`: `xcodebuild` erwartet die UDID.
+    Trage jedes Gerät im Konto unter „Devices“ mit seiner UDID ein. Ein Gerät, das schon dort steht, brauchst du nicht neu einzutragen.
+
+4. **Profil:** Lege unter „Profiles“ ein Profil der Art „Ad Hoc“ an. Wähle die App-ID, das Zertifikat und alle Geräte. Gib dem Profil einen Namen und lade es.
+5. **Profil ablegen:** Ein Doppelklick genügt nicht, Xcode installiert das Profil dabei nicht. Kopiere die Datei selbst. Ersetze den Wert in spitzen Klammern:
+
+    ```sh
+    profil=~/Downloads/<Datei>.mobileprovision
+    ordner=~/Library/Developer/Xcode/UserData/"Provisioning Profiles"
+    uuid=$(security cms -D -i "$profil" | plutil -extract UUID raw -)
+    mkdir -p "$ordner" && cp "$profil" "$ordner/$uuid.mobileprovision"
+    ```
+
+6. **Lokale Werte:** Kopiere die Vorlage und trage Team, Bundle-ID und Name des Profils ein, ohne Anführungszeichen:
+
+    ```sh
+    cp device-app/Config/Local.example.xcconfig device-app/Config/Local.xcconfig
+    open -e device-app/Config/Local.xcconfig
+    ```
+
+    Git ignoriert `Local.xcconfig`. Die Werte gehören in keine andere Datei des Repos. Das prüft:
+
+    ```sh
+    mise run device-app:repo
+    ```
 
 ### Schritt 2: App bauen und signieren (nicht getestet)
 
-!!! warning "Ändert das Apple-Konto"
-    Mit `--provisioning` registriert Xcode das Gerät und legt eine App-ID und ein Profil an.
-    Fehlt ein Zertifikat „Apple Development“, legt Xcode es mit einem neuen Schlüssel im Schlüsselbund an.
-    Der Mac kann dabei nach dem Schlüsselbund fragen.
-
-1. Baue TailscaleKit für iOS. Der Task braucht github.com und den Go-Modul-Proxy:
+1. Committe offene Änderungen vorher. Die Build-Nummer ist die Zahl der Commits.
+2. Starte den Task. Er baut zuerst TailscaleKit und braucht dafür beim ersten Mal github.com und den Go-Modul-Proxy:
 
     ```sh
-    mise run device-app:tailscalekit:device
+    mise run device-app:adhoc
     ```
 
-    Dieser Task lief, das Framework aber noch auf keinem Gerät. Es ist nicht signiert.
+    Der Task prüft zuerst Werte, Profil und Zertifikat. Fehlt etwas, nennt er es und baut nicht.
+    macOS fragt beim ersten Signieren nach dem Schlüsselbund, eventuell mehrmals. Gib das Passwort der Anmeldung ein und wähle „Immer erlauben“.
 
-2. Baue und signiere die App. Ersetze die Werte in spitzen Klammern:
+3. Lies die Ausgabe. Sie nennt `device-app/build/adhoc/passierschein-<Nummer>.ipa`, die Zahl der Geräte und den letzten Tag des Profils. Trage diesen Tag in deinen Kalender ein.
 
-    ```sh
-    mise run device-app:build:device -- <Team-ID> <Bundle-ID> <UDID> --provisioning
-    ```
+Ob das Archiv baut, zeigt ohne Konto, Zertifikat und lokale Werte dieser Befehl. Er lief am 2026-12-27:
 
-    Der Build enthält immer den eigenen Knoten. Der Task signiert auch das Framework und prüft das Ergebnis.
-    Lass `--provisioning` weg, wenn Gerät, App-ID und Profil schon bestehen. Dann ändert der Task das Konto nicht.
-    Ohne die drei Werte baut und signiert der Task nichts.
-    Schreibe Team-ID, Bundle-ID und UDID nicht in das Projekt und nicht in einen Commit.
+```sh
+mise run device-app:adhoc -- unsigned
+```
 
 ### Schritt 3: App installieren und starten (nicht getestet)
 
+Verbinde das Gerät mit dem Kabel und entsperre es. Installiere dann die `.ipa`:
+
 ```sh
-xcrun devicectl device install app --device <UDID> \
-  device-app/build/device/Build/Products/Release-iphoneos/DeviceApp.app
-xcrun devicectl device process launch --device <UDID> <Bundle-ID>
+xcrun devicectl device install app --device <UDID> device-app/build/adhoc/passierschein-<Nummer>.ipa
 ```
+
+Wiederhole den Befehl für jedes Gerät. Öffne die App auf dem Gerät. Verlangt das Gerät den Entwicklermodus, schalte ihn in den Einstellungen unter „Datenschutz & Sicherheit“ ein.
+
+!!! warning "Die alte App nicht löschen"
+    Installiere eine neue Fassung immer über die alte. Mit derselben Bundle-ID und demselben Team soll die Aufnahme erhalten bleiben.
+    Löschst du die App, braucht das Gerät eine neue Aufnahme.
 
 ### Schritt 4: Gerät am Mac aufnehmen (nicht auf einem Gerät getestet)
 
@@ -486,4 +514,54 @@ Die App sendet noch kein Gerätetoken. Eine Mitteilung kommt deshalb nicht an. �
 3. Tippe in der App auf „Remove the enrolment“ und lösche danach die App.
 4. Räume bei Bedarf das Apple-Konto auf. Die Einträge nennt der [Bericht zum Prototyp](../explanation/spikes/83-prototyp-der-geraete-app.md#aufraumen).
 
-Die Verteilung Ad-hoc und die Signatur in der CI sind noch nicht gebaut ([Signatur und Verteilung](../reference/86-geraete-app.md#signatur-und-verteilung)).
+### Vor dem Ablauf erneuern (nicht getestet)
+
+Das Profil gilt höchstens ein Jahr und nicht länger als sein Zertifikat. Danach startet die App nicht mehr.
+
+1. Ist das Zertifikat abgelaufen, lege ein neues an ([Schritt 1](#schritt-1-konto-zertifikat-und-profil-anlegen-nicht-getestet)).
+2. Bearbeite im Konto das Profil, wähle das gültige Zertifikat und erzeuge das Profil neu. Behalte den Namen.
+3. Lade das Profil und lege es ab wie in Schritt 1. Bei gleichem Namen nimmt der Task das neueste.
+4. Baue neu und installiere über die alte Fassung.
+
+### Ein neues Gerät hinzufügen (nicht getestet)
+
+1. Trage das Gerät im Konto unter „Devices“ ein.
+2. Bearbeite das Profil, wähle das Gerät dazu und erzeuge das Profil neu.
+3. Lade das Profil und lege es ab wie in Schritt 1.
+4. Baue neu. Eine vorhandene `.ipa` kennt das neue Gerät nicht.
+5. Installiere die neue `.ipa` auf dem neuen Gerät und [nimm es auf](#schritt-4-gerat-am-mac-aufnehmen-nicht-auf-einem-gerat-getestet).
+
+### Wenn etwas scheitert
+
+| Beobachtung | Was tun |
+|---|---|
+| `Local.xcconfig is missing` | Kopiere die Vorlage und fülle sie aus. |
+| `A38_… needs …` | Trage den genannten Wert ein. |
+| `must be without quotation marks` | Entferne die Anführungszeichen, auch bei einem Namen mit Leerzeichen. |
+| `A38_BUNDLE_ID is the placeholder` | Trage die Bundle-ID deiner App-ID ein. |
+| `no profile with the name of A38_PROFILE` | Vergleiche den Namen. Kopiere das Profil selbst in den Ordner. Ein Doppelklick genügt nicht. |
+| `the profile of A38_PROFILE is expired` | [Erneuere](#vor-dem-ablauf-erneuern-nicht-getestet) das Profil. |
+| `another bundle ID` oder `another team` | Vergleiche Profil und lokale Werte. |
+| `not of the kind Ad Hoc` | Lege ein Profil der Art „Ad Hoc“ an, nicht „Development“ oder „App Store“. |
+| `no certificate of the profile is in the keychain` | Lege das Zertifikat auf diesem Mac an und wähle es im Profil. Erzeuge das Profil neu und lege es ab. |
+| Der Bau steht still. | Suche den Dialog des Schlüsselbunds. Er kann hinter einem Fenster liegen. |
+| `xcodebuild failed` | Lies die genannte Datei unter `device-app/build/adhoc/`. Sie enthält Angaben des Kontos: Gib sie nicht weiter. |
+| `the app is not for a device` oder ein Fehler zur Signatur der `.ipa` | Installiere nichts. Lege ein Issue an. |
+| Das Gerät lehnt die Installation ab. | Prüfe, ob seine UDID im Profil steht. Baue nach einer Änderung neu. |
+| Die App startet nicht mehr. | Das Profil ist abgelaufen: [Erneuere](#vor-dem-ablauf-erneuern-nicht-getestet) es. |
+
+### Nebenweg: Entwicklungs-Build über Xcode (nicht getestet)
+
+`device-app:build:device` signiert mit einem Zertifikat „Apple Development“ für ein einzelnes Gerät:
+
+```sh
+mise run device-app:tailscalekit:device
+mise run device-app:build:device -- <Team-ID> <Bundle-ID> <UDID>
+xcrun devicectl device install app --device <UDID> \
+  device-app/build/device/Build/Products/Release-iphoneos/DeviceApp.app
+```
+
+Mit `--provisioning` am Ende ändert Xcode das Apple-Konto: Es registriert das Gerät und legt App-ID, Profil und bei Bedarf ein Zertifikat an.
+Das Gerät braucht dafür den Entwicklermodus.
+
+Nach den ersten Tests ersetzt der Signier-Job der CI beide Wege. Er steht noch aus ([Signatur und Verteilung](../reference/86-geraete-app.md#signatur-und-verteilung)).
