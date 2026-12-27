@@ -1,0 +1,9 @@
+id: G88
+zustand: eingeloest
+titel: Der Eigentümer signiert die App für den Test lokal ad hoc, und D117 verlangt die CI
+bezug: '#224'
+schluessel: '#224/adhoc-lokal'
+lauf: '2.3'
+branch: feat/224-geraete-app
+reserviert_am: '2026-12-27'
+eingeloest_am: '2026-12-27'
