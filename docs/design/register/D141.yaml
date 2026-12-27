@@ -1,0 +1,9 @@
+id: D141
+zustand: eingeloest
+titel: Der Knoten der Freigabe kann ohne Tag dem Nutzer gehören
+bezug: '#223'
+schluessel: '#223/knoten-ohne-tag'
+lauf: '2.3'
+branch: feat/223-geraet-10-ohne-tag
+reserviert_am: '2026-12-27'
+eingeloest_am: '2026-12-27'

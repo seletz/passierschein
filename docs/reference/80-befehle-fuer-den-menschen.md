@@ -357,14 +357,15 @@ Die Schritte für Aufnahme, Entfernen und Verlust stehen in der Anleitung [Gerä
 
 | Aufruf | Wirkung |
 |---|---|
-| `a38 device join [--config <datei>]` | Tritt dem Tailnet der Freigabe einmal bei. Liest den Auth-Key von stdin wie `a38 world join`. Überschreibt keinen Zustand. |
-| `a38 device status [--config <datei>] [--json]` | Zeigt Zustand, Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn der Knoten nicht beigetreten ist. |
+| `a38 device join [--config <datei>]` | Tritt dem Tailnet der Freigabe einmal bei. Nennt Betriebsart und passenden Auth-Key. Liest den Auth-Key von stdin wie `a38 world join`. Überschreibt keinen Zustand. |
+| `a38 device status [--config <datei>] [--json]` | Zeigt Zustand, Betriebsart (`Owner`), Adresse und Port des Knotens. Fragt den Daemon. Exit-Code 1, wenn der Knoten nicht beigetreten ist. |
 | `a38 device enrol [--config <datei>] [--json]` | Nimmt ein Gerät auf und wartet auf das Ende ({{ ref("UC21") }}). Strg-C beendet die Aufnahme. |
 | `a38 device list [--config <datei>] [--json]` | Zeigt die bestätigten Geräte mit Knoten-ID und Fingerabdruck. |
 | `a38 device remove <name> [--config <datei>] [--json]` | Entfernt ein Gerät sofort und ohne Neustart ({{ ref("D120") }}). Exit-Code 1, wenn die Konfiguration das Gerät danach noch nennt. |
 
 Der Knoten nimmt nur Geräte aus der Liste `device_approval.devices` an.
-Er weist geteilte Knoten, VMs, Daemons und den Assistenten ab.
+Er weist geteilte Knoten und Knoten mit dem Tag einer VM, eines Daemons oder des Assistenten ab.
+Einen Assistenten ohne Tag weist er ab, weil er nicht in der Liste steht ({{ ref("G89") }}).
 Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 
 | Schlüssel | Standard | Regel |
@@ -372,6 +373,7 @@ Er kennt keinen Admin-Befehl und keine Nachricht eines Agents.
 | `paths.device_dir` | `$XDG_STATE_HOME/a38/device-approval`, ohne die Variable `~/.local/state/a38/device-approval` | Zustand der Freigabe auf dem Gerät. Er enthält den privaten Schlüssel des Knotens. |
 | `device_approval` | fehlt | Schaltet den Knoten ein. `{}` nimmt die Standardwerte. |
 | `device_approval.port` | `8439` | Port des Knotens im Tailnet. |
+| `device_approval.node_owner` | `tag` | Wem der Knoten gehört ({{ ref("D141") }}). `tag`: Er trägt `tag:a38-host`. `user`: Er trägt kein Tag und gehört dem Nutzer, der den Auth-Key erzeugt hat. Ein Wechsel verlangt einen neuen Beitritt. Der Schlüssel gilt nicht für Welten. |
 | `device_approval.devices[]` | keine | Bestätigte Geräte: `name`, `node_id`, `key`, `plain_key`, `confirmed_with`. |
 
 ### Freigabe am Mac und auf dem Gerät
@@ -535,7 +537,7 @@ Eine Zeile `NOTE` hat zusätzlich `note: true`.
 Nennt die Konfiguration eine Welt, gibt es je Welt eine Zeile `world <name>` mit dem Zustand des Knotens, der Zahl der VMs und den Umgebungen.
 Eine wartende VM ist ein Hinweis (`NOTE`). Eine Welt ohne Beitritt oder mit einem Fehler ist ein Befund mit dem nächsten Schritt.
 
-Enthält die Konfiguration `device_approval`, gibt es eine Zeile `device approval` mit Zustand und Adresse des Knotens und der Zahl der Geräte.
+Enthält die Konfiguration `device_approval`, gibt es eine Zeile `device approval` mit Zustand, Betriebsart und Adresse des Knotens und der Zahl der Geräte. Eine zweite Zeile nennt `node_owner` und den passenden Auth-Key.
 Sie nennt bis zu drei Geräte mit Namen. Ohne Gerät nennt sie `a38 device enrol`.
 Nennt die Konfiguration ein Gerät mit `confirmed_with: touch_id` und das Audit-Log keine Bestätigung dazu, ist das ein Befund ({{ ref("RI24") }}).
 
