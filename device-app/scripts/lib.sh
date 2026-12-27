@@ -57,8 +57,23 @@ simulator() {
   echo "$udid"
 }
 
+# check_icon <app>: fails if the app does not name its icon for iPhone and iPad,
+# or if the light, the dark or the tinted picture is missing.
+check_icon() {
+  local app=$1 key name looks
+  for key in CFBundleIcons CFBundleIcons~ipad; do
+    name=$(plutil -extract "$key.CFBundlePrimaryIcon.CFBundleIconName" raw -o - "$app/Info.plist" 2>/dev/null || true)
+    [ "$name" = AppIcon ] || { echo "device-app: Info.plist names no icon in $key" >&2; return 1; }
+  done
+  looks=$(assetutil --info "$app/Assets.car" | python3 -c '
+import json, sys
+print(len({(i["Idiom"], i.get("Appearance")) for i in json.load(sys.stdin) if i.get("AssetType") == "Icon Image" and i.get("Name") == "AppIcon"}))') || looks=0
+  [ "$looks" = 6 ] || { echo "device-app: Assets.car has $looks of 6 pictures of the icon (iPhone and iPad; light, dark, tinted)" >&2; return 1; }
+}
+
 # check_ios_app <app> <node|direct>: fails if an app for iOS devices has not
-# the keys of the Secure Enclave, or has a software key or the test switches.
+# the keys of the Secure Enclave or no icon, or has a software key or the test
+# switches.
 check_ios_app() {
   local app=$1 binary text
   local binaries=("$app/DeviceApp")
@@ -76,4 +91,5 @@ check_ios_app() {
   if [ "$2" = node ]; then
     grep "NodeTransport" <<<"$text" >/dev/null || { echo "device-app: the app has no own node" >&2; return 1; }
   fi
+  check_icon "$app"
 }

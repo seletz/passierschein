@@ -1,7 +1,7 @@
 """Tests of adhoc.py and repo-check.sh with invented values.
 
 Each test makes a small repository in a temporary folder with its own HOME.
-The programs xcodebuild, security, codesign and vtool are stand-ins, so no
+The programs xcodebuild, security, codesign, vtool and assetutil are stand-ins, so no
 test reads the keychain, signs or talks to Apple. The real ones are not
 in the way: the folder of the stand-ins is the first in PATH.
 """
@@ -36,7 +36,10 @@ with open(os.environ["CALLS"], "a") as out:
 def app(folder, build):
     kit = folder / "Frameworks/TailscaleKit.framework"
     kit.mkdir(parents=True)
-    (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleVersion": build, "CFBundleShortVersionString": "0.0.1"}))
+    icon = {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"}}
+    icons = {} if case.get("no icon") else {"CFBundleIcons": icon, "CFBundleIcons~ipad": icon}
+    (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleVersion": build, "CFBundleShortVersionString": "0.0.1", **icons}))
+    (folder / "Assets.car").write_text("car")
     (folder / "DeviceApp").write_text(case.get("binary", "EnclaveKeys NodeTransport"))
     (kit / "TailscaleKit").write_text("kit")
 
@@ -75,6 +78,9 @@ elif name == "codesign":
         sys.exit("a test must never sign: " + " ".join(args))
 elif name == "vtool":
     print(" platform IOS")
+elif name == "assetutil":
+    looks = [None, "UIAppearanceDark", "ISAppearanceTintable"][: case.get("looks", 3)]
+    print(json.dumps([{"AssetType": "Icon Image", "Name": "AppIcon", "Idiom": idiom, "Appearance": look} for look in looks for idiom in ("phone", "pad")]))
 '''
 
 
@@ -97,7 +103,7 @@ class Case(unittest.TestCase):
         tools = self.top / "bin"
         tools.mkdir()
         text = STAND_IN.replace("@PYTHON@", sys.executable).replace("@PRINT@", PRINT).replace("@TEAM@", TEAM)
-        for name in ("xcodebuild", "security", "codesign", "vtool"):
+        for name in ("xcodebuild", "security", "codesign", "vtool", "assetutil"):
             (tools / name).write_text(text)
             (tools / name).chmod(0o755)
         self.profiles = self.top / "home/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -280,6 +286,14 @@ class AdHoc(Case):
         for binary in ("EnclaveKeys NodeTransport req-demo", "EnclaveKeys NodeTransport SoftwareKeys", "EnclaveKeys", "NodeTransport"):
             with self.subTest(binary):
                 self.assertEqual(self.adhoc(binary=binary).returncode, 1)
+                self.assertEqual(list(self.app.glob("build/adhoc/*.ipa")), [])
+
+    def test_no_ipa_without_the_icon(self):
+        for case in ({"no_icon": True}, {"looks": 0}, {"looks": 2}):
+            with self.subTest(case):
+                done = self.adhoc(**case)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("icon", done.stderr)
                 self.assertEqual(list(self.app.glob("build/adhoc/*.ipa")), [])
 
     def test_no_ipa_with_a_wrong_signature(self):

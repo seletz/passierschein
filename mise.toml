@@ -172,8 +172,12 @@ run = "python3 device-app/scripts/adhoc.py"
 description = "Fail if the project or a file of the device app has a team, a bundle ID, a profile or another file of the Apple account (runs without Xcode; part of device-app:check)"
 run = "bash device-app/scripts/repo-check.sh"
 
+[tasks."device-app:icon"]
+description = "macOS only: draw the icon of the device app (light, dark, tinted) from app/Icon/render-icon.swift into its asset catalogue; device-app:icon -- check: only compare the pictures with the source (part of device-app:check)"
+run = "bash device-app/scripts/icon.sh"
+
 [tasks."device-app:check"]
-description = "macOS only: device-app:repo and the tests of the Ad Hoc script; check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
+description = "macOS only: device-app:repo and the tests of the Ad Hoc script; compare the icon with its source; check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
 run = "bash device-app/scripts/check.sh"
 
 [tasks."device-app:test"]

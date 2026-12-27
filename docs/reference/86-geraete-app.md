@@ -25,6 +25,7 @@ Die Messungen des Prototyps stehen im [Bericht zum Prototyp](../explanation/spik
 |---|---|
 | `Core/` | Nachrichten, Prüfung der Signaturen, Ablauf, Regeln der Karte, Texte |
 | `App/` | Ansichten, Schlüssel, Transport, QR-Scanner, Testschalter |
+| `Icon/` | Programm für das [App-Icon](#app-icon) |
 | `UnitTests/` | Tests von `Core/` mit Prüfwerten aus Go (`vectors.json`) |
 | `UITests/` | Tests der App im Simulator gegen den Stub, Prüfung der Barrierefreiheit |
 | `teststub/` | Steuerbarer Daemon-Stub auf `127.0.0.1`. Er folgt dem Protokoll des Daemons und ist unabhängig vom Prototyp. `realdaemon/` startet für die Tests ein echtes `a38`. |
@@ -163,6 +164,26 @@ Nicht belegt sind echtes Tailnet, Netzwechsel, Secure Enclave, Biometrie, Kamera
 - Mit VoiceOver öffnet ein Doppeltipp eine Rückfrage. Die Antwort ist der zweite Schritt.
 - Namen und Argumente brechen an jedem Zeichen um, ohne Trennstrich und ohne Kürzung.
 - Die Fußzeile wächst ab einer festen Schriftgröße nicht weiter, damit die Fakten Platz behalten.
+
+## App-Icon
+
+Das App-Icon zeigt den Reisepass des [Icons am Mac](85-freigabe-app.md#app-icon).
+`mise run device-app:icon` zeichnet es aus derselben Quelle, `app/Icon/render-icon.swift`.
+`device-app/Icon/main.swift` ersetzt nur den Hintergrund: Er füllt das ganze Quadrat und hat keinen Schatten, denn iOS rundet die Ecken selbst.
+
+Der Asset-Katalog `device-app/App/Assets.xcassets` enthält drei Bilder mit 1024 × 1024 Pixeln ohne Alphakanal:
+
+| Datei | Variante | Hintergrund |
+|---|---|---|
+| `light.png` | hell | sandfarben wie am Mac |
+| `dark.png` | dunkel | dunkelbraun |
+| `tinted.png` | getönt, in Graustufen | schwarz |
+
+Die dunkle und die getönte Variante zeigt iOS nur, wenn der Benutzer sie für den Home-Bildschirm einstellt.
+
+`device-app:check` zeichnet die Bilder neu und vergleicht sie mit den Dateien.
+Die Prüfung erlaubt kleine Unterschiede an Kanten, weil macOS-Versionen sie verschieden zeichnen können.
+Jeder Bau prüft, dass die `Info.plist` das Icon nennt und `Assets.car` alle drei Varianten für iPhone und iPad enthält.
 
 ## Nachrichtenformat
 

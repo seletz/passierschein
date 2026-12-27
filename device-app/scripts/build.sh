@@ -20,4 +20,6 @@ if [ "$kind" = node ]; then
 fi
 xcode "build-$kind" build-for-testing -derivedDataPath "$BUILD/$kind" \
   -destination "generic/platform=iOS Simulator" ARCHS=arm64 CODE_SIGN_IDENTITY=- ${args[@]+"${args[@]}"}
-du -sh "$BUILD/$kind/Build/Products/Debug-iphonesimulator/DeviceApp.app"
+app="$BUILD/$kind/Build/Products/Debug-iphonesimulator/DeviceApp.app"
+check_icon "$app"
+du -sh "$app"
