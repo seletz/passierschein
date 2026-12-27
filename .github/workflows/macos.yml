@@ -67,7 +67,7 @@ jobs:
       # Only mise itself. No cache: it would be one without the tools, under
       # the key of the jobs that need them.
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install: false
           cache: false
@@ -120,7 +120,7 @@ jobs:
       # app tasks install after this step. The action saves only on a cache
       # miss, so this job has its own key prefix.
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           # 1.5 GB: only develop saves it (docs/reference/55-ci.md).
           cache_save: ${{ github.event_name != 'pull_request' }}
