@@ -1,0 +1,9 @@
+// Copy this file to Local.xcconfig in the same folder and fill in the lines.
+// Git ignores the copy. Write each value without quotation marks.
+//
+// Team: ten capital letters and digits, from developer.apple.com/account.
+// Bundle ID: the App ID of the app in the account of Apple. Profile: the name
+// of the Ad Hoc profile in the account.
+A38_TEAM =
+A38_BUNDLE_ID =
+A38_PROFILE =

@@ -1,7 +1,7 @@
 # Common parts of the device-app scripts. Source it from bash.
 #
-# Only build-device.sh signs, and only with the parameters of the owner. All
-# other builds have no signing identity. They are for the simulator, except
+# Only adhoc.py and build-device.sh sign, and only with the values of the
+# owner. All other builds have no signing identity. They are for the simulator, except
 # build-ios.sh and "tailscalekit.sh device". No script installs on a device or
 # opens Xcode.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)

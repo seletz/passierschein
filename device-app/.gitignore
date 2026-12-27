@@ -1,2 +1,8 @@
 /build/
 xcuserdata/
+# Values and files of the Apple account, never in the repository.
+/Config/Local.xcconfig
+*.mobileprovision
+*.ipa
+*.p12
+*.cer

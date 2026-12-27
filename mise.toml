@@ -145,10 +145,11 @@ tools = { "swift" = "6.4.3" }
 run = "bash scripts/app-e2e.sh"
 
 # The device app (device-app/, Swift, iPhone and iPad). macOS with Xcode only.
-# All tasks are for the simulator, except device-app:build:ios,
-# device-app:build:device and device-app:tailscalekit:device. Only
-# device-app:build:device signs, with the parameters of the owner. No task
-# installs on a device. Not part of `check`; the CI runs only
+# All tasks are for the simulator, except device-app:adhoc,
+# device-app:build:ios, device-app:build:device and
+# device-app:tailscalekit:device. Only device-app:adhoc and
+# device-app:build:device sign, with the values of the owner. No task installs
+# on a device. Not part of `check`; the CI runs only
 # device-app:check and device-app:test. The tasks use the Swift of Xcode, so
 # they have no swift pin (the pin is for the app on the Mac).
 [tasks."device-app:build"]
@@ -163,8 +164,16 @@ run = "bash device-app/scripts/build-ios.sh"
 description = "macOS only, for the owner: build and sign the app with its own node for one device: device-app:build:device -- <team ID> <bundle ID> <device ID> [--provisioning]; without the parameters it signs nothing; not in the CI"
 run = "bash device-app/scripts/build-device.sh"
 
+[tasks."device-app:adhoc"]
+description = "macOS only, for the owner: build the app with its own node for the own devices, a signed archive and an .ipa for Ad Hoc in device-app/build/adhoc; needs device-app/Config/Local.xcconfig, a profile and a certificate; device-app:adhoc -- unsigned: only the archive, without any of them; uploads nothing, not in the CI"
+run = "python3 device-app/scripts/adhoc.py"
+
+[tasks."device-app:repo"]
+description = "Fail if the project or a file of the device app has a team, a bundle ID, a profile or another file of the Apple account (runs without Xcode; part of device-app:check)"
+run = "bash device-app/scripts/repo-check.sh"
+
 [tasks."device-app:check"]
-description = "macOS only: check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
+description = "macOS only: device-app:repo and the tests of the Ad Hoc script; check that a device build has no software key, compile the Secure Enclave code and the release configuration for the simulator SDK"
 run = "bash device-app/scripts/check.sh"
 
 [tasks."device-app:test"]
