@@ -38,10 +38,37 @@ final class AccessibilityTests: XCTestCase {
             // The audit measures the thin edges of the letters: it gives this
             // grade also to black on white. ThemeTests computes the contrast.
             if issue.compactDescription == "Contrast nearly passed" { return true }
-            return !element.isEnabled || isUnderFooter(element, in: app) || isUnderStatusBar(element, in: app)
+            if !element.isEnabled || isUnderFooter(element, in: app) || isUnderStatusBar(element, in: app) { return true }
+            // The audit also fails for black on white. So measure the pixels.
+            let measured = contrast(of: element.screenshot().image)
+            print("MEASURE contrast of \(element.label): \(measured)")
+            return measured >= 4.5
         case .textClipped: return id == "line"  // a field with one line
         default: return false
         }
+    }
+
+    /// The contrast (WCAG) between the darkest and the lightest pixel. The
+    /// frame of a text has only the text and its background.
+    private static func contrast(of image: UIImage) -> Double {
+        guard let image = image.cgImage else { return 1 }
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                                    bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return context != nil
+        }
+        guard drawn else { return 1 }
+        func linear(_ byte: UInt8) -> Double {
+            let c = Double(byte) / 255
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        let light = stride(from: 0, to: bytes.count, by: 4).map {
+            0.2126 * linear(bytes[$0]) + 0.7152 * linear(bytes[$0 + 1]) + 0.0722 * linear(bytes[$0 + 2])
+        }
+        return ((light.max() ?? 0) + 0.05) / ((light.min() ?? 0) + 0.05)
     }
 
     /// The card scrolls under the footer. The audit measures the pixels of the
