@@ -68,14 +68,16 @@ Der Task `device-app:check` prüft das und übersetzt den Code der Secure Enclav
 | Knoten | immer der eigene (Annahme, zu bestätigen durch Stefan) |
 | Build-Nummer | Zahl der Commits des gebauten Stands; bei offenen Änderungen warnt der Task |
 | Ergebnis | `device-app/build/adhoc/passierschein-<Nummer>.ipa` |
-| `-- unsigned` | nur das Archiv, ohne Konto, Zertifikat und lokale Werte |
+| Ältere Ergebnisse | Nach einem erfolgreichen Bau entfernt der Task seine älteren `.ipa` und Archive. Es bleibt nur die neueste `.ipa`. |
+| `-- unsigned` | nur das Archiv, ohne Konto, Zertifikat und lokale Werte; eine `.ipa` bleibt liegen |
 
 - Der Task prüft die fertige `.ipa`: Schlüssel der Secure Enclave, eigener Knoten, kein Softwareschlüssel, keine Testschalter. App und TailscaleKit tragen die Signatur des Teams, und das Profil liegt bei. Scheitert eine Prüfung, entsteht keine `.ipa`.
 - Er lädt nichts hoch, ändert das Apple-Konto nicht und installiert nichts. Er läuft nicht in der CI.
 - `device-app:repo` scheitert, wenn die Projektdatei ein Team, ein Profil oder eine echte Bundle-ID nennt oder Git eine Datei des Kontos enthält. Gibt es die lokale Datei, sucht der Task ihr Team und ihre Bundle-ID auch in den Dateien der Geräte-App und in den Commits des Branches. Er ist Teil von `device-app:check`.
 
 **Belegt (2026-12-27):** Das Archiv ohne Signatur baut in 38 s und hat 27 MB. Die übrigen Schritte prüft `adhoc_test.py` mit Ersatzprogrammen für `xcodebuild`, `security` und `codesign`.
-**Nicht belegt:** die echte Signatur, die echte `.ipa` und die Installation.
+Mit echter Signatur lief der Task beim Eigentümer am 2026-12-27. Installation und Start liefen auf einem iPad Air (4. Generation), am 2026-12-28 auch mit dem App-Icon.
+**Nicht belegt:** Aufnahme, Kamera, Secure Enclave, Biometrie und echtes Tailnet auf dem Gerät.
 
 ### Entwicklungs-Build für ein Gerät
 
@@ -167,7 +169,7 @@ Nicht belegt sind echtes Tailnet, Netzwechsel, Secure Enclave, Biometrie, Kamera
 
 ## App-Icon
 
-Das App-Icon zeigt den Reisepass des [Icons am Mac](85-freigabe-app.md#app-icon).
+Das App-Icon zeigt den Reisepass des [Icons am Mac](85-freigabe-app.md#app-icon) mit eigenem Hintergrund ({{ ref("D142") }}).
 `mise run device-app:icon` zeichnet es aus derselben Quelle, `app/Icon/render-icon.swift`.
 `device-app/Icon/main.swift` ersetzt nur den Hintergrund: Er füllt das ganze Quadrat und hat keinen Schatten, denn iOS rundet die Ecken selbst.
 
@@ -226,7 +228,7 @@ Die App meldet sich noch nicht für Mitteilungen an. Sie fragt nicht nach der Er
 
 ## CI
 
-Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**`, an der Seite „Protokoll des Geräts“ und von Hand.
+Der Workflow `device-app.yml` läuft bei Änderungen in `device-app/**`, an der Quelle des Icons `app/Icon/render-icon.swift`, an der Seite „Protokoll des Geräts“ und von Hand.
 Er führt `device-app:check` und `device-app:test` auf dem Runner `xcode-27` aus.
 Unit-Tests, iPhone und iPad haben je einen eigenen Job.
 Läuft die Steuerung des Simulators in ein Zeitlimit, wiederholt `device-app:test` nur diesen Test einmal und meldet das. Eine verletzte Erwartung wiederholt es nie.
