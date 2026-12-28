@@ -188,6 +188,7 @@ a38 device list
 ```
 
 Die Ausgabe nennt je Gerät Name, Knoten-ID, Fingerabdruck und Art der Bestätigung. `touch_id` heißt: am Mac mit Touch ID bestätigt.
+`none (test only: fake backend)` heißt: Der Daemon lief bei der Aufnahme mit dem Fake-Backend. Das Gerät gilt nur dort, auch wenn Touch ID erschien ({{ ref("D109") }}).
 
 In `a38 tui`:
 

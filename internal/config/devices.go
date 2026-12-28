@@ -77,8 +77,9 @@ const (
 	// ConfirmedTouchID: the human confirmed the device with Touch ID on
 	// the Mac.
 	ConfirmedTouchID Confirmation = "touch_id"
-	// ConfirmedNone: an enrolment without Touch ID for a test. Only the
-	// fake backend accepts the device (D109).
+	// ConfirmedNone: an enrolment with the fake backend, for a test, also
+	// after Touch ID in the approval app: any program can be the app then.
+	// Only the fake backend accepts the device (D109).
 	ConfirmedNone Confirmation = "none"
 )
 

@@ -330,7 +330,8 @@ func TestServeEnrolment(t *testing.T) {
 	if status, answer := sendNode(t, phone, address, "/v1/enrol", string(body)); status != http.StatusOK || !strings.Contains(answer, "signature") {
 		t.Fatalf("enrol: %d %s", status, answer)
 	}
-	if exit := <-done; exit != exitOK || !strings.Contains(out.String(), "without Touch ID") {
+	if exit := <-done; exit != exitOK || strings.Contains(out.String(), "without Touch ID") ||
+		!strings.Contains(out.String(), "enrolled with the fake backend. It is valid only with the fake backend.") {
 		t.Fatalf("a38 device enrol: exit code %d: %s%s", exit, out.String(), errOut.String())
 	}
 	if status, answer := callNode(t, phone, address, "/v1/challenge"); status == http.StatusForbidden {
@@ -361,8 +362,17 @@ func TestServeEnrolment(t *testing.T) {
 	}
 
 	out.Reset()
-	if exit := runDevice([]string{"list", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), name) {
+	if exit := runDevice([]string{"list", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), name) ||
+		!strings.Contains(out.String(), "none (test only: fake backend)") {
 		t.Errorf("list: exit code %d: %s", exit, out.String())
+	}
+	// The format for programs keeps its two values.
+	out.Reset()
+	if exit := runDevice([]string{"list", "--json", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), `"confirmed_with":"none"`) {
+		t.Errorf("list --json: exit code %d: %s", exit, out.String())
+	}
+	if !strings.Contains(log.String(), `confirmed_with=none note="test only: the daemon uses the fake backend"`) {
+		t.Errorf("the log does not name the reason for none:\n%s", log.String())
 	}
 	if exit := runDevice([]string{"remove", name, "--config", s.config}, &out, &errOut); exit != exitOK {
 		t.Fatalf("remove: exit code %d: %s", exit, errOut.String())

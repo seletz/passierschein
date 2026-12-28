@@ -316,9 +316,18 @@ func runDeviceEnrol(args []string, stdout, stderr io.Writer) int {
 	}
 	_, _ = fmt.Fprintf(stdout, "Enrolled the device %s.\n  Node         %s\n  Fingerprint  %s\n", res.Device.Name, res.Device.NodeID, res.Device.Fingerprint)
 	if res.Device.ConfirmedWith != string(config.ConfirmedTouchID) {
-		_, _ = fmt.Fprintln(stdout, "The device was enrolled with the fake backend or without Touch ID. It is valid only with the fake backend.")
+		_, _ = fmt.Fprintln(stdout, "The device was enrolled with the fake backend. It is valid only with the fake backend.")
 	}
 	return exitOK
+}
+
+// confirmedText explains the value none: only an enrolment with the fake
+// backend gives it, also after Touch ID in the approval app (D109).
+func confirmedText(with string) string {
+	if with == string(config.ConfirmedNone) {
+		return "none (test only: fake backend)"
+	}
+	return dash(with)
 }
 
 // runDeviceList shows the confirmed devices.
@@ -344,7 +353,7 @@ func runDeviceList(args []string, stdout, stderr io.Writer) int {
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "NAME\tNODE ID\tFINGERPRINT\tCONFIRMED WITH")
 	for _, d := range res.Devices {
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", dash(d.Name), dash(d.NodeID), dash(d.Fingerprint), dash(d.ConfirmedWith))
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", dash(d.Name), dash(d.NodeID), dash(d.Fingerprint), confirmedText(d.ConfirmedWith))
 	}
 	_ = tw.Flush()
 	return exitOK
