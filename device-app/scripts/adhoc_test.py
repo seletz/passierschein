@@ -304,6 +304,35 @@ class AdHoc(Case):
                 self.assertIn(text, done.stderr)
                 self.assertEqual(list(self.app.glob("build/adhoc/*.ipa")), [])
 
+    def results(self):
+        """Returns the names of the .ipa files, archives and own files."""
+        return sorted(f.name for f in (self.app / "build/adhoc").iterdir() if f.suffix in (".ipa", ".xcarchive", ".txt"))
+
+    def test_only_the_newest_ipa_stays(self):
+        self.assertEqual(self.adhoc().returncode, 0)
+        self.assertEqual(self.adhoc("unsigned").returncode, 0)
+        out = self.app / "build/adhoc"
+        for name in ("own.ipa", "own.txt"):
+            (out / name).write_text("a file of the owner")
+        before = ["own.ipa", "own.txt", "passierschein-1-unsigned.xcarchive", "passierschein-1.ipa", "passierschein-1.xcarchive"]
+        self.assertEqual(self.results(), before)
+        self.commit()
+        # A build that fails takes nothing away.
+        self.assertEqual(self.adhoc(xcodebuild_fails=True).returncode, 1)
+        self.assertEqual(self.results(), before)
+        done = self.adhoc()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.results(), ["own.ipa", "own.txt", "passierschein-2.ipa", "passierschein-2.xcarchive"])
+        self.assertIn("removed", done.stdout)
+        self.assertIn("passierschein-1.ipa", done.stdout)
+
+    def test_an_unsigned_build_keeps_the_ipa(self):
+        self.assertEqual(self.adhoc().returncode, 0)
+        self.assertEqual(self.adhoc("unsigned").returncode, 0)
+        self.commit()
+        self.assertEqual(self.adhoc("unsigned").returncode, 0)
+        self.assertEqual(self.results(), ["passierschein-1.ipa", "passierschein-1.xcarchive", "passierschein-2-unsigned.xcarchive"])
+
     def test_an_error_of_xcodebuild(self):
         done = self.adhoc(xcodebuild_fails=True)
         self.assertEqual(done.returncode, 1)

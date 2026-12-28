@@ -9,8 +9,9 @@ needs none of them, signs nothing and stops at the archive.
 The build always has the own node (TailscaleKit). Nothing goes to Apple: no
 upload, no request for a profile, no login. Never add
 ``-allowProvisioningUpdates`` here. The results are in
-``device-app/build/adhoc``, which git ignores. No message of this script shows
-a value of the local file; the logs of xcodebuild contain them.
+``device-app/build/adhoc``, which git ignores; a good build removes the older
+ones. No message of this script shows a value of the local file; the logs of
+xcodebuild contain them.
 """
 
 import datetime
@@ -250,6 +251,29 @@ def export(archive, build, values, profile, certificate):
         return made[0].replace(ROOT / OUT / f"passierschein-{build}.ipa")
 
 
+def remove_older(signed, build):
+    """Removes the results of earlier builds, so that nobody installs an old one.
+
+    A build without a signature removes only archives of its own kind, never an
+    .ipa. Files with another name are not from this task and stay.
+
+    :param signed: whether the new build has a signature
+    :param build: number of the new build
+    """
+    if signed:
+        kinds, new = r"\.ipa|(-unsigned)?\.xcarchive", (f"passierschein-{build}.ipa", f"passierschein-{build}.xcarchive")
+    else:
+        kinds, new = r"-unsigned\.xcarchive", (f"passierschein-{build}-unsigned.xcarchive",)
+    for old in sorted((ROOT / OUT).iterdir()):
+        if old.name in new or not re.fullmatch(rf"passierschein-\d+({kinds})", old.name):
+            continue
+        if old.is_dir():
+            shutil.rmtree(old)
+        else:
+            old.unlink()
+        print(f"removed the older {old.name}")
+
+
 def make(signed):
     """Builds the archive and, with a signature, the .ipa. Prints the result.
 
@@ -278,7 +302,8 @@ def make(signed):
     archive = ROOT / OUT / f"passierschein-{build}{'' if signed else '-unsigned'}.xcarchive"
     # Start from nothing, so that an old result never passes the checks.
     shutil.rmtree(archive, ignore_errors=True)
-    (ROOT / OUT / f"passierschein-{build}.ipa").unlink(missing_ok=True)
+    if signed:
+        (ROOT / OUT / f"passierschein-{build}.ipa").unlink(missing_ok=True)
     xcodebuild(
         "archive.log", "archive", "-project", str(APP / "DeviceApp.xcodeproj"), "-scheme", "DeviceApp", "-configuration", "Release",
         "-derivedDataPath", str(ROOT / OUT / "derived"), "-destination", "generic/platform=iOS", "-archivePath", str(archive),
@@ -292,6 +317,7 @@ def make(signed):
         result = archive
         if signer(app) or signer(app / "Frameworks/TailscaleKit.framework"):
             raise Refused("the archive has a signature")
+    remove_older(signed, build)
     print(f"device-app {version} ({build}) of commit {commit}: {result.relative_to(ROOT)}, built in {time.monotonic() - start:.0f} s")
     if signed:
         print(f"runs on {len(profile['ProvisionedDevices'])} devices, at the longest until {profile['ExpirationDate']:%Y-%m-%d}")

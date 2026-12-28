@@ -10,7 +10,7 @@ tags:
 Diese Anleitung baut die App für iPhone und iPad.
 Danach bedienst du sie im Simulator gegen einen Stub mit erfundenen Daten.
 Ein eigener Teil startet einen Test-Daemon neben deinem installierten Dienst.
-Der letzte Teil nennt die Schritte für ein echtes Gerät. Sie sind nicht auf einem Gerät getestet.
+Der letzte Teil nennt die Schritte für ein echtes Gerät. Bau, Installation und Start liefen auf einem iPad, die übrigen Schritte sind dort nicht getestet.
 Aufbau, Schlüssel und Format stehen in der Referenz [Geräte-App](../reference/86-geraete-app.md).
 
 ## Voraussetzungen
@@ -354,10 +354,10 @@ Das Feld `device` nennt `"decided_via":"device"` und den Namen des Geräts.
 
 ## App auf ein echtes Gerät bringen
 
-!!! warning "Nicht auf einem Gerät getestet"
-    Kein Schritt dieses Abschnitts lief auf einem echten Gerät, mit einem echten Tailnet, mit Signatur oder mit echtem Touch ID.
+!!! warning "Nur teilweise auf einem Gerät getestet"
+    Auf einem iPad Air (4. Generation) liefen am 2026-12-27 Signatur mit `device-app:adhoc`, Installation und Start. Am 2026-12-28 lief dort auch eine neue Fassung mit App-Icon.
+    Nicht auf einem Gerät getestet sind Aufnahme, Kamera, Secure Enclave, Face ID, Touch ID und ein echtes Tailnet.
     Geprüft ist im Simulator: Aufnahme, Freigabe, Ablehnung und Entfernen gegen den echten Daemon, mit Fake-Backend und Test-Tailnet.
-    Gebaut sind Framework, App und Archiv für iOS nur ohne Signatur. Den Ad-hoc-Weg mit Signatur prüfen Tests nur mit Ersatzprogrammen und erfundenen Werten.
 
 ### Voraussetzungen und Grenzen
 
@@ -408,7 +408,7 @@ Diese Schritte sind einmal nötig. Das Konto liegt unter [developer.apple.com/ac
     mise run device-app:repo
     ```
 
-### Schritt 2: App bauen und signieren (nicht getestet)
+### Schritt 2: App bauen und signieren
 
 1. Committe offene Änderungen vorher. Die Build-Nummer ist die Zahl der Commits.
 2. Starte den Task. Er baut zuerst TailscaleKit und braucht dafür beim ersten Mal github.com und den Go-Modul-Proxy:
@@ -421,6 +421,7 @@ Diese Schritte sind einmal nötig. Das Konto liegt unter [developer.apple.com/ac
     macOS fragt beim ersten Signieren nach dem Schlüsselbund, eventuell mehrmals. Gib das Passwort der Anmeldung ein und wähle „Immer erlauben“.
 
 3. Lies die Ausgabe. Sie nennt `device-app/build/adhoc/passierschein-<Nummer>.ipa`, die Zahl der Geräte und den letzten Tag des Profils. Trage diesen Tag in deinen Kalender ein.
+    Ältere `.ipa` und Archive entfernt der Task nach einem erfolgreichen Bau. Im Ordner liegt danach nur die neue `.ipa`.
 
 Ob das Archiv baut, zeigt ohne Konto, Zertifikat und lokale Werte dieser Befehl. Er lief am 2026-12-27:
 
@@ -428,7 +429,7 @@ Ob das Archiv baut, zeigt ohne Konto, Zertifikat und lokale Werte dieser Befehl.
 mise run device-app:adhoc -- unsigned
 ```
 
-### Schritt 3: App installieren und starten (nicht getestet)
+### Schritt 3: App installieren und starten
 
 Verbinde das Gerät mit dem Kabel und entsperre es. Installiere dann die `.ipa`:
 

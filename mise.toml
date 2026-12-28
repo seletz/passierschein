@@ -165,7 +165,7 @@ description = "macOS only, for the owner: build and sign the app with its own no
 run = "bash device-app/scripts/build-device.sh"
 
 [tasks."device-app:adhoc"]
-description = "macOS only, for the owner: build the app with its own node for the own devices, a signed archive and an .ipa for Ad Hoc in device-app/build/adhoc; needs device-app/Config/Local.xcconfig, a profile and a certificate; device-app:adhoc -- unsigned: only the archive, without any of them; uploads nothing, not in the CI"
+description = "macOS only, for the owner: build the app with its own node for the own devices, a signed archive and an .ipa for Ad Hoc in device-app/build/adhoc; needs device-app/Config/Local.xcconfig, a profile and a certificate; removes its older results after a good build; device-app:adhoc -- unsigned: only the archive, without any of them; uploads nothing, not in the CI"
 run = "python3 device-app/scripts/adhoc.py"
 
 [tasks."device-app:repo"]
