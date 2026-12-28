@@ -1,0 +1,9 @@
+id: D142
+zustand: eingeloest
+titel: Die Geräte-App trägt das Motiv des Mac-Icons mit eigenem Hintergrund
+bezug: '#224'
+schluessel: '#224/geraete-app-icon'
+lauf: '2.3'
+branch: feat/224-geraete-app
+reserviert_am: '2026-12-28'
+eingeloest_am: '2026-12-28'
