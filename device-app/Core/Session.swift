@@ -97,6 +97,27 @@ final class Session {
     /// Why the human sees the same request again.
     @ObservationIgnored private var notice: String?
 
+    /// Lost fetches in a row.
+    @ObservationIgnored private var lost = 0
+
+    /// How the last fetches went, for the human who looks for a fault of the
+    /// network. It has times and codes only: the text of an error can hold
+    /// an address.
+    private struct Fetches {
+        var answer: (at: TimeInterval, took: TimeInterval)?
+        var error: (at: TimeInterval, took: TimeInterval, what: String)?
+    }
+    private var fetches = Fetches()
+
+    var diagnosis: String? {
+        let now = clock()
+        let lines = [
+            fetches.answer.map { UIText.lastAnswer(ago: now - $0.at, took: $0.took) },
+            fetches.error.map { UIText.lastError(ago: now - $0.at, took: $0.took, what: $0.what) },
+        ].compactMap(\.self)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
     /// Seconds that also count while the device sleeps.
     static func continuousSeconds() -> () -> TimeInterval {
         let start = ContinuousClock.now
@@ -174,6 +195,7 @@ final class Session {
         store.forget()
         enrolment = nil
         enrolError = nil
+        fetches = Fetches()
         phase = .notEnrolled
     }
 
@@ -231,6 +253,7 @@ final class Session {
     private func drop() {
         epoch += 1
         notice = nil
+        lost = 0
         // A close that hangs must not stop the app.
         if let old = transport { Task.detached { await old.close() } }
         transport = nil
@@ -251,15 +274,23 @@ final class Session {
     func step() async {
         guard asks, let enrolment else { return }
         let asked = epoch
+        var start = clock()
         do {
             let client = try await connect(enrolment)
             guard asked == epoch else { return }
+            start = clock()
             let found = try await client.pending()
             guard asked == epoch else { return }
+            lost = 0
+            fetches.answer = (clock(), clock() - start)
             confirm()
             show(found, client)
         } catch {
             guard asked == epoch, !(error is CancellationError) else { return }
+            fetches.error = (clock(), clock() - start, UIText.errorCode((error as? OpenFailed)?.cause ?? error))
+            // Only lost fetches in a row count.
+            let before = lost
+            lost = 0
             switch error {
             case ClientError.refused(.rejected):
                 phase = enrolment.confirmed ? .trouble(.removed) : .waitingForMac
@@ -270,12 +301,24 @@ final class Session {
             case is OpenFailed:
                 drop()
                 phase = .trouble(.noConnection)
-            default: phase = .trouble(.macUnreachable)
+            default:
+                lost = before + 1
+                if lost > 1 || !staysAfterOneLoss { phase = .trouble(.macUnreachable) }
             }
         }
     }
 
-    private struct OpenFailed: Error {}
+    /// One lost fetch is normal when the way to the Mac changes, and the next
+    /// one makes a new connection. A page without a request stays that long. A
+    /// request goes at once: nobody may approve it without the daemon.
+    private var staysAfterOneLoss: Bool {
+        switch phase {
+        case .idle, .waitingForMac, .connecting: true
+        default: false
+        }
+    }
+
+    private struct OpenFailed: Error { let cause: any Error }
 
     private func connect(_ enrolment: Enrolment) async throws -> DaemonClient {
         if let transport { return DaemonClient(transport: transport, keys: enrolment.keys, daemonKey: enrolment.daemonKey) }
@@ -287,7 +330,7 @@ final class Session {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            throw OpenFailed()
+            throw OpenFailed(cause: error)
         }
     }
 

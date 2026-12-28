@@ -549,6 +549,7 @@ Das Profil gilt höchstens ein Jahr und nicht länger als sein Zertifikat. Danac
 | `xcodebuild failed` | Lies die genannte Datei unter `device-app/build/adhoc/`. Sie enthält Angaben des Kontos: Gib sie nicht weiter. |
 | `the app is not for a device` oder ein Fehler zur Signatur der `.ipa` | Installiere nichts. Lege ein Issue an. |
 | Das Gerät lehnt die Installation ab. | Prüfe, ob seine UDID im Profil steht. Baue nach einer Änderung neu. |
+| `The Mac is not reachable` erscheint immer wieder, obwohl der Daemon läuft. | Lies die Diagnose unten auf der Seite und notiere Dauer und Code. Etwa 10 s ohne Antwort: Der Weg zum Mac stockt. Etwa 5 s: Der Aufbau einer neuen Verbindung scheitert. Unter 1 s: Die Verbindung ist abgerissen. Schalte zum Vergleich die Tailscale-App des Geräts aus. |
 | Die App startet nicht mehr. | Das Profil ist abgelaufen: [Erneuere](#vor-dem-ablauf-erneuern-nicht-getestet) es. |
 
 ### Nebenweg: Entwicklungs-Build über Xcode (nicht getestet)

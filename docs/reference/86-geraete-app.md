@@ -195,6 +195,9 @@ Namen von Feldern, Pfaden, Kennungen und Codes stehen in der App nur in `Core/Wi
 
 - Jeder Abruf signiert eine neue Zufallszahl des Daemons. Lehnt der Daemon den Abruf ab, versucht die App es einmal mit einer neuen Zahl.
 - Die App fragt alle 2 s nach, solange sie sichtbar ist.
+- Ein einzelner verlorener Abruf ändert die Seite nicht. Erst der zweite in Folge zeigt „The Mac is not reachable“. Ein Abruf wartet höchstens 10 s auf Daten. Eine neue Verbindung über den eigenen Knoten bricht nach 5 s ab. „No request waits“ kann deshalb rund 20 s zu lange stehen.
+- Eine sichtbare Anfrage verschwindet schon beim ersten verlorenen Abruf.
+- Die Seiten ohne Anfrage zeigen unten eine Diagnose: Alter und Dauer der letzten Antwort sowie Alter, Dauer, Art und Code des letzten Fehlers. Sie nennt keine Adresse, keinen Namen und keinen Schlüssel.
 - Für eine Freigabe nimmt sie die neueste Antwort, die mindestens 1,5 s alt ist. Hash und Einmalwert stammen aus derselben Antwort.
 - Ändern sich Fakten, Angaben oder Frist, baut die App die Karte neu. Auswahl und Halten beginnen von vorn.
 - Nach `204` zeigt die App „No longer waits“. „Already decided“ und „Expired“ zeigt sie nach dem passenden Code auf eine Entscheidung. „Expired“ zeigt sie auch, wenn ihre eigene Uhr die Frist erreicht.

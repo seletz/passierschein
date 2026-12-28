@@ -170,6 +170,31 @@ enum UIText {
     static let unknownTitle = "Result not known"
     static let unknownText = "The connection ended before the daemon answered. Check the result at the Mac."
 
+    static func lastAnswer(ago: TimeInterval, took: TimeInterval) -> String {
+        "Last answer: \(Int(ago)) s ago, it took \(String(format: "%.1f", took)) s."
+    }
+    static func lastError(ago: TimeInterval, took: TimeInterval, what: String) -> String {
+        "Last error: \(Int(ago)) s ago, after \(String(format: "%.1f", took)) s: \(what)."
+    }
+    /// Names an error by its kind and its codes. Its own text can hold the
+    /// address of the Mac, so it is never shown.
+    static func errorCode(_ error: any Error) -> String {
+        if case ClientError.refused(let refusal) = error { return "the daemon refused (\(refusal))" }
+        var codes: [String] = []
+        var next: NSError? = error as NSError
+        while let e = next, codes.count < 3 {
+            codes.append("\(e.domain) \(e.code)")
+            next = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        let kind = switch (error as? URLError)?.code {
+        case .timedOut: "no answer in time"
+        case .networkConnectionLost: "the connection ended"
+        case .cannotConnectToHost, .notConnectedToInternet: "no connection"
+        default: error is TimeLimitExceeded ? "the node did not start in time" : "error"
+        }
+        return "\(kind) (\(codes.joined(separator: ", ")))"
+    }
+
     static let tryAgain = "Try again"
     static let done = "Done"
     static let forget = "Remove the enrolment"

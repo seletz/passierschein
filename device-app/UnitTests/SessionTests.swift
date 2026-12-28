@@ -217,6 +217,82 @@ struct SessionTests {
         #expect(name(s) == "idle")
     }
 
+    /// One lost fetch is normal in a tailnet, for example when the way to the
+    /// Mac changes. The page must not jump.
+    @Test func oneLostFetchChangesNoPage() async throws {
+        let s = try await enrolled()
+        for page in ["waitingForMac", "idle"] {
+            #expect(name(s) == page)
+            daemon.answer = { _ in throw URLError(.timedOut) }
+            await s.step()
+            #expect(name(s) == page)
+            daemon.answer = nil
+            await s.step()
+            #expect(name(s) == "idle")
+        }
+        // The good answer between them starts the count again.
+        daemon.answer = { _ in throw URLError(.timedOut) }
+        await s.step()
+        #expect(name(s) == "idle")
+        await s.step()
+        #expect(name(s) == "trouble macUnreachable")
+        await s.step()
+        #expect(name(s) == "trouble macUnreachable")
+        daemon.answer = nil
+        await s.step()
+        #expect(name(s) == "idle")
+    }
+
+    /// An answer of the daemon between two lost fetches: they are not in a row.
+    @Test func aRefusalEndsTheCountOfLostFetches() async throws {
+        let s = try await enrolled()
+        for _ in 0..<3 {
+            daemon.answer = { _ in throw URLError(.networkConnectionLost) }
+            await s.step()
+            #expect(name(s) == "waitingForMac")
+            daemon.answer = { _ in FakeDaemon.refusal("rejected") }
+            await s.step()
+            #expect(name(s) == "waitingForMac")
+        }
+    }
+
+    /// Only a lost connection gets a second try. An answer of the daemon counts.
+    @Test func aRefusalChangesThePageAtOnce() async throws {
+        let s = try await enrolled()
+        await s.step()
+        daemon.answer = { _ in FakeDaemon.refusal("rejected") }
+        await s.step()
+        #expect(name(s) == "trouble removed")
+    }
+
+    @Test func theDiagnosisNamesTheLastAnswerAndTheLastError() async throws {
+        let s = try await enrolled()
+        #expect(s.diagnosis == nil)
+        let clock = clock
+        daemon.answer = { path in
+            if path == "v1/challenge" { clock.now += 0.25 }
+            return nil
+        }
+        await s.step()
+        clock.now += 3
+        #expect(s.diagnosis == "Last answer: 3 s ago, it took 0.2 s." || s.diagnosis == "Last answer: 3 s ago, it took 0.3 s.")
+        let secret = "https://beispiel-host.example.invalid/geheim"
+        daemon.answer = { _ in
+            clock.now += 10
+            throw URLError(.timedOut, userInfo: [NSURLErrorFailingURLStringErrorKey: secret, NSLocalizedDescriptionKey: secret,
+                                                 NSUnderlyingErrorKey: NSError(domain: "kCFErrorDomainCFNetwork", code: -2102,
+                                                                              userInfo: [NSLocalizedDescriptionKey: secret])])
+        }
+        await s.step()
+        clock.now += 2
+        let text = try #require(s.diagnosis)
+        #expect(text.hasPrefix("Last answer: 15 s ago"))
+        #expect(text.hasSuffix("Last error: 2 s ago, after 10.0 s: no answer in time (NSURLErrorDomain -1001, kCFErrorDomainCFNetwork -2102)."))
+        #expect(!text.contains("beispiel-host") && !text.contains("geheim"))
+        s.forget()
+        #expect(s.diagnosis == nil)
+    }
+
     // T72 (part of the app). Times have whole seconds, so an answer in the
     // last second before the deadline has the same time two times.
     @Test func theLastSecondIsNoFalseAlarm() async throws {

@@ -150,6 +150,7 @@ struct FakeTransport: Transport {
 }
 
 /// A clock that the test moves.
+/// The tests are on the main actor, and a fake answer comes only while they wait.
 @MainActor final class TestClock {
-    var now: TimeInterval = 100
+    nonisolated(unsafe) var now: TimeInterval = 100
 }

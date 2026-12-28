@@ -249,6 +249,9 @@ final class ApprovalTests: AppTestCase {
         try second.stop()
         wait(again, "unreachable")
         XCTAssertFalse(element(again, "hold").exists, "an old request is visible")
+        let diagnosis = element(again, "diagnosis").label
+        XCTAssertTrue(diagnosis.contains("Last answer: ") && diagnosis.contains("Last error: "), diagnosis)
+        XCTAssertFalse(diagnosis.contains("127.0.0.1"), "the diagnosis shows the address")
     }
 
     /// The request does not survive the background (T88, step 1).

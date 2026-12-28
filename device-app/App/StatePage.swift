@@ -19,6 +19,7 @@ struct StatePage: View {
             ScrollView {
                 VStack(spacing: 18) {
                     page
+                    diagnosis
                 }
                 .multilineTextAlignment(.center)
                 .padding(24)
@@ -173,6 +174,22 @@ struct StatePage: View {
         Button(action: action) { Text(text).font(.headline).frame(maxWidth: 320, minHeight: 36) }
             .buttonStyle(.borderedProminent).tint(Theme.action)
             .accessibilityIdentifier(id)
+    }
+
+    /// The last answer and the last error. The time goes on while a fetch hangs.
+    @ViewBuilder private var diagnosis: some View {
+        switch session.phase {
+        case .idle, .waitingForMac, .connecting, .trouble:
+            if session.diagnosis != nil {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(session.diagnosis ?? "")
+                        .font(.footnote.monospacedDigit()).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("diagnosis")
+                }
+            }
+        default: EmptyView()
+        }
     }
 
     private var forgetButton: some View {
