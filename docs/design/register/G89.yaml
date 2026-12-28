@@ -1,0 +1,9 @@
+id: G89
+zustand: eingeloest
+titel: Ohne Tag erkennt der Daemon den Knoten des Personal Assistant nicht mehr
+bezug: '#223'
+schluessel: '#223/assistent-ohne-tag'
+lauf: '2.3'
+branch: feat/223-geraet-10-ohne-tag
+reserviert_am: '2026-12-27'
+eingeloest_am: '2026-12-27'

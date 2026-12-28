@@ -22,8 +22,34 @@ const DefaultDevicePort = 8439
 type DeviceApproval struct {
 	// Port is the TCP port of the node in the tailnet of the approval.
 	Port int
+	// NodeOwner says to whom the node belongs in the tailnet (D141).
+	NodeOwner NodeOwner
 	// Devices lists the devices that the human confirmed (D108).
 	Devices []Device
+}
+
+// NodeOwner says to whom the node of the approval belongs (D141). The empty
+// value is [NodeOwnerTag].
+type NodeOwner string
+
+// The owners of the node.
+const (
+	// NodeOwnerTag: the node has the tag [HostTag].
+	NodeOwnerTag NodeOwner = "tag"
+	// NodeOwnerUser: the node has no tag and belongs to the user who made
+	// the auth key. A policy for the own devices of a user applies to it.
+	NodeOwnerUser NodeOwner = "user"
+)
+
+// Untagged reports whether the node has no tag.
+func (o NodeOwner) Untagged() bool { return o == NodeOwnerUser }
+
+// AuthKey names the auth key with which the node joins.
+func (o NodeOwner) AuthKey() string {
+	if o.Untagged() {
+		return "an auth key for one use without a tag"
+	}
+	return "an auth key for one use with " + HostTag
 }
 
 // Device is one device that approves requests.
@@ -51,14 +77,16 @@ const (
 	// ConfirmedTouchID: the human confirmed the device with Touch ID on
 	// the Mac.
 	ConfirmedTouchID Confirmation = "touch_id"
-	// ConfirmedNone: an enrolment without Touch ID for a test. Only the
-	// fake backend accepts the device (D109).
+	// ConfirmedNone: an enrolment with the fake backend, for a test, also
+	// after Touch ID in the approval app: any program can be the app then.
+	// Only the fake backend accepts the device (D109).
 	ConfirmedNone Confirmation = "none"
 )
 
 type rawDeviceApproval struct {
-	Port    yaml.Node   `yaml:"port"`
-	Devices []rawDevice `yaml:"devices"`
+	Port      yaml.Node   `yaml:"port"`
+	NodeOwner *string     `yaml:"node_owner"`
+	Devices   []rawDevice `yaml:"devices"`
 }
 
 type rawDevice struct {
@@ -80,12 +108,18 @@ func parseDeviceApproval(present bool, raw *rawDeviceApproval, fail func(string,
 		failKey("the value is empty; remove the key, or use {} for the defaults")
 		return nil
 	}
-	a := &DeviceApproval{}
+	a := &DeviceApproval{NodeOwner: NodeOwnerTag}
 	var err error
 	if a.Port, err = intValue(raw.Port, DefaultDevicePort); err != nil {
 		failKey("port: %v", err)
 	} else if a.Port < 1 || a.Port > 65535 {
 		failKey("port: the value must be 1 to 65535")
+	}
+	if raw.NodeOwner != nil {
+		a.NodeOwner = NodeOwner(*raw.NodeOwner)
+	}
+	if a.NodeOwner != NodeOwnerTag && a.NodeOwner != NodeOwnerUser {
+		failKey("node_owner must be %s or %s", NodeOwnerTag, NodeOwnerUser)
 	}
 	a.Devices = parseDevices(raw.Devices, failKey)
 	return a

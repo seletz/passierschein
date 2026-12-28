@@ -211,6 +211,59 @@ func TestDeviceJoinRejects(t *testing.T) {
 	(&worldSetup{dir: s.dir}).wantNoKey(t, worldKey)
 }
 
+// T95 (steps 2, 3 and 5), T71 (steps 1 and 2): the node of the approval runs
+// without a tag. A listed device reaches it. A foreign node of the same user,
+// also an assistant without its tag, and an assistant with the tag do not.
+func TestServeDeviceNodeOfUser(t *testing.T) {
+	s := newDeviceSetup(t, "")
+	s.write(t, "device_approval:\n  node_owner: user\n")
+	code, out, errOut := s.join(worldKey + "\n")
+	if code != exitOK || !strings.Contains(out, "none (the node belongs to the user)") || strings.Contains(out, "tag:a38-host") {
+		t.Fatalf("join: exit code %d: %s%s", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "auth key for one use without a tag") {
+		t.Errorf("join does not name the key: %s", errOut)
+	}
+	phone := s.net.Node(t, "geraet-beispiel")
+	s.write(t, fmt.Sprintf("device_approval:\n  node_owner: user\n  devices:\n    - {name: geraet-beispiel, node_id: %s, key: %s, plain_key: %s, confirmed_with: touch_id}\n",
+		nodeID(t, phone), publicKey(t), publicKey(t)))
+	serveInTest(t, s.config, s.fakeFile)
+	address := s.address(t)
+	if status, body := callNode(t, phone, address, "/v1/challenge"); status != http.StatusOK {
+		t.Errorf("device: %d %s", status, body)
+	}
+	untagged := s.net.Node(t, "assistent-ohne-tag")
+	for _, path := range []string{"/v1/challenge", "/v1/enrol", "/v1/pending", "/v1/decide"} {
+		if status, body := callNode(t, untagged, address, path); status != http.StatusForbidden {
+			t.Errorf("assistant without a tag, %s: %d %s", path, status, body)
+		}
+	}
+	if status, body := callNode(t, s.net.Node(t, "assistent", "tag:pa"), address, "/v1/enrol"); status != http.StatusForbidden {
+		t.Errorf("assistant: %d %s", status, body)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := runDevice([]string{"status", "--config", s.config}, &stdout, &stderr); code != exitOK || !strings.Contains(stdout.String(), "Owner    the user (no tag)") {
+		t.Errorf("status: exit code %d: %s%s", code, stdout.String(), stderr.String())
+	}
+}
+
+// T95 (step 5): "a38 config validate" and "a38 config show" name the owner
+// of the node and the auth key for it.
+func TestConfigNodeOwner(t *testing.T) {
+	for _, tt := range []struct{ section, key, owner string }{
+		{"device_approval: {}\n", "auth key for one use with tag:a38-host", "node_owner tag"},
+		{"device_approval:\n  node_owner: user\n", "auth key for one use without a tag", "node_owner user"},
+	} {
+		p := writeEnvConfig(t, "version: 1\n"+tt.section)
+		if out := mustA38(t, "config", "validate", "--config", p); !strings.Contains(out, tt.key) || !strings.Contains(out, tt.owner) {
+			t.Errorf("validate lacks %q or %q:\n%s", tt.key, tt.owner, out)
+		}
+		if out := mustA38(t, "config", "show", "--config", p); !strings.Contains(out, tt.owner) {
+			t.Errorf("show lacks %q:\n%s", tt.owner, out)
+		}
+	}
+}
+
 // F33: "a38 config show" names the node of the approval and each device
 // with its fingerprint.
 func TestConfigShowDevices(t *testing.T) {
@@ -277,7 +330,8 @@ func TestServeEnrolment(t *testing.T) {
 	if status, answer := sendNode(t, phone, address, "/v1/enrol", string(body)); status != http.StatusOK || !strings.Contains(answer, "signature") {
 		t.Fatalf("enrol: %d %s", status, answer)
 	}
-	if exit := <-done; exit != exitOK || !strings.Contains(out.String(), "without Touch ID") {
+	if exit := <-done; exit != exitOK || strings.Contains(out.String(), "without Touch ID") ||
+		!strings.Contains(out.String(), "enrolled with the fake backend. It is valid only with the fake backend.") {
 		t.Fatalf("a38 device enrol: exit code %d: %s%s", exit, out.String(), errOut.String())
 	}
 	if status, answer := callNode(t, phone, address, "/v1/challenge"); status == http.StatusForbidden {
@@ -308,8 +362,17 @@ func TestServeEnrolment(t *testing.T) {
 	}
 
 	out.Reset()
-	if exit := runDevice([]string{"list", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), name) {
+	if exit := runDevice([]string{"list", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), name) ||
+		!strings.Contains(out.String(), "none (test only: fake backend)") {
 		t.Errorf("list: exit code %d: %s", exit, out.String())
+	}
+	// The format for programs keeps its two values.
+	out.Reset()
+	if exit := runDevice([]string{"list", "--json", "--config", s.config}, &out, &errOut); exit != exitOK || !strings.Contains(out.String(), `"confirmed_with":"none"`) {
+		t.Errorf("list --json: exit code %d: %s", exit, out.String())
+	}
+	if !strings.Contains(log.String(), `confirmed_with=none note="test only: the daemon uses the fake backend"`) {
+		t.Errorf("the log does not name the reason for none:\n%s", log.String())
 	}
 	if exit := runDevice([]string{"remove", name, "--config", s.config}, &out, &errOut); exit != exitOK {
 		t.Fatalf("remove: exit code %d: %s", exit, errOut.String())

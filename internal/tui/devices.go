@@ -160,7 +160,7 @@ func (m *Model) deviceLines(w, h int) []string {
 	confirmed := "Touch ID on the Mac"
 	switch {
 	case d.ConfirmedWith != "touch_id":
-		confirmed = "nothing: valid only with the fake backend"
+		confirmed = "none (test only: fake backend)"
 	case !auditstats.DeviceConfirmed(m.entries, d.Fingerprint, d.ConfirmedWith):
 		// The text of the configuration alone proves nothing (RI24).
 		confirmed = "NOT PROVEN: no confirmation in this audit log"

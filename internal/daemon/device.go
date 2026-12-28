@@ -186,7 +186,12 @@ func (s *Server) deviceEnrol(ctx context.Context, id string) protocol.Message {
 		return &protocol.ErrorResponse{ID: id, Error: *protocol.Errorf(protocol.CodeInvalidRequest, "%s", oneLine(err))}
 	}
 	e := deviceEntry(d)
-	s.log.Info("a device is enrolled", "device", e.Name, "node_id", e.NodeID, "fingerprint", e.Fingerprint, "confirmed_with", e.ConfirmedWith)
+	facts := []any{"device", e.Name, "node_id", e.NodeID, "fingerprint", e.Fingerprint, "confirmed_with", e.ConfirmedWith}
+	if d.ConfirmedWith == config.ConfirmedNone {
+		// Also after Touch ID in the approval app (D109).
+		facts = append(facts, "note", "test only: the daemon uses the fake backend")
+	}
+	s.log.Info("a device is enrolled", facts...)
 	return &protocol.DeviceEnrolled{ID: id, Device: e}
 }
 

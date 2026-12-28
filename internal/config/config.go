@@ -59,6 +59,7 @@
 //	        project: beispielprojekt
 //	device_approval:
 //	  port: 8439
+//	  node_owner: tag
 //	  devices:
 //	    - name: geraet-beispiel
 //	      node_id: nGeraet1CNTRL

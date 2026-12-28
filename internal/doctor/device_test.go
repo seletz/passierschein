@@ -16,6 +16,7 @@ import (
 // without the section in the configuration.
 func TestDeviceCheck(t *testing.T) {
 	on := &config.Config{DeviceApproval: &config.DeviceApproval{Port: 8439}}
+	untagged := &config.Config{DeviceApproval: &config.DeviceApproval{Port: 8439, NodeOwner: config.NodeOwnerUser}}
 	many := &config.Config{DeviceApproval: &config.DeviceApproval{Devices: []config.Device{{Name: "g1"}, {Name: "g2"}, {Name: "g3"}, {Name: "g4"}}}}
 	for _, tt := range []struct {
 		name string
@@ -30,6 +31,12 @@ func TestDeviceCheck(t *testing.T) {
 		{"starting", on, &protocol.WorldStatus{State: protocol.WorldStarting}, true, "starting"},
 		{"not joined", on, &protocol.WorldStatus{State: protocol.WorldNotJoined}, false, "a38 device join"},
 		{"error", on, &protocol.WorldStatus{State: protocol.WorldError, Reason: "The node did not start."}, false, "The node did not start."},
+		// T95 (step 5)
+		{"joined with the tag", on, &protocol.WorldStatus{State: protocol.WorldJoined, Owner: "tag"}, true, "joined, node with tag:a38-host; devices"},
+		{"joined without a tag", untagged, &protocol.WorldStatus{State: protocol.WorldJoined, Owner: "user"}, true, "joined, node of the user without a tag; devices"},
+		{"not joined, key with the tag", on, &protocol.WorldStatus{State: protocol.WorldNotJoined}, false, "auth key for one use with tag:a38-host"},
+		{"not joined, key without a tag", untagged, &protocol.WorldStatus{State: protocol.WorldNotJoined}, false, "auth key for one use without a tag"},
+		{"old configuration in the daemon", untagged, &protocol.WorldStatus{State: protocol.WorldJoined, Owner: "tag"}, false, "restart the daemon"},
 		{"unknown to the daemon", on, nil, false, "restart the daemon"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

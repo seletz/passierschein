@@ -117,7 +117,7 @@ func TestDevicesTab(t *testing.T) {
 			}
 		}
 		dm.typed("down")
-		dm.want(t, "nBeispiel2CNTRL", "valid only with the fake backend", "none in this audit log")
+		dm.want(t, "nBeispiel2CNTRL", "none (test only: fake backend)", "none in this audit log")
 		dm.typed("?")
 		dm.want(t, "keys: devices", "remove the device")
 		checkSize(t, screen(dm.Model), size[0], size[1])

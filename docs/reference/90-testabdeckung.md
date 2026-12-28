@@ -137,6 +137,7 @@ Die Pakete stehen ohne den Präfix `internal/`.
 | {{ ref("T86") }} | umgesetzt | `device`: `TestPendingNeedsSignature` (1 bis 3), `TestDecideDeny` (4) | Issue 223 |
 | {{ ref("T87") }} | teilweise | `device`: `TestEnrolment`, `TestEnrolExpires`, `TestEnrolmentLog`, `TestEnrolRejects`, `TestHandlerHidesWindow`; `cmd/a38`: `TestServeEnrolment`, `TestServeEnrolmentWithApp` (1, 4); Swift: `EnrolmentTests.swift` (Standardfehlerausgabe der Freigabe-App) | Issue 223; nur die Seite des Macs. Beitritt und Zustand der App (Schritte 3 und 5) gehören zu Issue 224. |
 | {{ ref("T90") }} | teilweise | `broker`: `TestDeviceKeepsRulesOfEnvironment` (2, 3) | Issue 223; nur die Angaben des Daemons für die Karte: Umgebung, ganzes Kommando, keine Laufzeit bei prod. Die Karte selbst gehört zu Issue 224. |
+| {{ ref("T95") }} | umgesetzt | `config`: `TestDeviceNodeOwner`, `TestDeviceApprovalRejects` (1), `TestEditDevices`; `tailnet`: `TestNodeWithoutTag` (2, 4), `TestNodeOwnerChanged`, `TestCheckTags` (4), `TestWorldKeepsTag` (6); `cmd/a38`: `TestServeDeviceNodeOfUser` (2, 3, 5), `TestConfigNodeOwner` (5); `doctor`: `TestDeviceCheck` (5) | Issue 223; Tailnet im Testprozess |
 
 ## Was die Lücken bedeuten
 

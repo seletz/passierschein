@@ -55,6 +55,9 @@ func (c configCheck) Run(_ context.Context, st *State) []Result {
 				"fix paths.ui_app in the configuration file (the file inside the app: Passierschein.app/Contents/MacOS/Passierschein), or remove the key; then restart the daemon (a38 serve)"))
 		}
 	}
+	if a := cfg.DeviceApproval; a != nil {
+		out = append(out, ok("device approval", "node_owner %s; the node joins with %s", a.NodeOwner, a.NodeOwner.AuthKey()))
+	}
 	return out
 }
 

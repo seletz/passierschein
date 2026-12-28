@@ -1,0 +1,9 @@
+id: T95
+zustand: eingeloest
+titel: Der Knoten der Freigabe läuft ohne Tag als Gerät des Nutzers
+bezug: '#223'
+schluessel: '#223/knoten-ohne-tag'
+lauf: '2.3'
+branch: feat/223-geraet-10-ohne-tag
+reserviert_am: '2026-12-27'
+eingeloest_am: '2026-12-27'

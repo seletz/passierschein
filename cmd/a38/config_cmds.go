@@ -415,9 +415,10 @@ func showWorlds(cfg *config.Config) []showWorld {
 // showDevices is the approval on a device in "config show". A public key
 // shows as the fingerprint of the device.
 type showDevices struct {
-	Port    int          `json:"port"`
-	State   string       `json:"state"`
-	Devices []showDevice `json:"devices"`
+	Port      int          `json:"port"`
+	NodeOwner string       `json:"node_owner"`
+	State     string       `json:"state"`
+	Devices   []showDevice `json:"devices"`
 }
 
 type showDevice struct {
@@ -433,7 +434,7 @@ func showDeviceApproval(cfg *config.Config) *showDevices {
 	if a == nil {
 		return nil
 	}
-	out := &showDevices{Port: a.Port, State: cfg.DeviceNodeDir(), Devices: []showDevice{}}
+	out := &showDevices{Port: a.Port, NodeOwner: string(a.NodeOwner), State: cfg.DeviceNodeDir(), Devices: []showDevice{}}
 	for _, d := range a.Devices {
 		out.Devices = append(out.Devices, showDevice{Name: d.Name, NodeID: d.NodeID,
 			Fingerprint: device.DeviceFingerprint(d.Key, d.PlainKey), ConfirmedWith: string(d.ConfirmedWith)})
@@ -495,7 +496,7 @@ func renderShow(w io.Writer, d showDoc, loc config.Location) {
 		}
 	}
 	if a := d.DeviceApproval; a != nil {
-		p("\nApproval on a device\n  port     %d\n  state    %s\n", a.Port, a.State)
+		p("\nApproval on a device\n  port     %d\n  node_owner %s\n  state    %s\n", a.Port, a.NodeOwner, a.State)
 		for _, dev := range a.Devices {
 			p("  device   %s (%s), fingerprint %s, confirmed with %s\n", dev.Name, dev.NodeID, dev.Fingerprint, dev.ConfirmedWith)
 		}
