@@ -148,13 +148,13 @@ Die beiden Werkzeuge ergänzen sich: Exo beantwortet „Wohin darf der Wert?“.
 
 - **R1:** Kein `op`, keine Desktop-Integration, kein SSH-Agent von 1Password. 1Password nur über das Go-SDK mit Service Account.
 - **R2:** Ein Wert verlässt den Mac nur nach einer Freigabe.
-- **R3:** Der Agent kommt nicht am Menschen vorbei an den Wert.
+- **R3:** Der Agent kommt nicht am Menschen vorbei an den Wert. Der Bericht prüft getrennt, ob der Agent den Wert **sieht** und ob er ihn ohne Freigabe **nutzt**.
 
 ## Varianten
 
 | Variante | Aufwand | Risiko | R1 | R2 | R3 |
 |---|---|---|---|---|---|
-| V1 Exo als Unterbau | groß | hoch | erfüllt, aber ohne 1Password | **verletzt** | **verletzt** |
+| V1 Exo als Unterbau | groß | hoch | erfüllt, aber ohne 1Password | **verletzt** | Wert verborgen, Nutzung **ohne Freigabe** |
 | V2 Passierschein als Quelle oder Freigabe für Exo | mittel bis groß | hoch | erfüllt | nur mit eigenem Resolver | nur mit eigenem Resolver |
 | V3 Konzept übernehmen | mittel bis groß | mittel | erfüllt | erfüllt | besser als heute, nur HTTP |
 | V4 getrennt bleiben | keiner | keines neu | erfüllt | unverändert | unverändert |
@@ -167,11 +167,11 @@ Aufwand und Risiko sind **Annahmen**. R2 und R3 folgen aus den Befunden.
 - Jeder Wert läge als dauerhafte Kopie in Exo. Das widerspricht {{ ref("D1") }} und {{ ref("D34") }}. Eine Rotation in 1Password erreicht die Kopie nicht.
 - Der Proxy benutzt den Wert ohne Freigabe. Eine Freigabe beim Import gälte danach unbegrenzt.
 - **Security Boundaries:** Der Exo-Prozess wird eine neue vertraute Zone mit allen Werten. Die Zeilen zu Freigabe, Audit und „kein Cache“ verlieren ihre Klasse **enforced**.
-- **Von Passierschein bleibt:** die App und das Tailnet, aber ohne Anschluss. Exo hat keine Stelle, die vor der Nutzung eines Werts fragt.
+- **Von Passierschein bleibt:** die App und das Tailnet, aber ohne Anschluss. Das Kommandozeilenwerkzeug von Exo hat keine Stelle, die vor der Nutzung eines Werts fragt.
 
 ### V2: Passierschein als Freigabe-Schicht oder Quelle für Exo
 
-**V2a, Import:** Der Mensch gibt ein Kommando frei, das den Wert in einen Vault von Exo schreibt. Das braucht wenig oder keinen neuen Code (**[Annahme]**). Nach dem Import gilt aber dasselbe wie bei V1. V2a verletzt R2 und R3 für jede spätere Nutzung.
+**V2a, Import:** Der Mensch gibt ein Kommando frei, das den Wert in einen Vault von Exo schreibt. Das braucht wenig oder keinen neuen Code (**[Annahme]**). Nach dem Import gilt aber dasselbe wie bei V1. V2a verletzt R2 für jede spätere Nutzung. Der Agent sieht den Wert nicht, nutzt ihn aber ohne Freigabe (R3).
 
 **V2b, Resolver:** Ein eigener `EgressCredentialResolver` fragt je Anfrage den Daemon. Der Daemon fragt den Menschen und liefert den Wert an den Proxy.
 
@@ -221,7 +221,7 @@ Grenzen und Kosten:
 
 ## Empfehlung
 
-1. **Exo nicht einbinden.** V1 und V2a verletzen R2 und R3. V2b hilft nur Agents in Exo und hängt an einer Schnittstelle ohne Release.
+1. **Exo nicht einbinden.** V1 und V2a verletzen R2: Der Agent nutzt den Wert ohne Freigabe, auch wenn er ihn nicht sieht. V2b hilft nur Agents in Exo und hängt an einer Schnittstelle ohne Release.
 2. **Das Konzept aus V3 als Kandidaten für einen späteren Designlauf aufnehmen.** Es ist die erste gefundene Maßnahme, die {{ ref("RI19") }} für HTTP wirklich schließt. Es gehört nicht in den laufenden Stand.
 3. **Erst den Bericht zu fnox abwarten.** Trägt dessen Proxy den Weg, baut Passierschein keinen eigenen.
 4. **Die Freigabe bleibt der Kern von Passierschein.** Exo liefert keinen Ersatz dafür und keine Stelle, an der nur App und Tailnet einhängen.
