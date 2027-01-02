@@ -1,0 +1,12 @@
+17:45:40.726 server start pid=48608
+17:45:43.660 call start delay=300s progress=true token=2
+17:46:13.662 progress 1 sent after 30s err=<nil>
+17:46:43.662 progress 2 sent after 1m0s err=<nil>
+17:47:13.662 progress 3 sent after 1m30s err=<nil>
+17:47:43.663 progress 4 sent after 2m0s err=<nil>
+17:48:13.662 progress 5 sent after 2m30s err=<nil>
+17:48:43.661 progress 6 sent after 3m0s err=<nil>
+17:49:13.663 progress 7 sent after 3m30s err=<nil>
+17:49:43.663 progress 8 sent after 4m0s err=<nil>
+17:50:13.663 progress 9 sent after 4m30s err=<nil>
+17:50:43.663 answer after 5m0s
