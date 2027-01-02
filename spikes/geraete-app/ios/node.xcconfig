@@ -1,0 +1,4 @@
+// Links and embeds TailscaleKit. Use: xcodebuild -xcconfig ios/node.xcconfig
+// A38_TAILSCALEKIT_DIR=<folder of TailscaleKit.framework>
+FRAMEWORK_SEARCH_PATHS = $(inherited) $(A38_TAILSCALEKIT_DIR)
+A38_NODE = YES
